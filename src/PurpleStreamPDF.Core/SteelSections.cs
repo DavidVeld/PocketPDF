@@ -35,6 +35,21 @@ public static class SteelSections
         return With(new DxfPolyline(outline, true));
     }
 
+    /// <summary>
+    /// An angle (equal or unequal), heel at the bottom left: leg lengths <paramref name="h"/> up and <paramref name="b"/> across,
+    /// thickness <paramref name="t"/>, root radius <paramref name="r1"/> and the toes' inside corners rounded <paramref name="r2"/>.
+    /// </summary>
+    public static DxfDrawing Angle(double h, double b, double t, double r1, double r2)
+    {
+        double x = b / 2, y = h / 2;
+        List<DxfPoint> outline = [new(-x, -y), new(x, -y)];
+        outline.AddRange(DxfReader.ArcPoints(new(x - r2, -y + t - r2), r2, 0, 90)); // the horizontal leg's toe
+        outline.AddRange(DxfReader.ArcPoints(new(-x + t + r1, -y + t + r1), r1, -90, -90)); // the root, turning up the vertical leg
+        outline.AddRange(DxfReader.ArcPoints(new(-x + t - r2, y - r2), r2, 0, 90)); // the vertical leg's toe
+        outline.Add(new(-x, y));
+        return With(new DxfPolyline(outline, true));
+    }
+
     /// <summary>A hot-finished square hollow section: size and wall thickness, corners rounded 1.5t outside and 1.0t inside.</summary>
     public static DxfDrawing Shs(double size, double t) => Rhs(size, size, t);
 

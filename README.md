@@ -58,8 +58,11 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
     universal beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to
     356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
     square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to
-    500x300x20), corners 1.5t outside and 1.0t inside, and circular hollow sections in CHS (158 sizes, 21.3x2.6 to
-    508x16).
+    500x300x20), corners 1.5t outside and 1.0t inside, circular hollow sections in CHS (158 sizes, 21.3x2.6 to
+    508x16), and equal and unequal angles in EA (32 sizes, 90x90x7 to 200x200x24) and UKA (9 sizes, 90x90x12 to
+    200x150x18), heel at the bottom left. The extra UK beams and columns are in UKB (18 sizes, 406x140x53 to
+    1016x305x487) and UKC (152x152x44 and 152x152x51). European sections: HEA, HEB and HEM (24 sizes each,
+    100 to 1000) and IPE (18 sizes, 80 to 600).
   - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
     the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.

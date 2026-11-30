@@ -40,6 +40,14 @@ public class SteelSymbolTests
     [InlineData("CHS", 158, 2, 1.0)] // 21.3x2.6 up to 508x16: outer and inner circles, diameter x wall
     [InlineData("RHS", 265, 2, 1.0)] // 50x30x3 up to 500x300x20
     [InlineData("PFC", 16, 1, 1.0)] // 100x50x10 up to 430x100x64
+    [InlineData("UKB", 18, 1, 1.1)] // 406x140x53 up to 1016x305x487
+    [InlineData("UKC", 2, 1, 1.15)] // 152x152x44 and 152x152x51, 170 deep
+    [InlineData("EA", 32, 1, 1.0)] // 90x90x7 up to 200x200x24: legs x thickness
+    [InlineData("UKA", 9, 1, 1.0)]
+    [InlineData("HEA", 24, 1, 1.0)] // HEA 100 (96 deep) up to HEA 1000: named by depth only
+    [InlineData("HEB", 24, 1, 1.0)]
+    [InlineData("HEM", 24, 1, 1.2)] // HEM 100 is 120 deep
+    [InlineData("IPE", 18, 1, 1.0)] // IPE 80 up to IPE 600
     public void The_full_UK_range_ships_each_as_closed_outlines_of_about_its_nominal_size(string family, int count, int outlines, double deepest)
     {
         var files = Directory.GetFiles(Path.Combine(Folder, family), "*.dxf");
@@ -53,9 +61,10 @@ public class SteelSymbolTests
             // "UB 457x191x67": the real depth and width against the nominal ones; heavy sections run deeper than their serial size.
             var nominal = Path.GetFileNameWithoutExtension(file).Split(' ')[1].Split('x')
                 .Select(value => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            double width = family == "CHS" ? nominal[0] : nominal[1]; // a CHS is named by its diameter and wall
             var size = Size(drawing);
             Assert.InRange(size.Depth / nominal[0], 0.9, deepest);
+            if (nominal.Length == 1) return; // "HEA 100", "IPE 80": no width in the name
+            double width = family == "CHS" ? nominal[0] : nominal[1]; // a CHS is named by its diameter and wall
             Assert.InRange(size.Width / width, 0.9, 1.1);
         });
     }
@@ -83,6 +92,18 @@ public class SteelSymbolTests
         Assert.Contains(outline, point => Math.Abs(point.X - (-50 + 11)) < 1e-9 && Math.Abs(point.Y) < 215 - 19 - 15 + 1e-9); // its inside face
         Assert.Contains(outline, point => point is { X: 50, Y: 215 - 19 }); // the top flange's toe
         Assert.DoesNotContain(outline, point => point.X > 0 && Math.Abs(point.Y) < 215 - 19 - 1e-9); // nothing between the toes
+    }
+
+    [Fact]
+    public void An_angle_has_its_heel_bottom_left_and_its_legs_as_long_and_thick_as_named()
+    {
+        var angle = SteelSections.Angle(150, 75, 10, 12, 6);
+        Assert.Equal((75, 150), Size(angle));
+        var outline = Assert.Single(angle.Polylines).Points;
+        Assert.Equal(new DxfPoint(-37.5, -75), outline[0]); // the heel
+        Assert.DoesNotContain(outline, point => point.X > -37.5 + 10 + 12 + 1e-9 && point.Y > -75 + 10 + 12 + 1e-9); // nothing between the legs beyond the root radius
+        Assert.Contains(outline, point => point is { X: 37.5, Y: -75 + 10 - 6 }); // the horizontal leg's toe, before its radius
+        Assert.Contains(outline, point => Math.Abs(point.X - (-37.5 + 10)) < 1e-9 && Math.Abs(point.Y - (75 - 6)) < 1e-9); // the vertical one's
     }
 
     [Fact]
