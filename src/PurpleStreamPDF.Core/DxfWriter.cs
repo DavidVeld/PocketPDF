@@ -19,6 +19,39 @@ public static class DxfWriter
     /// </summary>
     public static (int Written, int Skipped) Write(TextWriter writer, IEnumerable<Markup> markups, PageGeometry page, double mmPerPoint)
     {
+        DxfPoint Mm(PdfPoint point)
+        {
+            var view = page.ToView(point);
+            return new(view.X * mmPerPoint, (page.ViewHeight - view.Y) * mmPerPoint);
+        }
+        var drawing = new DxfDrawing();
+        int skipped = 0;
+        foreach (var markup in markups)
+            switch (markup)
+            {
+                case CadLineMarkup { Points.Count: >= 2 } line:
+                    drawing.Polylines.Add(new([.. line.Points.Select(Mm)], line.Closed));
+                    break;
+                case CadCircleMarkup circle:
+                    drawing.Circles.Add(new(Mm(circle.Center), circle.Radius * mmPerPoint));
+                    break;
+                default:
+                    skipped++;
+                    break;
+            }
+        Write(writer, drawing);
+        return (drawing.Polylines.Count + drawing.Circles.Count, skipped);
+    }
+
+    public static void Write(string path, DxfDrawing drawing)
+    {
+        using var writer = new StreamWriter(path);
+        Write(writer, drawing);
+    }
+
+    /// <summary>Writes line work already in millimetres: two-point open polylines as LINE, others as POLYLINE, and circles.</summary>
+    public static void Write(TextWriter writer, DxfDrawing drawing)
+    {
         void Pair(int code, string value)
         {
             writer.Write(code.ToString(CultureInfo.InvariantCulture));
@@ -27,11 +60,10 @@ public static class DxfWriter
             writer.Write("\r\n");
         }
         void Number(int code, double value) => Pair(code, value.ToString("0.######", CultureInfo.InvariantCulture));
-        void Point(int code, PdfPoint point)
+        void Point(int code, DxfPoint point)
         {
-            var view = page.ToView(point);
-            Number(code, view.X * mmPerPoint);
-            Number(code + 10, (page.ViewHeight - view.Y) * mmPerPoint);
+            Number(code, point.X);
+            Number(code + 10, point.Y);
             Number(code + 20, 0);
         }
         void Start(string type)
@@ -49,43 +81,33 @@ public static class DxfWriter
         Pair(0, "ENDSEC");
         Pair(0, "SECTION");
         Pair(2, "ENTITIES");
-        int written = 0, skipped = 0;
-        foreach (var markup in markups)
+        foreach (var polyline in drawing.Polylines)
         {
-            switch (markup)
+            if (polyline is { Points.Count: 2, Closed: false })
             {
-                case CadLineMarkup { Points.Count: 2, Closed: false } line:
-                    Start("LINE");
-                    Point(10, line.Points[0]);
-                    Point(11, line.Points[1]);
-                    break;
-                case CadLineMarkup { Points.Count: >= 2 } polyline:
-                    Start("POLYLINE");
-                    Pair(66, "1"); // vertices follow
-                    Number(10, 0); // a dummy point, which R12 readers expect
-                    Number(20, 0);
-                    Number(30, 0);
-                    Pair(70, polyline.Closed ? "1" : "0");
-                    foreach (var point in polyline.Points)
-                    {
-                        Start("VERTEX");
-                        Point(10, point);
-                    }
-                    Start("SEQEND");
-                    break;
-                case CadCircleMarkup circle:
-                    Start("CIRCLE");
-                    Point(10, circle.Center);
-                    Number(40, circle.Radius * mmPerPoint);
-                    break;
-                default:
-                    skipped++;
-                    continue;
+                Start("LINE");
+                Point(10, polyline.Points[0]);
+                Point(11, polyline.Points[1]);
+                continue;
             }
-            written++;
+            Start("POLYLINE");
+            Pair(66, "1"); // vertices follow
+            Point(10, new(0, 0)); // a dummy point, which R12 readers expect
+            Pair(70, polyline.Closed ? "1" : "0");
+            foreach (var point in polyline.Points)
+            {
+                Start("VERTEX");
+                Point(10, point);
+            }
+            Start("SEQEND");
+        }
+        foreach (var circle in drawing.Circles)
+        {
+            Start("CIRCLE");
+            Point(10, circle.Center);
+            Number(40, circle.Radius);
         }
         Pair(0, "ENDSEC");
         Pair(0, "EOF");
-        return (written, skipped);
     }
 }

@@ -254,7 +254,7 @@ public static class DxfReader
     }
 
     /// <summary>Points along an arc from <paramref name="startDegrees"/>, turning <paramref name="sweepDegrees"/> (anticlockwise if positive), ends included.</summary>
-    static List<DxfPoint> ArcPoints(DxfPoint center, double radius, double startDegrees, double sweepDegrees)
+    internal static List<DxfPoint> ArcPoints(DxfPoint center, double radius, double startDegrees, double sweepDegrees)
     {
         int segments = Math.Max(1, (int)Math.Ceiling(Math.Abs(sweepDegrees) / DegreesPerSegment - 1e-9));
         return [.. Enumerable.Range(0, segments + 1).Select(i =>

@@ -49,6 +49,8 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   Symbols: the palette also lists DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols
   folder, a shared folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder.
   Click one to carry it onto the page, or drag it there.
+  It ships with starter steel sections in Symbols\Steel: UB 305x165x40, UB 406x178x60, UC 203x203x46, UC 254x254x73,
+  SHS 100x100x5, SHS 150x150x8, CHS 114.3x5 and CHS 168.3x8, drawn with their root and corner radii.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also

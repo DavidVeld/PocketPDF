@@ -79,7 +79,7 @@ Step 3 doesn't depend on steps 1–2, so it can run in a parallel session if wan
 | 3 | DXF reader and writer in Core, with tests **(done)** | 1 day | – |
 | 4 | File ▸ Import DXF… and Export DXF… | ½ day | 1, 3 |
 | 5 | Symbol folders (shared and local) in the palette, with thumbnails, click and drag to place | 1 day | 1, 3, 4 |
-| 6 | Starter steel symbols: UB, UC, SHS, CHS | ½ day | 3, 5 |
+| 6 | Starter steel symbols: UB, UC, SHS, CHS **(done)** | ½ day | 3, 5 |
 
 Rules for every step (repeated in each prompt): Core logic in `src/PurpleStreamPDF.Core` with no WPF types, the UI in
 `src/PurpleStreamPDF`. No new NuGet packages. Never name other CAD or PDF products in docs (CLAUDE.md). Everything new

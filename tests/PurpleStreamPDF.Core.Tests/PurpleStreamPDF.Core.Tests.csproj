@@ -22,4 +22,9 @@
     <ProjectReference Include="..\..\src\PurpleStreamPDF.Core\PurpleStreamPDF.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The app's starter symbols, so the tests read the files that ship. -->
+    <None Include="..\..\src\PurpleStreamPDF\Symbols\**\*.dxf" LinkBase="Symbols" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
