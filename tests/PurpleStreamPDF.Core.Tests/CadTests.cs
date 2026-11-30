@@ -70,6 +70,25 @@ public class CadTests
     }
 
     [Fact]
+    public void Trim_cuts_a_polyline_at_its_own_corners_and_where_it_crosses_itself()
+    {
+        // A rectangle nothing crosses: clicking its right side takes out just that side.
+        var box = Line(0, 0, 100, 0, 100, 50, 0, 50);
+        box.Closed = true;
+        var rest = (CadLineMarkup)Assert.Single(CadGeometry.Trim(box, [box], new PdfPoint(101, 25))!);
+        Assert.False(rest.Closed);
+        Assert.Equal(4, rest.Points.Count);
+        Assert.True(Near(rest.Points[0], 100, 50) && Near(rest.Points[^1], 100, 0));
+
+        // A zigzag crossing itself at (50, 50): the click takes the piece from the corner at (100, 0) to that crossing.
+        var zigzag = Line(0, 0, 100, 100, 100, 0, 0, 100);
+        var pieces = CadGeometry.Trim(zigzag, [zigzag], new PdfPoint(75, 25))!.Cast<CadLineMarkup>().ToList();
+        Assert.Equal(2, pieces.Count);
+        Assert.True(Near(pieces[0].Points[0], 0, 0) && Near(pieces[0].Points[^1], 100, 0));
+        Assert.True(Near(pieces[1].Points[0], 50, 50) && Near(pieces[1].Points[^1], 0, 100));
+    }
+
+    [Fact]
     public void A_trimmed_circle_leaves_the_arc_on_the_other_side()
     {
         var circle = new CadCircleMarkup { Center = new(0, 0), Radius = 10 };

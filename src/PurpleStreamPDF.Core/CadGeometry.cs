@@ -85,8 +85,9 @@ public static class CadGeometry
 
     /// <summary>
     /// Cuts out the part of <paramref name="target"/> around <paramref name="pick"/> up to the nearest crossings with
-    /// <paramref name="cutters"/> on either side. Returns what is left of it (empty: an
-    /// entity that nothing crosses is deleted), or null when it can't be trimmed there (a closed shape crossed once).
+    /// <paramref name="cutters"/> on either side, or for a polyline its own corners and self-crossings. Returns what is
+    /// left of it (empty: a line or circle that nothing crosses is deleted), or null when it can't be trimmed there (a
+    /// circle crossed once).
     /// A trimmed circle comes back as an open polyline arc.
     /// </summary>
     public static List<CadMarkup>? Trim(CadMarkup target, IEnumerable<CadMarkup> cutters, PdfPoint pick)
@@ -105,6 +106,18 @@ public static class CadGeometry
                 for (int i = 0; i < targetSegments.Count; i++)
                     if (SegmentCrossing(targetSegments[i].A, targetSegments[i].B, other.A, other.B) is (double t, _))
                         cuts.Add(path.Start[i] + t * (path.Start[i + 1] - path.Start[i]));
+        }
+        if (target is CadLineMarkup)
+        {
+            // A polyline is also cut at its own corners and where it crosses itself, so a click takes out one side of a rectangle.
+            cuts.AddRange(path.Start);
+            for (int i = 0; i < targetSegments.Count; i++)
+                for (int j = i + 2; j < targetSegments.Count; j++) // neighbours only meet at a corner, already a cut
+                    if (SegmentCrossing(targetSegments[i].A, targetSegments[i].B, targetSegments[j].A, targetSegments[j].B) is var (t, u))
+                    {
+                        cuts.Add(path.Start[i] + t * (path.Start[i + 1] - path.Start[i]));
+                        cuts.Add(path.Start[j] + u * (path.Start[j + 1] - path.Start[j]));
+                    }
         }
         if (!closed) cuts.RemoveAll(cut => cut < Epsilon || cut > path.Length - Epsilon); // a line ending on another isn't cut there
         else cuts = cuts.Select(cut => cut > path.Length - Epsilon ? 0 : cut).ToList(); // the end of a closed path is its start

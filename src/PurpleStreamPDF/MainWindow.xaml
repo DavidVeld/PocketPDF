@@ -820,7 +820,7 @@
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadTrimTool" Tag="CadTrim" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD trim (experimental): click the piece of a CAD line or circle to cut away, up to the lines crossing it (a line nothing crosses is deleted), or drag a window from empty space: every line its edge crosses is trimmed there. Shift turns it into extend: a clicked line end (or each line the window crosses) runs on to the next line, or to the page edge">
+                             ToolTip="CAD trim (experimental): click the piece of a CAD line or circle to cut away, up to the lines crossing it, or for a polyline or rectangle up to its own corners and where it crosses itself (a line nothing crosses is deleted), or drag a window from empty space: every line its edge crosses is trimmed there. Shift turns it into extend: a clicked line end (or each line the window crosses) runs on to the next line, or to the page edge">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadTrim}" />
                     </Grid>
