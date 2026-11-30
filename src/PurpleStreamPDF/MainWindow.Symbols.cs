@@ -45,7 +45,7 @@ public partial class MainWindow
         if (version != _symbolsVersion) return;
         foreach (var section in sections)
         {
-            var items = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var items = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             foreach (var group in section.Groups) items.Children.Add(SymbolGroupTile(section.Title, group));
             foreach (var file in section.Files) items.Children.Add(SymbolButton(file));
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
@@ -94,8 +94,8 @@ public partial class MainWindow
         .ToList();
 
     /// <summary>
-    /// A folder of symbols as one tile, the size of any other: the picked symbol, with a small button at its picture's bottom
-    /// right that lists them all. Picking one carries it onto the page and makes it the tile's symbol, remembered for next time,
+    /// A folder of symbols as one row, like any other: the picked symbol, with a small button at the row's right end
+    /// that lists them all. Picking one carries it onto the page and makes it the tile's symbol, remembered for next time,
     /// so a click on the tile places it again.
     /// </summary>
     Grid SymbolGroupTile(string section, SymbolGroup group)
@@ -107,14 +107,16 @@ public partial class MainWindow
         {
             Content = new TextBlock { Style = (Style)FindResource("MenuIcon"), Text = "", FontSize = 9 }, // chevron down
             Width = 18, Height = 18, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 40, 12, 0), // on the picture's corner
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), // on the row's right end
             ToolTip = $"Pick another {group.Name}", ContextMenu = menu,
         };
         more.Click += (_, _) => (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (more, PlacementMode.Bottom, true);
         void Show(SymbolFile file)
         {
             tile.Children.Clear();
-            tile.Children.Add(SymbolButton(file));
+            var row = SymbolButton(file);
+            row.Padding = new Thickness(4, 4, 28, 4); // the name stops short of the menu button
+            tile.Children.Add(row);
             tile.Children.Add(more);
             foreach (MenuItem item in menu.Items) item.IsChecked = ReferenceEquals(item.Tag, file);
         }
@@ -147,16 +149,17 @@ public partial class MainWindow
             picture = path;
         }
         else
-            picture = new TextBlock { Style = (Style)FindResource("MenuIcon"), Text = "", FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            picture = new TextBlock { Style = (Style)FindResource("MenuIcon"), Text = "", FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var button = new Button
         {
-            Width = 84, Margin = new Thickness(2), Padding = new Thickness(4), // two to a row in the palette
+            HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(4), // one full-width row
             Content = new StackPanel
             {
+                Orientation = Orientation.Horizontal,
                 Children =
                 {
-                    new Border { Width = 48, Height = 48, Child = picture },
-                    new TextBlock { Text = name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) },
+                    new Border { Width = 28, Height = 28, Margin = new Thickness(0, 0, 8, 0), Child = picture },
+                    new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
                 },
             },
             ToolTip = file.Drawing == null ? $"{name} can't be read: {file.Error}\n{file.Path}"

@@ -44,13 +44,13 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   - *Review tools*: dashed-box callouts whose colour says delete, edit or add, for review markups a script or AI can
     act on, and a magenta Comment for the reviewer to read, which asks for no change.
   - *My tools*: your own. Right-click a markup ▸ Save to tool palette… keeps its tool and style under a name;
-    right-click one there to rename or remove it. Each button shows the icon of the tool it draws with, in its
+    right-click one there to rename or remove it. Each row shows the icon of the tool it draws with, in its
     colour, so a leader reads as a leader.
   - *Symbols*: DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols folder, a shared
     folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder. Click one to
-    carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one tile:
-    the small button on its picture lists the folder's symbols, and picking one carries it onto the page and makes it
-    the tile's symbol (remembered), so clicking the tile places it again.
+    carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one row:
+    the small button at its right end lists the folder's symbols, and picking one carries it onto the page and makes it
+    the row's symbol (remembered), so clicking the row places it again.
   - *Placing a symbol*: it comes with a centre line each way through its middle (easy to snap to) and its section
     hatched, as separate lines and a hatch you can delete. Its lines take the colour and line weight picked, its hatch
     the fill colour and fill type picked, as the Hatch tool's do.
