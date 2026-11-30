@@ -115,6 +115,14 @@
                 <MenuItem x:Name="CloseMenuItem" Header="_Close" InputGestureText="Ctrl+W" Click="OnCloseDocument" IsEnabled="False">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="ImportDxfMenuItem" Header="_Import DXF…" Click="OnImportDxf" Visibility="Collapsed" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}"
+                          ToolTip="Work in progress: place the lines, polylines, arcs and circles of an ASCII DXF on this page at its scale, as CAD line work">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B5;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem x:Name="ExportDxfMenuItem" Header="_Export DXF…" Click="OnExportDxf" Visibility="Collapsed" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}"
+                          ToolTip="Work in progress: save this page's CAD lines and circles (or the selected ones) as a DXF in real millimetres">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xEDE1;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem x:Name="PrintMenuItem" Header="_Print…" InputGestureText="Ctrl+P" Click="OnPrint" IsEnabled="False">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE749;" /></MenuItem.Icon>

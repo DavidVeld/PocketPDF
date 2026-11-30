@@ -831,7 +831,7 @@ public partial class MainWindow : Window
         }
         if (pageIndex != CurrentPageIndex || !ReferenceEquals(loaded, _doc?.Loaded) || !MarkupLayer.NeedsLineWork) return; // the user moved on meanwhile
         MarkupLayer.Snaps = snaps;
-        if (snaps.Count == 0) NoticeStatus.Text = "No line work to snap to on this page (a scan?)";
+        if (snaps.Count == 0 && !MarkupLayer.IsPlacing) NoticeStatus.Text = "No line work to snap to on this page (a scan?)"; // placing keeps its hint
         else if (snaps.Count >= VectorExtractor.MaxSegments) NoticeStatus.Text = "Very dense page: snapping covers only part of it";
     }
 
@@ -1329,6 +1329,11 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key == Key.T && SelectTextTool.IsEnabled)
         {
             SelectTextTool.IsChecked = true;
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.R or Key.Space && MarkupLayer.TurnPlacing()) // before R picks the rectangle tool
+        {
             e.Handled = true;
             return;
         }

@@ -66,7 +66,8 @@ public partial class MainWindow
     void UpdateToolPalette()
     {
         MarkupLayer.CanSaveToPalette = _settings.ShowToolPalette ? markup => ToolThatDraws(markup) != null : null;
-        ToolPaletteMenuItem.Visibility = _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
+        ToolPaletteMenuItem.Visibility = ImportDxfMenuItem.Visibility = ExportDxfMenuItem.Visibility =
+            _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
         ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
         ToolPalette.Visibility = _settings is { ShowToolPalette: true, ToolPaletteOpen: true } ? Visibility.Visible : Visibility.Collapsed;
     }

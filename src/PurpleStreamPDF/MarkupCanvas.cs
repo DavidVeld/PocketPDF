@@ -75,6 +75,8 @@ public sealed class MarkupCanvas : Canvas
     PickPreview _pickPreview;
     Action<List<ViewPoint>>? _onPicked;
     SnapIndex? _pickSnaps; // snap to these instead of the drawing and markups (a placed sheet's own lines)
+    DxfDrawing? _placing; // line work following the cursor until a click places it (Import DXF), while picking
+    int _placingTurns; // its quarter turns anticlockwise: R or Space adds one
     double _screenUnitsPerPoint = 1;
     readonly List<ViewPoint> _cadPoints = []; // a CAD line's start, a polyline's points so far, or a circle's centre
     CadMarkup? _offsetSource; // the entity the Offset tool copies, once picked
@@ -1188,9 +1190,44 @@ public sealed class MarkupCanvas : Canvas
         _picks = null;
         _onPicked = null;
         _pickSnaps = null;
+        _placing = null;
     }
 
-    enum PickPreview { Dimension, Rectangle, Line }
+    enum PickPreview { Dimension, Rectangle, Line, LineWork }
+
+    /// <summary>
+    /// Carries DXF line work under the cursor at the sheet's scale, its 0,0 on the (snapped) cursor. R or Space turns it 90°
+    /// anticlockwise; a click places it as CAD lines and circles in the current colour and line weight, selected, in one
+    /// undo step; Esc cancels.
+    /// </summary>
+    public void StartPlacing(DxfDrawing drawing)
+    {
+        StartPicking(1, PickPreview.LineWork, points =>
+        {
+            var placed = PlacedLineWork(points[0]);
+            foreach (var markup in placed) markup.StampNew();
+            _markups.AddRange(placed);
+            MarkupsChanged?.Invoke();
+            Select(placed);
+        });
+        (_placing, _placingTurns) = (drawing, 0); // after StartPicking, which drops whatever was being drawn
+        RedrawOverlay();
+    }
+
+    /// <summary>True while line work follows the cursor to be placed.</summary>
+    public bool IsPlacing => _placing != null;
+
+    /// <summary>R or Space while placing: turns the line work a quarter turn anticlockwise. False if nothing is being placed.</summary>
+    public bool TurnPlacing()
+    {
+        if (_placing == null) return false;
+        _placingTurns++;
+        RedrawOverlay();
+        return true;
+    }
+
+    List<CadMarkup> PlacedLineWork(ViewPoint at) =>
+        DxfPlacement.ToMarkups(_placing!, _page!, _page!.ToPdf(at), MmPerPoint, _placingTurns, CurrentColor, CurrentLineWidth);
 
     /// <summary>The last point placed in the drawing in progress, for Shift's horizontal/vertical lock.</summary>
     ViewPoint? LastDrawnPoint =>
@@ -2258,6 +2295,13 @@ public sealed class MarkupCanvas : Canvas
             foreach (var point in _measurePoints.Append(_mousePosition)) path.Points.Add(ToWpfPoint(point));
             Children.Add(path);
         }
+        if (_placing != null && _picks != null)
+            foreach (var markup in PlacedLineWork(_mousePosition))
+                foreach (var shape in CreateShapes(markup))
+                {
+                    shape.IsHitTestVisible = false;
+                    Children.Add(shape);
+                }
         if (_picks is { Count: > 0 } picks)
         {
             var ends = picks.Count == 1 ? [picks[0], _mousePosition] : picks;

@@ -43,6 +43,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Review tools are callouts whose colour says
   delete, edit or add, for review markups a script or AI can act on. My tools holds your own: right-click a markup ▸
   Save to tool palette… keeps its tool and style under a name; right-click one there to rename or remove it.
+  With it on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on the page at its
+  scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines and circles as a
+  DXF in real millimetres.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
@@ -111,7 +114,7 @@ The bar along the top sets how new markups look. With markups selected, it chang
 
 | Menu | Has |
 | --- | --- |
-| File | New sheet, Open, Open recent, Save, Save as, Close, Print, Settings, Exit |
+| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
 | Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Rotate page |
