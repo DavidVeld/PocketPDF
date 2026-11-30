@@ -150,7 +150,10 @@ public partial class MainWindow
         EditPages(bytes => PageEditor.Rearrange(bytes, order), picked.Select(page => Array.IndexOf(order, page)));
     }
 
-    /// <summary>Writes the picked pages, with their markups as they are now, to a new PDF.</summary>
+    /// <summary>Export As picked "markups flattened" last time, so it is offered first again (until the app closes).</summary>
+    bool _exportFlattened;
+
+    /// <summary>Writes the picked pages, with their markups as they are now, to a new PDF; flattened into the pages if picked.</summary>
     void OnExportPages(object sender, RoutedEventArgs e)
     {
         if (!CanEditMarkups || _doc is not { } doc) return;
@@ -160,18 +163,22 @@ public partial class MainWindow
         var dialog = new SaveFileDialog
         {
             Title = $"Export {pages}",
-            Filter = "PDF files (*.pdf)|*.pdf",
+            // The second type draws the markups into the pages, so whoever gets the file can't move, edit or hide them.
+            Filter = "PDF files (*.pdf)|*.pdf|PDF files, markups flattened (*.pdf)|*.pdf",
+            FilterIndex = _exportFlattened ? 2 : 1,
             InitialDirectory = Path.GetDirectoryName(doc.FilePath),
             FileName = $"{Path.GetFileNameWithoutExtension(doc.FilePath)} - {(picked.Count == 1 ? "page" : "pages")} {CompactList(picked)}.pdf",
             OverwritePrompt = true,
         };
         if (dialog.ShowDialog(this) != true) return;
+        _exportFlattened = dialog.FilterIndex == 2;
         // Write next to the target and swap at the end, so a failed export never damages an existing file.
         string temporaryPath = dialog.FileName + ".saving";
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            File.WriteAllBytes(temporaryPath, PageEditor.Rearrange(MarkupFile.SaveToBytes(doc.Loaded), picked));
+            var bytes = PageEditor.Rearrange(MarkupFile.SaveToBytes(doc.Loaded), picked);
+            File.WriteAllBytes(temporaryPath, _exportFlattened ? PdfRenderer.Flatten(bytes) : bytes);
             File.Move(temporaryPath, dialog.FileName, overwrite: true);
         }
         catch (Exception ex)

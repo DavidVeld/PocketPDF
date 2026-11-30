@@ -91,6 +91,16 @@ public sealed class PdfRenderer
         }
     }
 
+    /// <summary>The PDF with its markups drawn into the pages for good, as they show on screen.</summary>
+    public static byte[] Flatten(byte[] pdfBytes)
+    {
+        lock (PdfiumLock)
+        {
+            _ = DocLib.Instance;
+            return VectorExtractor.Flatten(pdfBytes);
+        }
+    }
+
     internal static List<int> PagesNeedingImage(byte[] pdfBytes, IReadOnlyDictionary<int, List<PdfRect>> areasByPage)
     {
         lock (PdfiumLock)

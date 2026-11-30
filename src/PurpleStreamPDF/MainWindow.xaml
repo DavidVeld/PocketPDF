@@ -943,7 +943,7 @@
                         <MenuItem x:Name="DeletePagesItem" Header="_Delete" Click="OnDeletePages">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE74D;" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem x:Name="ExportPagesItem" Header="_Export As…" Click="OnExportPages" ToolTip="A new PDF of the picked pages, with their markups">
+                        <MenuItem x:Name="ExportPagesItem" Header="_Export As…" Click="OnExportPages" ToolTip="A new PDF of the picked pages, with their markups. Pick &quot;markups flattened&quot; as the file type to draw them into the pages for good.">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE792;" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />

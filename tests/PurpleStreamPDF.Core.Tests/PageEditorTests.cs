@@ -118,6 +118,29 @@ public class PageEditorTests
         }
     }
 
+    [Fact]
+    public void Flatten_draws_the_markups_into_the_page()
+    {
+        using var source = TestPdf.CreateWithText();
+        var loaded = MarkupFile.Load(source.FilePath);
+        loaded.MarkupsByPage[0].Add(new RectangleMarkup { Corner1 = new(100, 100), Corner2 = new(200, 150), Color = "#FF0000", FillColor = "#FF0000" });
+        var bytes = MarkupFile.SaveToBytes(loaded);
+
+        var flat = PdfRenderer.Flatten(bytes);
+
+        Assert.Empty(MarkupFile.Load(flat).MarkupsByPage[0]); // no longer a markup
+        Assert.True(IsRed(new PdfRenderer(flat), 150, 125)); // but part of the drawing
+        Assert.False(IsRed(new PdfRenderer(bytes), 150, 125));
+    }
+
+    /// <summary>True if the page, drawn without annotations at 72 dpi, is red at this point (the text test page is 300 high).</summary>
+    static bool IsRed(PdfRenderer pdf, int x, int y)
+    {
+        var drawing = pdf.Render(0, 1, includeAnnotations: false);
+        int i = ((300 - y) * drawing.Width + x) * 4;
+        return drawing.BgraPixels[i + 3] > 128 && drawing.BgraPixels[i + 2] > 200 && drawing.BgraPixels[i] < 80;
+    }
+
     static (double Width, double Height, int Rotation) Size(PageGeometry page) =>
         (Math.Round(page.Right - page.Left), Math.Round(page.Top - page.Bottom), page.Rotation);
 }
