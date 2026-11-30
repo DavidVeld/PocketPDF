@@ -14,7 +14,7 @@ public readonly record struct LineSegment(PdfPoint A, PdfPoint B);
 /// short pieces). Also renders pages and reads their text. Docnet's document readers are not used: they hand PDFium a
 /// pointer to a .NET object the garbage collector can move, and closing the document then crashes the app at random.
 /// </summary>
-public static class VectorExtractor
+public static partial class VectorExtractor
 {
     /// <summary>Stops reading here, so a pathological page can't eat all the memory. A dense A0 sheet is around 200k.</summary>
     public const int MaxSegments = 1_000_000;
@@ -287,7 +287,7 @@ public static class VectorExtractor
             E * outer.A + F * outer.C + outer.E, E * outer.B + F * outer.D + outer.F);
     }
 
-    static class Native
+    static partial class Native
     {
         const string Pdfium = "pdfium"; // the same native library Docnet loads, so it shares Docnet's initialised PDFium
 

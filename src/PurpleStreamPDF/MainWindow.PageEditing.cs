@@ -85,6 +85,43 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Tools ▸ Apply redactions: takes what lies under every mask out of the file for good.</summary>
+    void OnApplyRedactions(object sender, RoutedEventArgs e)
+    {
+        if (!CanEditMarkups || _doc is not { } doc) return;
+        MarkupLayer.FinishTextEditing();
+        Dictionary<int, List<PdfRect>> masks;
+        IReadOnlyList<int> asImages;
+        try
+        {
+            var bytes = MarkupFile.SaveToBytes(doc.Loaded);
+            masks = Redaction.MaskAreas(bytes);
+            asImages = masks.Count == 0 ? [] : Redaction.PagesTurnedToImages(bytes);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MessageBox.Show(this, $"Could not read the masks.\n\n{ex.Message}", "PurpleStreamPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (masks.Count == 0)
+        {
+            NoticeStatus.Text = "No masks in this document: draw them with the Mask tool (W) first";
+            return;
+        }
+        int count = masks.Values.Sum(areas => areas.Count);
+        var pages = masks.Keys.Order().ToList();
+        string where = pages.Count == 1 ? $"page {pages[0] + 1}" : $"pages {CompactList(pages)}";
+        string images = asImages.Count == 0 ? "" :
+            $"\n\n{(asImages.Count == 1 ? $"Page {asImages[0] + 1} becomes an image of itself" : $"Pages {CompactList(asImages)} become images of themselves")}, "
+            + "because some of what a mask covers there can't be cut out on its own. Its text can then no longer be selected or searched, and its lines no longer snap.";
+        if (MessageBox.Show(this, $"Take out for good everything under the {count} mask{(count == 1 ? "" : "s")} on {where}?\n\n"
+                + "Text that reaches under a mask goes whole, lines and images are cut at its edge, and markups it covers go too. "
+                + $"The masks stay, as the boxes that show where something was taken out.{images}\n\n"
+                + "This can't be undone, but the file only changes when you save it.",
+                "Apply redactions", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (EditPages(Redaction.Apply, [CurrentPageIndex])) NoticeStatus.Text = $"Applied {count} redaction{(count == 1 ? "" : "s")}: save to write them to the file";
+    }
+
     void OnDeletePages(object sender, RoutedEventArgs e)
     {
         if (_doc is not { } doc) return;
@@ -166,10 +203,11 @@ public partial class MainWindow
     /// <summary>
     /// Changes the pages of the document in view: <paramref name="change"/> gets the file with the markups saved into it.
     /// The result takes the document's place in its tab, as unsaved work, with <paramref name="pagesToPick"/> picked.
+    /// False if the change failed (the user has been told why).
     /// </summary>
-    void EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick)
+    bool EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick)
     {
-        if (!CanEditMarkups || _doc is not { } doc) return;
+        if (!CanEditMarkups || _doc is not { } doc) return false;
         MarkupLayer.FinishTextEditing();
         LoadedPdf loaded;
         PdfRenderer renderer;
@@ -184,7 +222,7 @@ public partial class MainWindow
         {
             Mouse.OverrideCursor = null;
             MessageBox.Show(this, $"Could not change the pages.\n\n{ex.Message}", "PurpleStreamPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
         finally
         {
@@ -200,5 +238,6 @@ public partial class MainWindow
         edited.Tab.Tag = edited;
         ShowDocument(edited);
         foreach (int page in picks.Skip(1)) PageList.SelectedItems.Add(edited.Thumbnails[page]);
+        return true;
     }
 }

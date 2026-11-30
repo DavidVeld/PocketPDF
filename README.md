@@ -88,13 +88,14 @@ Press a tool's key to pick it.
 | Highlight | H | A see-through marker stroke. |
 | Line | L | A straight line, with an arrow, a dot or a plain end. |
 | Rectangle | R | Click one corner, then the opposite one. |
-| Mask | W | A white box without outline, to blank out part of the drawing. |
+| Mask | W | A white box without outline, to blank out part of the drawing. It only covers: what's under it is still in the file until you apply redactions. |
 | Measure | M | Distances, lengths along several points, and areas, to the sheet's scale. They clear on Esc or another tool. |
 | Calibrate | | Click both ends of a known length and type its real length: sets the scale. |
 | Check text overlaps | | Puts a QA box round text that lines, arrows or fills run through. In the Tools menu only. |
 | Check spelling | | Puts a QA box round the words on the page that the Windows spell checker doesn't know, text in capitals included (it uses the dictionary of your Windows language). Words touching a number (150mm, S355) and short abbreviations (TBC, MEP) are skipped. In the Tools menu only. |
 | Clear QA markers | | Removes the boxes the QA checks put on any page of the document, as one undo step. Other markups stay. In the Tools menu only. |
 | Place PDF or image | | Puts a PDF page or an image on the page (Tools menu, or Ctrl+V a copied image or PDF file). A bar above the drawing sets its opacity, colour, clip and alignment; drag its edge to move it, a corner to resize it. |
+| Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too. The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. The file changes when you save. In the Tools menu only. |
 
 **CAD tools** (experimental, on once the sheet has a scale). Type sizes in real millimetres in the status bar.
 
@@ -127,7 +128,7 @@ The bar along the top sets how new markups look. With markups selected, it chang
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
-| Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Rotate page |
+| Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, Check for updates, About |
 

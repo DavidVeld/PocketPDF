@@ -266,6 +266,10 @@
                           ToolTip="{Binding ToolTip, ElementName=PlaceSheetButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B9;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="Apply _redactions…" Click="OnApplyRedactions" IsEnabled="{Binding IsEnabled, ElementName=PlaceSheetButton}"
+                          ToolTip="Takes what lies under every mask out of the file for good, not only covers it">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72E;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="Rotate page cl_ockwise" Click="OnRotateClockwise" IsEnabled="{Binding IsEnabled, ElementName=RotateClockwiseButton}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconRotate}" StrokeThickness="1.4" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconRotateHead}" /></Grid></Viewbox></MenuItem.Icon>

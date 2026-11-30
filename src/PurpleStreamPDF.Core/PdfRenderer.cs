@@ -90,4 +90,22 @@ public sealed class PdfRenderer
             return hairlines ? VectorExtractor.RenderHairlines(_pdfBytes, pageIndex, scale, flags, area) : VectorExtractor.Render(_pdfBytes, pageIndex, scale, flags, area);
         }
     }
+
+    internal static List<int> PagesNeedingImage(byte[] pdfBytes, IReadOnlyDictionary<int, List<PdfRect>> areasByPage)
+    {
+        lock (PdfiumLock)
+        {
+            _ = DocLib.Instance;
+            return VectorExtractor.PagesNeedingImage(pdfBytes, areasByPage);
+        }
+    }
+
+    internal static byte[] Redact(byte[] pdfBytes, IReadOnlyDictionary<int, List<PdfRect>> areasByPage)
+    {
+        lock (PdfiumLock)
+        {
+            _ = DocLib.Instance;
+            return VectorExtractor.Redact(pdfBytes, areasByPage);
+        }
+    }
 }

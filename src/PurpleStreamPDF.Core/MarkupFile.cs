@@ -277,7 +277,7 @@ public static class MarkupFile
         item is PdfReference reference ? $"object {reference.ObjectID}" : $"page {pageIndex} item {indexInPage}";
 
     /// <summary>Removes the pop-ups and replies of deleted annotations, and replies to those replies.</summary>
-    static void RemoveDependents(PdfArray annotations, HashSet<PdfDictionary> removedAnnotations)
+    internal static void RemoveDependents(PdfArray annotations, HashSet<PdfDictionary> removedAnnotations)
     {
         bool removedAny = true;
         while (removedAny)
