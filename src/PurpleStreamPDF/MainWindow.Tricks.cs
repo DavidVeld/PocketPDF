@@ -31,6 +31,9 @@ public partial class MainWindow
             (ToolsBar, "Drawing tools",
                 "One at a time, each with a key: V select, S select text, T text, C callout, G tag, K cloud, P pen, H highlight, L line, R rectangle, M measure. "
                 + "Shift keeps lines straight; Ctrl places a point without snapping. The CAD tools below come on once the sheet has a scale."),
+            (ToolPalette, "Tool palette (work in progress)",
+                "Ready-made tools, one click each. The review tools draw callouts whose colour says delete, edit or add, for review markups a script or AI can act on. "
+                + "View ▸ Tool palette or the ✕ hides it; File ▸ Settings switches it off."),
             (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them."),
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "

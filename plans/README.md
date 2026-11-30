@@ -12,6 +12,7 @@ Suggested order. Each step builds on the one before, so later prompts assume ear
 | 12 | [Select and copy PDF text](12-text-selection.md) **(built, app check pending)** | 1 day | – |
 | 13 | [Combine PDFs from Explorer](13-combine-pdfs.md) **(built, Explorer menu check pending)** | 1 day | – (fully independent; can run in parallel with anything) |
 | 14 | [Vector snapping and measuring](14-vector-snap-measure.md) **(built, app check pending)** | 2–3 days | 9, 11 |
+| – | [Tool palette (WIP), with DXF import and export](PaletteToDo.md): 6 step prompts | 4 days | The CAD tools and a sheet scale |
 
 Rules that apply to every prompt (they're repeated inside each one):
 - Core logic goes in `src/PurpleStreamPDF.Core` (no WPF types), the UI in `src/PurpleStreamPDF`.

@@ -73,6 +73,11 @@
             <ComboBox x:Name="DimensionTextSize" Grid.Row="3" Grid.Column="1" />
         </Grid>
 
+        <TextBlock Text="Work in progress" Style="{StaticResource Heading}" />
+        <TextBlock Style="{StaticResource Note}" Text="Features still being built. They may change or go away between versions." />
+        <CheckBox x:Name="ShowToolPalette" Content="Show tool palette (WIP)"
+                  ToolTip="A side panel of ready-made tools. View ▸ Tool palette shows and hides it" />
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="OK" IsDefault="True" Click="OnOk" MinWidth="80" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" />
             <Button Content="Cancel" IsCancel="True" MinWidth="80" />

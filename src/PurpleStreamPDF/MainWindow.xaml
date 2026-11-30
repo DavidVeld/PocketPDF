@@ -120,7 +120,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE749;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Se_ttings…" Click="OnSettings" ToolTip="The look of QA boxes, compare clouds and new dimensions">
+                <MenuItem Header="Se_ttings…" Click="OnSettings" ToolTip="The look of QA boxes, compare clouds and new dimensions, and work-in-progress features">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
@@ -169,6 +169,10 @@
                 <MenuItem x:Name="CadLayerMenuItem" Header="Show CAD _layer" IsCheckable="True" IsChecked="True" Click="OnCadLayerToggled"
                           ToolTip="Shows or hides everything drawn with the CAD tools. It is saved on its own layer named CAD, which other viewers can switch too">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE81E;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem x:Name="ToolPaletteMenuItem" Header="Tool _palette" IsCheckable="True" Click="OnToolPaletteToggled" Visibility="Collapsed"
+                          ToolTip="Work in progress: a side panel of ready-made tools. Switched on in File ▸ Settings">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE90C;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
                 <MenuItem x:Name="DarkModeMenuItem" Header="_Dark mode" IsCheckable="True" Click="OnDarkModeToggled"
@@ -809,6 +813,28 @@
                 </Button>
             </ToolBar>
         </ToolBarTray>
+
+        <!-- The tool palette, work in progress: only with File ▸ Settings ▸ Show tool palette (WIP) ticked. -->
+        <Border x:Name="ToolPalette" DockPanel.Dock="Right" Width="220" Visibility="Collapsed"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="10,6,4,4">
+                    <Button DockPanel.Dock="Right" Click="OnCloseToolPalette" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                            ToolTip="Hide the tool palette. View ▸ Tool palette shows it again">
+                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
+                    </Button>
+                    <TextBlock Text="Tool palette" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="6,0,6,6">
+                        <Expander Header="Review tools" IsExpanded="True"
+                                  ToolTip="Callouts whose colour says what to do with what they point at, for review markups a script or AI can act on">
+                            <WrapPanel x:Name="PaletteReviewTools" Margin="0,4,0,0" />
+                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
 
         <Border x:Name="PagePanel" DockPanel.Dock="Left" Width="150"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">

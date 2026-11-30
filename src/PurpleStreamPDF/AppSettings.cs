@@ -23,6 +23,10 @@ public sealed class AppSettings
     public double? Height { get; set; }
     public bool Maximized { get; set; }
     public bool PagesPanelOpen { get; set; } = true;
+    /// <summary>The tool palette, work in progress: off hides it and everything that goes with it.</summary>
+    public bool ShowToolPalette { get; set; }
+    /// <summary>With the palette switched on, whether its panel is open (View ▸ Tool palette).</summary>
+    public bool ToolPaletteOpen { get; set; } = true;
     public bool Snap { get; set; } = true;
     /// <summary>The snaps switched off next to the Snap box, by name, so snaps added later start on.</summary>
     public List<string> SnapsOff { get; set; } = [];

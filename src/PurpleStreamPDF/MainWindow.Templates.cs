@@ -12,10 +12,30 @@ public partial class MainWindow
     static readonly string[] TemplatePickers =
         ["ColorPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "HatchPicker"];
 
+    /// <summary>The template buttons on the tool bar and, in the same buttons, in the tool palette.</summary>
     void ShowTemplateButtons()
     {
         TemplateBar.Children.Clear();
+        PaletteReviewTools.Children.Clear();
         foreach (var template in _settings.Templates)
+        {
+            TemplateBar.Children.Add(TemplateButton(template, removable: true));
+            // shortcut: the palette shows every template under Review tools until step 2 of plans/PaletteToDo.md splits off My tools.
+            PaletteReviewTools.Children.Add(TemplateButton(template, removable: false));
+        }
+    }
+
+    /// <summary>A template's button: its colour and name, picking its tool in its style. Removable ones get a right-click Remove.</summary>
+    Button TemplateButton(ToolTemplate template, bool removable)
+    {
+        var button = new Button
+        {
+            Tag = template, Margin = new Thickness(2),
+            Content = template.Styles.TryGetValue("ColorPicker", out string? color) ? ColorSwatch(color, template.Name) : template.Name,
+            ToolTip = $"{template.Name}: the {template.Tool.Replace("Tool", "").ToLowerInvariant()} tool in its saved style. "
+                + $"Its markups are marked “{template.Name}” in the file." + (removable ? " Right-click to remove" : ""),
+        };
+        if (removable)
         {
             var remove = new MenuItem { Header = $"Remove “{template.Name}”" };
             remove.Click += (_, _) =>
@@ -24,17 +44,31 @@ public partial class MainWindow
                 _settings.Save();
                 ShowTemplateButtons();
             };
-            var button = new Button
-            {
-                Tag = template, Margin = new Thickness(2, 0, 2, 0), ContextMenu = new ContextMenu { Items = { remove } },
-                Content = template.Styles.TryGetValue("ColorPicker", out string? color) ? ColorSwatch(color, template.Name) : template.Name,
-                ToolTip = $"{template.Name}: the {template.Tool.Replace("Tool", "").ToLowerInvariant()} tool in its saved style. "
-                    + $"Its markups are marked “{template.Name}” in the file. Right-click to remove",
-            };
-            button.Click += OnTemplate;
-            if (FindName(template.Tool) is RadioButton tool) button.SetBinding(IsEnabledProperty, new Binding(nameof(IsEnabled)) { Source = tool }); // off where the tool is
-            TemplateBar.Children.Add(button);
+            button.ContextMenu = new ContextMenu { Items = { remove } };
         }
+        button.Click += OnTemplate;
+        if (FindName(template.Tool) is RadioButton tool) button.SetBinding(IsEnabledProperty, new Binding(nameof(IsEnabled)) { Source = tool }); // off where the tool is
+        return button;
+    }
+
+    /// <summary>Shows the tool palette and its View menu item as the WIP switch in Settings and View ▸ Tool palette say.</summary>
+    void UpdateToolPalette()
+    {
+        ToolPaletteMenuItem.Visibility = _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
+        ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
+        ToolPalette.Visibility = _settings is { ShowToolPalette: true, ToolPaletteOpen: true } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnToolPaletteToggled(object sender, RoutedEventArgs e)
+    {
+        _settings.ToolPaletteOpen = ToolPaletteMenuItem.IsChecked;
+        UpdateToolPalette();
+    }
+
+    void OnCloseToolPalette(object sender, RoutedEventArgs e)
+    {
+        _settings.ToolPaletteOpen = false;
+        UpdateToolPalette();
     }
 
     void OnTemplate(object sender, RoutedEventArgs e)

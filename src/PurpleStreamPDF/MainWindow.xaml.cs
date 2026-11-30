@@ -412,6 +412,7 @@ public partial class MainWindow : Window
         SelectByTag(LineStylePicker, tag => tag == _settings.AreaOutline);
         SelectByTag(HatchPicker, tag => tag == _settings.HatchPattern);
         ShowTemplateButtons();
+        UpdateToolPalette();
         UpdatePagePanel();
         if (_settings is { Left: { } left, Top: { } top, Width: { } width, Height: { } height } && width > 200 && height > 150)
         {
@@ -1854,7 +1855,9 @@ public partial class MainWindow : Window
 
     void OnSettings(object sender, RoutedEventArgs e)
     {
-        if (new SettingsWindow(_settings) { Owner = this }.ShowDialog() == true) _settings.Save();
+        if (new SettingsWindow(_settings) { Owner = this }.ShowDialog() != true) return;
+        _settings.Save();
+        UpdateToolPalette();
     }
 
     /// <summary>Boxes the words on this page that the Windows spell checker doesn't know.</summary>

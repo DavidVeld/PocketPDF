@@ -5,7 +5,7 @@ using PurpleStreamPDF.Core;
 
 namespace PurpleStreamPDF;
 
-/// <summary>The styles the app draws with on its own: QA boxes, compare clouds, new dimensions. OK writes them into the settings.</summary>
+/// <summary>The styles the app draws with on its own (QA boxes, compare clouds, new dimensions) and the work-in-progress switches. OK writes them into the settings.</summary>
 public partial class SettingsWindow : Window
 {
     static readonly double[] LineWidths = [0.25, 0.35, 0.5, 0.7, 1, 1.5, 2, 3];
@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
         ShowNumbers(DimensionLineWidth, LineWidths, settings.Dimension.LineWidth);
         ShowChoices(DimensionEnding, [LineEnding.Tick, LineEnding.Arrow, LineEnding.Dot, LineEnding.None], settings.Dimension.Ending);
         ShowNumbers(DimensionTextSize, TextSizes, settings.Dimension.TextSize);
+        ShowToolPalette.IsChecked = settings.ShowToolPalette;
     }
 
     void OnOk(object sender, RoutedEventArgs e)
@@ -39,6 +40,7 @@ public partial class SettingsWindow : Window
         _settings.Dimension.LineWidth = Number(DimensionLineWidth);
         _settings.Dimension.Ending = (LineEnding)DimensionEnding.SelectedItem;
         _settings.Dimension.TextSize = Number(DimensionTextSize);
+        _settings.ShowToolPalette = ShowToolPalette.IsChecked == true;
         DialogResult = true;
     }
 

@@ -38,7 +38,10 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
 - **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
-  CAD dimensions.
+  CAD dimensions, and the switches for work-in-progress features.
+- **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
+  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. For now it holds the review tools: callouts whose
+  colour says delete, edit or add, for review markups a script or AI can act on.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
@@ -109,7 +112,7 @@ The bar along the top sets how new markups look. With markups selected, it chang
 | --- | --- |
 | File | New sheet, Open, Open recent, Save, Save as, Close, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
-| View | Line weights (off draws every line of the drawing one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Dark mode |
+| View | Line weights (off draws every line of the drawing one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
 | Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, Check for updates, About |
