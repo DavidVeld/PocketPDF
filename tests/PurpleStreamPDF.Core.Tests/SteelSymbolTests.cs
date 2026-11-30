@@ -38,6 +38,8 @@ public class SteelSymbolTests
     [InlineData("UC", 34, 1, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
     [InlineData("SHS", 151, 2, 1.0)] // 40x40x3 up to 400x400x20: outer and inner faces, exactly the size named
     [InlineData("CHS", 158, 2, 1.0)] // 21.3x2.6 up to 508x16: outer and inner circles, diameter x wall
+    [InlineData("RHS", 265, 2, 1.0)] // 50x30x3 up to 500x300x20
+    [InlineData("PFC", 16, 1, 1.0)] // 100x50x10 up to 430x100x64
     public void The_full_UK_range_ships_each_as_closed_outlines_of_about_its_nominal_size(string family, int count, int outlines, double deepest)
     {
         var files = Directory.GetFiles(Path.Combine(Folder, family), "*.dxf");
@@ -71,6 +73,24 @@ public class SteelSymbolTests
         var arc = outline.Where(point => point.X > 3 && point.X < 3 + 8.9 && point.Y < 0 && point.Y > -151.7 + 10.2).ToList();
         Assert.NotEmpty(arc);
         Assert.All(arc, point => Assert.Equal(8.9, Math.Sqrt(Math.Pow(point.X - center.X, 2) + Math.Pow(point.Y - center.Y, 2)), 6));
+    }
+
+    [Fact]
+    public void A_channel_has_its_web_on_the_left_and_its_toes_open_to_the_right()
+    {
+        var outline = Assert.Single(SteelSections.Channel(430, 100, 11, 19, 15).Polylines).Points;
+        Assert.Equal(-50, outline.Min(point => point.X), 9); // the back of the web
+        Assert.Contains(outline, point => Math.Abs(point.X - (-50 + 11)) < 1e-9 && Math.Abs(point.Y) < 215 - 19 - 15 + 1e-9); // its inside face
+        Assert.Contains(outline, point => point is { X: 50, Y: 215 - 19 }); // the top flange's toe
+        Assert.DoesNotContain(outline, point => point.X > 0 && Math.Abs(point.Y) < 215 - 19 - 1e-9); // nothing between the toes
+    }
+
+    [Fact]
+    public void A_rectangular_hollow_section_is_as_deep_and_wide_as_named()
+    {
+        var rhs = SteelSections.Rhs(200, 100, 5);
+        Assert.Equal((100, 200), Size(rhs));
+        Assert.Equal((90, 190), Size(new DxfDrawing { Polylines = { rhs.Polylines[1] } }));
     }
 
     [Fact]

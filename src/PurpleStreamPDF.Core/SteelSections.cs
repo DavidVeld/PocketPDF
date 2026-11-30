@@ -21,8 +21,25 @@ public static class SteelSections
         return With(new DxfPolyline(outline, true));
     }
 
+    /// <summary>
+    /// A parallel flange channel (PFC), web on the left: depth <paramref name="h"/>, flange width <paramref name="b"/>, web and
+    /// flange thickness, and the root radius between them. Square toes, as BS 4-1 draws them.
+    /// </summary>
+    public static DxfDrawing Channel(double h, double b, double tw, double tf, double r)
+    {
+        double x = b / 2, y = h / 2, web = -x + tw; // web: its inside face
+        List<DxfPoint> outline = [new(-x, -y), new(x, -y), new(x, -y + tf)];
+        outline.AddRange(DxfReader.ArcPoints(new(web + r, -y + tf + r), r, -90, -90));
+        outline.AddRange(DxfReader.ArcPoints(new(web + r, y - tf - r), r, 180, -90));
+        outline.AddRange([new(x, y - tf), new(x, y), new(-x, y)]);
+        return With(new DxfPolyline(outline, true));
+    }
+
     /// <summary>A hot-finished square hollow section: size and wall thickness, corners rounded 1.5t outside and 1.0t inside.</summary>
-    public static DxfDrawing Shs(double size, double t) => With(RoundedSquare(size / 2, 1.5 * t), RoundedSquare(size / 2 - t, t));
+    public static DxfDrawing Shs(double size, double t) => Rhs(size, size, t);
+
+    /// <summary>A hot-finished rectangular hollow section: depth, width and wall thickness, corners rounded 1.5t outside and 1.0t inside.</summary>
+    public static DxfDrawing Rhs(double h, double b, double t) => With(RoundedRectangle(b / 2, h / 2, 1.5 * t), RoundedRectangle(b / 2 - t, h / 2 - t, t));
 
     /// <summary>A circular hollow section: outside diameter and wall thickness.</summary>
     public static DxfDrawing Chs(double diameter, double t)
@@ -33,14 +50,14 @@ public static class SteelSections
         return drawing;
     }
 
-    static DxfPolyline RoundedSquare(double half, double radius)
+    static DxfPolyline RoundedRectangle(double halfWidth, double halfHeight, double radius)
     {
-        double c = half - radius; // the corner arcs' centres
+        double cx = halfWidth - radius, cy = halfHeight - radius; // the corner arcs' centres
         var points = new List<DxfPoint>();
-        points.AddRange(DxfReader.ArcPoints(new(c, -c), radius, -90, 90));
-        points.AddRange(DxfReader.ArcPoints(new(c, c), radius, 0, 90));
-        points.AddRange(DxfReader.ArcPoints(new(-c, c), radius, 90, 90));
-        points.AddRange(DxfReader.ArcPoints(new(-c, -c), radius, 180, 90));
+        points.AddRange(DxfReader.ArcPoints(new(cx, -cy), radius, -90, 90));
+        points.AddRange(DxfReader.ArcPoints(new(cx, cy), radius, 0, 90));
+        points.AddRange(DxfReader.ArcPoints(new(-cx, cy), radius, 90, 90));
+        points.AddRange(DxfReader.ArcPoints(new(-cx, -cy), radius, 180, 90));
         return new(points, true);
     }
 

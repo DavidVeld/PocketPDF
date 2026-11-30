@@ -56,8 +56,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   Its lines take the colour and line weight picked, its hatch the fill colour and fill type picked, as the Hatch tool's do.
   It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK ranges of universal
   beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to 356x406x634),
-  hot-finished square hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20, corners 1.5t outside and 1.0t inside)
-  and circular hollow sections in CHS (158 sizes, 21.3x2.6 to 508x16).
+  parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished square and
+  rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to 500x300x20),
+  corners 1.5t outside and 1.0t inside, and circular hollow sections in CHS (158 sizes, 21.3x2.6 to 508x16).
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
