@@ -57,6 +57,7 @@ public sealed partial class MarkupCanvas : Canvas
     bool _dragCopies; // Ctrl: the first move drops copies, and the copies are dragged
     Markup? _deselectIfClicked; // Shift on a selected markup: a click takes it out of the selection, a drag moves the selection
     TextBox? _textEditor;
+    ViewRect? _textFrame; // the box dragged for wrapping text, shown while it is typed
     Action<string>? _onTextCommitted; // what Enter does with the typed text; null after Esc
     Markup? _editingMarkup; // the markup whose text is being retyped; hidden meanwhile
     readonly List<Markup> _selection = [];
@@ -773,6 +774,7 @@ public sealed partial class MarkupCanvas : Canvas
             var textPosition = _page.ToPdf(topLeft);
             double textFontSize = CurrentFontSize;
             ReleaseMouseCapture(); // before the editor takes the focus
+            if (wrapWidth != null) _textFrame = box;
             // shortcut: the box only wraps the text as typed (as line breaks); re-editing doesn't rewrap. Store the width on TextMarkup if boxes should resize.
             var label = new TextMarkup { TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont };
             OpenTextEditor(topLeft, textFontSize, label.Color, label.Font, "", AddIfNotEmpty(text =>
@@ -1853,6 +1855,7 @@ public sealed partial class MarkupCanvas : Canvas
         _textEditor = new TextBox
         {
             Template = BareTextBoxTemplate, // no frame, background or padding: the text sits where the markup's text will
+            Padding = new Thickness(0), // the theme's padding would put the caret to the right of the letters drawn
             MinHeight = 0,
             FocusVisualStyle = null,
             Background = Brushes.Transparent,
@@ -1951,6 +1954,7 @@ public sealed partial class MarkupCanvas : Canvas
         Children.Remove(editor);
 
         _markupBeingTyped = null; // added by the commit below, or dropped (Esc)
+        _textFrame = null;
         var onCommit = _onTextCommitted;
         _onTextCommitted = null;
         _editingMarkup = null;
@@ -2030,6 +2034,19 @@ public sealed partial class MarkupCanvas : Canvas
 
     void DrawOverlay()
     {
+        if (_textFrame is { } frame && _markupBeingTyped is TextMarkup typing)
+        {
+            // The dragged box, dotted grey: as wide as dragged, and taller once the text runs past its bottom.
+            double textHeight = TextLayout.Lines(typing.Text).Length * typing.FontSize * TextLayout.LineHeightPerFontSize;
+            var outline = new Rectangle
+            {
+                Width = frame.Width, Height = Math.Max(frame.Height, textHeight), Stroke = Brushes.Gray,
+                StrokeThickness = 1 / _screenUnitsPerPoint, StrokeDashArray = [4, 4], IsHitTestVisible = false,
+            };
+            SetLeft(outline, frame.Left);
+            SetTop(outline, frame.Top);
+            Children.Add(outline);
+        }
         if (SelectedMarkup is { } selected && selected != _editingMarkup)
             foreach (var (point, index) in GripPoints(selected)) Children.Add(CreateGrip(point, new Grip(selected, index)));
         if (_pageText != null && _textSelection is (int start, int end))
