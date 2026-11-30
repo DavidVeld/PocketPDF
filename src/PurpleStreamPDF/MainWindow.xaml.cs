@@ -65,6 +65,13 @@ public partial class MainWindow : Window
             ShowSelectedMarkupStyle();
             UpdateFontPicker();
             ShowSheetControls();
+            MoveButton.IsEnabled = CopyButton.IsEnabled = RotateButton.IsEnabled = MarkupLayer.Selection.Count > 0;
+        };
+        MarkupLayer.TransformPrompt += prompt => MeasureStatus.Text = prompt;
+        MarkupLayer.TransformEnded += note =>
+        {
+            ShowCadInput(MarkupLayer.Tool); // the status bar as the tool has it
+            if (note != null) MeasureStatus.Text = note;
         };
         MarkupLayer.MeasureReadout += text => MeasureStatus.Text = text;
         MarkupLayer.CadSizeChanged += ShowCadSize;
@@ -939,7 +946,7 @@ public partial class MainWindow : Window
     void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
     {
         if (CadInputBar.Visibility != Visibility.Visible || Keyboard.FocusedElement is TextBox) return;
-        if (e.Text is not [var typed] || !(char.IsDigit(typed) || typed is '.' or ',')) return;
+        if (e.Text is not [var typed] || !(char.IsDigit(typed) || typed is '.' or ',' || (typed == '-' && MarkupLayer.Transforming == TransformCommand.Rotate))) return;
         CadInputFirst.Focus();
         CadInputFirst.Text = e.Text;
         CadInputFirst.Tag = null;
@@ -970,6 +977,11 @@ public partial class MainWindow : Window
     void OnCadInputTextChanged(object sender, TextChangedEventArgs e)
     {
         if (sender is not TextBox { IsKeyboardFocused: true } box) return;
+        if (MarkupLayer.Transforming is { } command)
+        {
+            MarkupLayer.TypedTransform = command == TransformCommand.Rotate ? ParseDegrees(box.Text) : DrawingScale.ParseLengthMm(box.Text);
+            return;
+        }
         if (MarkupLayer.Tool == MarkupTool.CadOffset)
         {
             if (DrawingScale.ParseLengthMm(box.Text) is not (> 0 and var distance)) return; // half typed: keeps the last distance
@@ -1006,8 +1018,23 @@ public partial class MainWindow : Window
                 ShowCadInput(MarkupTool.CadOffset); // the distance as it was
             }
             (MarkupLayer.TypedFirstMm, MarkupLayer.TypedSecondMm) = (null, null);
+            MarkupLayer.TypedTransform = null;
             Focus();
             e.Handled = true;
+            return;
+        }
+        if (MarkupLayer.Transforming is { } transform && e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            bool rotate = transform == TransformCommand.Rotate;
+            if ((rotate ? ParseDegrees(CadInputFirst.Text) : DrawingScale.ParseLengthMm(CadInputFirst.Text)) is not { } value)
+            {
+                MeasureStatus.Text = rotate ? "Type an angle in degrees, for example 90 or 22.5" : "Type a distance, for example 600, 60 cm or 0.6 m";
+                return;
+            }
+            Focus();
+            if (!MarkupLayer.ApplyTypedTransform(value))
+                MeasureStatus.Text = rotate ? "Click the centre and a reference point first, then type the angle" : "Click the base point first, then type the distance";
             return;
         }
         var tool = MarkupLayer.Tool;
@@ -1052,6 +1079,32 @@ public partial class MainWindow : Window
     }
 
     void OnCadJoin(object sender, RoutedEventArgs e) => MarkupLayer.JoinSelectedCadLines();
+
+    /// <summary>Move, Copy or Rotate (the sender's tag) on the selected markups, with a box in the status bar for a typed distance or angle.</summary>
+    void OnTransform(object sender, RoutedEventArgs e)
+    {
+        var command = Enum.Parse<TransformCommand>((string)((FrameworkElement)sender).Tag);
+        if (!MarkupLayer.StartTransform(command))
+        {
+            NoticeStatus.Text = "Select the markups first, with the Select tool";
+            return;
+        }
+        if (CadInputBar.IsKeyboardFocusWithin) Focus();
+        CadInputBar.Visibility = Visibility.Visible;
+        CadCircleSizeKind.Visibility = CadInputSecondLabel.Visibility = CadInputSecond.Visibility = Visibility.Collapsed;
+        CadInputLabel.Visibility = Visibility.Visible;
+        CadInputLabel.Text = command == TransformCommand.Rotate ? "Angle °" : "Distance";
+        CadInputFirst.Text = "";
+        CadInputFirst.Tag = true;
+    }
+
+    /// <summary>An angle typed in degrees (a ° sign allowed, either decimal mark), or null.</summary>
+    static double? ParseDegrees(string text)
+    {
+        text = text.Replace("°", "").Trim();
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double degrees)
+            || double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out degrees) ? degrees : null;
+    }
 
     void OnCadLayerToggled(object sender, RoutedEventArgs e)
     {

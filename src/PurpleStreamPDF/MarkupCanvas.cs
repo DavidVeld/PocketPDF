@@ -20,7 +20,7 @@ public enum MarkupTool
 /// so it zooms together with the page. The markup list is the truth; the canvas is redrawn from it.
 /// Shapes come from the same Core geometry the PDF writer uses, so the screen matches the saved file.
 /// </summary>
-public sealed class MarkupCanvas : Canvas
+public sealed partial class MarkupCanvas : Canvas
 {
     /// <summary>Size of the grips on the selected markup, in screen units, whatever the zoom.</summary>
     const double GripSize = 8;
@@ -186,7 +186,7 @@ public sealed class MarkupCanvas : Canvas
     public void RefreshCursor()
     {
         ShowSelectionCursor();
-        if (_page == null || _rawMousePosition is not { } raw || _cadPoints.Count == 0) return;
+        if (_page == null || _rawMousePosition is not { } raw || (_cadPoints.Count == 0 && _picks == null)) return;
         _mousePosition = UsesSnapping ? Snapped(raw, LastDrawnPoint) : raw;
         Redraw();
     }
@@ -515,6 +515,7 @@ public sealed class MarkupCanvas : Canvas
                 Redraw();
                 return;
             }
+            if (_transform != null) TransformPrompt?.Invoke(Prompt());
             Redraw();
             return;
         }
@@ -1206,6 +1207,7 @@ public sealed class MarkupCanvas : Canvas
         _onPicked = null;
         _pickSnaps = null;
         _placing = null;
+        EndTransform();
     }
 
     enum PickPreview { Dimension, Rectangle, Line, LineWork }
@@ -1299,6 +1301,7 @@ public sealed class MarkupCanvas : Canvas
 
     ViewPoint SnappedToDrawing(ViewPoint point, ViewPoint? from)
     {
+        if (_transform != null) return SnappedForTransform(point, from);
         _snapMarker = null;
         var modifiers = Keyboard.Modifiers;
         bool cad = IsCadTool(Tool), ortho = cad && Tool != MarkupTool.CadRectangle; // a rectangle locked flat would be a line
@@ -1309,6 +1312,13 @@ public sealed class MarkupCanvas : Canvas
         if ((modifiers.HasFlag(ModifierKeys.Shift) || (ortho && modifiers.HasFlag(ModifierKeys.Control))) && from is { } origin)
             return Math.Abs(point.X - origin.X) >= Math.Abs(point.Y - origin.Y) ? new(point.X, origin.Y) : new(origin.X, point.Y);
         if (!SnapEnabled || modifiers.HasFlag(ModifierKeys.Control)) return point;
+        return SnappedToLineWork(point, from);
+    }
+
+    /// <summary>The nearest snap within reach on the drawing's line work or the markups (showing its symbol), or the point itself.</summary>
+    ViewPoint SnappedToLineWork(ViewPoint point, ViewPoint? from)
+    {
+        _snapMarker = null;
         var onDrawing = (_pickSnaps ?? _snaps)?.Snap(point, SnapRadius, from, SnapKinds);
         // shortcut: the markups' snap index is rebuilt on every move; cache it if pages with thousands of markups lag.
         var onMarkups = _page != null && _pickSnaps == null
@@ -2326,7 +2336,8 @@ public sealed class MarkupCanvas : Canvas
                     shape.IsHitTestVisible = false;
                     Children.Add(shape);
                 }
-        if (_picks is { Count: > 0 } picks)
+        if (_picks is { Count: > 0 } transformPicks && _transform != null) DrawTransformPreview(transformPicks);
+        else if (_picks is { Count: > 0 } picks)
         {
             var ends = picks.Count == 1 ? [picks[0], _mousePosition] : picks;
             if (_pickPreview == PickPreview.Dimension) // calibrating: what was picked, and what it measures now

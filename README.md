@@ -75,6 +75,9 @@ Press a tool's key to pick it.
 | Tool | Key | What it does |
 | --- | --- | --- |
 | Select | V | Click to select, drag a window to select what it touches, drag to move. Double-click or F2 edits text. |
+| Move | | The selected markups: click a base point, then where it goes, or type a distance and press Enter (it goes towards the cursor). Shift: 0, 20, 30, 45, 60, 70 or 90°. Ctrl: copy instead. |
+| Copy | | As Move, but keeps the original. Ctrl: move instead. |
+| Rotate | | The selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (it turns the way the cursor does). Ctrl: 5° steps. Shift: copy. |
 | Select text | S | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | T | Click to place text, or drag a box for it to wrap in. |
 | Callout | C | Mark an area (box, circle or polygon), then click where the text goes. |
@@ -203,3 +206,6 @@ the boxes in the status bar, and Enter applies it.
   add or remove, drag to move, double-click to edit text. Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
   adds a corner, Ctrl+click a corner removes it.
+- **Move, Copy and Rotate**: precision versions of dragging, for the selected markups. Every point snaps as the
+  drawing tools' points do, and Ctrl and Shift can be held together. A typed distance is in real mm at the sheet's
+  scale. Text turns where it sits but stays level; rectangles and box or round clouds turn only in steps of 90°.

@@ -195,6 +195,15 @@
                 <MenuItem Header="Select te_xt" InputGestureText="S" Tag="SelectTextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8C1;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="M_ove" Tag="Move" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MoveButton}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7C2;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Cop_y" Tag="Copy" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=CopyButton}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8C8;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Rotat_e" Tag="Rotate" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=RotateButton}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7AD;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Text" InputGestureText="T" Tag="TextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AC;" /></MenuItem.Icon>
@@ -693,6 +702,18 @@
                              ToolTip="Select text (S): drag over text, double-click a word, Ctrl+A for the whole page. Ctrl+C copies; right-click to copy or highlight it">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C1;" />
                 </RadioButton>
+                <Button x:Name="MoveButton" Tag="Move" Click="OnTransform" IsEnabled="False"
+                        ToolTip="Move the selected markups: click a base point, then where it goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: keep the original (copy). Esc cancels">
+                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7C2;" />
+                </Button>
+                <Button x:Name="CopyButton" Tag="Copy" Click="OnTransform" IsEnabled="False"
+                        ToolTip="Copy the selected markups: click a base point, then where the copy goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: move instead. Esc cancels">
+                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C8;" />
+                </Button>
+                <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform" IsEnabled="False"
+                        ToolTip="Rotate the selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (the way the cursor turns). Points snap. Ctrl: 5° steps. Shift: keep the original (copy). Esc cancels">
+                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
+                </Button>
                 <Separator />
                 <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text (T): click to place it, or drag a box for it to wrap in. Enter to finish, Shift+Enter for a new line">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8AC;" />
