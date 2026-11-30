@@ -44,6 +44,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   says delete, edit or add, for review markups a script or AI can act on, and a magenta Comment for the reviewer to
   read, which asks for no change. My tools holds your own: right-click a markup ▸
   Save to tool palette… keeps its tool and style under a name; right-click one there to rename or remove it.
+  Each shows the icon of the tool it draws with, in its colour, so a leader reads as a leader.
+  Every tool also remembers the colour and style it was last left in (Select's is what symbols are placed in), so
+  turning the highlighter yellow leaves the other tools as they were.
   With it on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on the page at its
   scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines and circles as a
   DXF in real millimetres.

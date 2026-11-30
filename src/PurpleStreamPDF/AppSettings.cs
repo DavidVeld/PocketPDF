@@ -33,6 +33,8 @@ public sealed class AppSettings
     public string? LocalSymbolFolder { get; set; }
     /// <summary>The symbol last picked from each palette tile with a menu, by "section\folder" (Steel\UB), as its name.</summary>
     public Dictionary<string, string> SymbolPicks { get; set; } = [];
+    /// <summary>The style each tool was last left in (Highlight, Select…), as the template pickers' tags by picker name.</summary>
+    public Dictionary<string, Dictionary<string, string>> ToolStyles { get; set; } = [];
 
     public static readonly string DefaultLocalSymbolFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PurpleStreamPDF", "Symbols");

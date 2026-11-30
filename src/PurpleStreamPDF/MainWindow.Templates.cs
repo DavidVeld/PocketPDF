@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using PurpleStreamPDF.Core;
 
 namespace PurpleStreamPDF;
@@ -34,7 +36,9 @@ public partial class MainWindow
         var button = new Button
         {
             Tag = template, Margin = new Thickness(2),
-            Content = template.Styles.TryGetValue("ColorPicker", out string? color) ? ColorSwatch(color, template.Name) : template.Name,
+            Content = TemplateIcon(template) is { } icon
+                ? new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = template.Name, VerticalAlignment = VerticalAlignment.Center } } }
+                : template.Styles.TryGetValue("ColorPicker", out string? color) ? ColorSwatch(color, template.Name) : template.Name,
             ToolTip = $"{template.Name}: the {template.Tool.Replace("Tool", "").ToLowerInvariant()} tool in its saved style. "
                 + $"Its markups are marked “{template.Name}” in the file." + (editable ? " Right-click to rename or remove" : ""),
         };
@@ -60,6 +64,53 @@ public partial class MainWindow
         button.Click += OnTemplate;
         if (FindName(template.Tool) is RadioButton tool) button.SetBinding(IsEnabledProperty, new Binding(nameof(IsEnabled)) { Source = tool }); // off where the tool is
         return button;
+    }
+
+    /// <summary>The icon of the tool a template draws with, in the template's colour, so a leader reads as a leader. Null if the tool is gone.</summary>
+    Rectangle? TemplateIcon(ToolTemplate template)
+    {
+        if (FindName(template.Tool) is not RadioButton { Content: Visual toolIcon }) return null;
+        var icon = new Rectangle
+        {
+            Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+            OpacityMask = new VisualBrush(toolIcon) { Stretch = Stretch.Uniform }, // the tool bar's own icon, as a stencil
+        };
+        if (template.Styles.TryGetValue("ColorPicker", out string? color)) icon.Fill = (Brush)new BrushConverter().ConvertFromString(color)!;
+        else icon.SetResourceReference(Shape.FillProperty, "TextFillColorPrimaryBrush");
+        return icon;
+    }
+
+    /// <summary>What the style pickers show, by picker name.</summary>
+    Dictionary<string, string> PickerStyles()
+    {
+        var styles = new Dictionary<string, string>();
+        foreach (string pickerName in TemplatePickers)
+            if (((ComboBox)FindName(pickerName)).SelectedItem is FrameworkElement { Tag: string tag }) styles[pickerName] = tag;
+        return styles;
+    }
+
+    /// <summary>Sets the style pickers to <paramref name="styles"/>; a colour no picker lists is added to it.</summary>
+    void ApplyPickerStyles(Dictionary<string, string> styles)
+    {
+        foreach (var (name, tag) in styles)
+        {
+            if (FindName(name) is not ComboBox picker) continue;
+            if (picker == ColorPicker) picker.SelectedItem = ColorItem(ColorPicker, CustomColorItem, tag);
+            else if (picker == FillPicker && tag != "None") picker.SelectedItem = ColorItem(FillPicker, CustomFillItem, tag);
+            else SelectByTag(picker, item => item == tag);
+        }
+    }
+
+    /// <summary>Keeps the style the current tool is left in, for next time it is picked. Not a template's: that has its own.</summary>
+    void RememberToolStyle()
+    {
+        if (MarkupLayer.CurrentSubject == null) _settings.ToolStyles[MarkupLayer.Tool.ToString()] = PickerStyles();
+    }
+
+    /// <summary>Shows the current tool's remembered style in the pickers, if it has one.</summary>
+    void RestoreToolStyle()
+    {
+        if (_settings.ToolStyles.TryGetValue(MarkupLayer.Tool.ToString(), out var styles)) ApplyPickerStyles(styles);
     }
 
     /// <summary>Shows the tool palette and its View menu item as the WIP switch in Settings and View ▸ Tool palette say.</summary>
@@ -109,10 +160,8 @@ public partial class MainWindow
     {
         if (MarkupLayer.SelectedMarkup is not { } markup || ToolThatDraws(markup) is not { } tool) return;
         if (AskForName("Save to tool palette", "Name, also what its markups mean, for example “Check”:", markup.Subject ?? "") is not { } name) return;
-        var template = new ToolTemplate { Name = name, Tool = tool, Section = ToolTemplate.MyTools };
         // Selecting the markup has put its style in the pickers (ShowSelectedMarkupStyle). What a picker may not list, or doesn't show, comes from the markup.
-        foreach (string pickerName in TemplatePickers)
-            if (((ComboBox)FindName(pickerName)).SelectedItem is FrameworkElement { Tag: string tag }) template.Styles[pickerName] = tag;
+        var template = new ToolTemplate { Name = name, Tool = tool, Section = ToolTemplate.MyTools, Styles = PickerStyles() };
         if (markup is not CadHatchMarkup) template.Styles["ColorPicker"] = markup.Color;
         if (markup is CloudMarkup area) template.Styles["ShapePicker"] = area.Shape.ToString();
         if (markup is IFillable fillable) template.Styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
@@ -131,14 +180,7 @@ public partial class MainWindow
         if (FindName(template.Tool) is not RadioButton tool) return; // a tool since renamed
         if (tool.IsChecked == true) OnToolChecked(tool, e); // picked again: starts over
         else tool.IsChecked = true;
-        // After the tool: picking one sets its own starting colour or fill, which the template overrides.
-        foreach (var (name, tag) in template.Styles)
-        {
-            if (FindName(name) is not ComboBox picker) continue;
-            if (picker == ColorPicker) picker.SelectedItem = ColorItem(ColorPicker, CustomColorItem, tag);
-            else if (picker == FillPicker && tag != "None") picker.SelectedItem = ColorItem(FillPicker, CustomFillItem, tag);
-            else SelectByTag(picker, item => item == tag);
-        }
+        ApplyPickerStyles(template.Styles); // after the tool: picking one sets its own style, which the template overrides
         MarkupLayer.CurrentSubject = template.Name;
     }
 
@@ -150,9 +192,7 @@ public partial class MainWindow
             return;
         }
         if (AskForName("Save template", "Name, also what its markups mean, for example “Delete”:", MarkupLayer.CurrentSubject ?? "") is not { } name) return;
-        var template = new ToolTemplate { Name = name, Tool = $"{MarkupLayer.Tool}Tool" };
-        foreach (string pickerName in TemplatePickers)
-            if (((ComboBox)FindName(pickerName)).SelectedItem is FrameworkElement { Tag: string tag }) template.Styles[pickerName] = tag;
+        var template = new ToolTemplate { Name = name, Tool = $"{MarkupLayer.Tool}Tool", Styles = PickerStyles() };
         int existing = _settings.Templates.FindIndex(other => string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase));
         if (existing >= 0) _settings.Templates[existing] = template; // same name: replaces it
         else _settings.Templates.Add(template);

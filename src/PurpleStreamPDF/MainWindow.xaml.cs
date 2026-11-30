@@ -448,6 +448,7 @@ public partial class MainWindow : Window
         _settings.AreaShape = (string)((FrameworkElement)ShapePicker.SelectedItem).Tag;
         _settings.AreaOutline = (string)((FrameworkElement)LineStylePicker.SelectedItem).Tag;
         _settings.HatchPattern = (string)((FrameworkElement)HatchPicker.SelectedItem).Tag;
+        RememberToolStyle();
         _settings.Save();
         base.OnClosed(e);
     }
@@ -2451,6 +2452,7 @@ public partial class MainWindow : Window
     {
         if (MarkupLayer == null) return; // fires while the window is still loading
         var tool = Enum.Parse<MarkupTool>((string)((FrameworkElement)sender).Tag);
+        RememberToolStyle(); // the tool being left keeps its own colour and style
         MarkupLayer.CurrentSubject = null; // a plain tool; a template sets its own after this
         if (MarkupCanvas.IsCadTool(tool) && !CadLayerMenuItem.IsChecked)
         {
@@ -2465,6 +2467,7 @@ public partial class MainWindow : Window
         // A rectangle starts as an outline, a mask as a white box; the fill picker changes either.
         if (MarkupLayer.Tool is MarkupTool.Rectangle or MarkupTool.Mask)
             SelectByTag(FillPicker, tag => tag == (MarkupLayer.Tool == MarkupTool.Mask ? RectangleMarkup.MaskFill : "None"));
+        RestoreToolStyle(); // the style it was last left in, over those starting ones
         // A tag points at a spot, so it has no area; a cloud is always clouded. The outline picked is the callout's.
         ShapePicker.IsEnabled = MarkupLayer.Tool != MarkupTool.Tag;
         UpdateFontPicker();
