@@ -34,19 +34,22 @@ public class SteelSymbolTests
     }
 
     [Theory]
-    [InlineData("UB", 78, 1.1)] // 127x76x13 up to 914x419x388; 457x191x161 is 492 deep
-    [InlineData("UC", 34, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
-    public void The_full_UK_range_ships_each_as_one_closed_outline_of_about_its_nominal_size(string family, int count, double deepest)
+    [InlineData("UB", 78, 1, 1.1)] // 127x76x13 up to 914x419x388; 457x191x161 is 492 deep
+    [InlineData("UC", 34, 1, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
+    [InlineData("SHS", 151, 2, 1.0)] // 40x40x3 up to 400x400x20: outer and inner faces, exactly the size named
+    public void The_full_UK_range_ships_each_as_closed_outlines_of_about_its_nominal_size(string family, int count, int outlines, double deepest)
     {
         var files = Directory.GetFiles(Path.Combine(Folder, family), "*.dxf");
         Assert.Equal(count, files.Length);
         Assert.All(files, file =>
         {
             var drawing = DxfReader.Read(file);
-            Assert.True(Assert.Single(drawing.Polylines).Closed);
+            Assert.Equal(outlines, drawing.Polylines.Count);
+            Assert.All(drawing.Polylines, polyline => Assert.True(polyline.Closed));
             Assert.Empty(drawing.Skipped);
             // "UB 457x191x67": the real depth and width against the nominal ones; heavy sections run deeper than their serial size.
-            var nominal = Path.GetFileNameWithoutExtension(file)[3..].Split('x').Select(double.Parse).ToArray();
+            var nominal = Path.GetFileNameWithoutExtension(file).Split(' ')[1].Split('x')
+                .Select(value => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var size = Size(drawing);
             Assert.InRange(size.Depth / nominal[0], 0.9, deepest);
             Assert.InRange(size.Width / nominal[1], 0.9, 1.1);
