@@ -40,28 +40,29 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
   CAD dimensions, and the switches for work-in-progress features.
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
-  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Review tools are dashed-box callouts whose colour
-  says delete, edit or add, for review markups a script or AI can act on, and a magenta Comment for the reviewer to
-  read, which asks for no change. My tools holds your own: right-click a markup ▸
-  Save to tool palette… keeps its tool and style under a name; right-click one there to rename or remove it.
-  Each shows the icon of the tool it draws with, in its colour, so a leader reads as a leader.
-  Every tool also remembers the colour and style it was last left in (Select's is what symbols are placed in), so
-  turning the highlighter yellow leaves the other tools as they were.
-  With it on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on the page at its
-  scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines and circles as a
-  DXF in real millimetres.
-  Symbols: the palette also lists DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols
-  folder, a shared folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder.
-  A folder inside a section (Steel\UB) is one tile: the small button on its picture lists the folder's symbols, and
-  picking one carries it onto the page and makes it the tile's symbol (remembered), so clicking the tile places it again.
-  Click one to carry it onto the page, or drag it there. A symbol comes with a centre line each way through its middle
-  (easy to snap to) and its section hatched; both are separate lines and a hatch, so delete them if they aren't wanted.
-  Its lines take the colour and line weight picked, its hatch the fill colour and fill type picked, as the Hatch tool's do.
-  It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK ranges of universal
-  beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to 356x406x634),
-  parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished square and
-  rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to 500x300x20),
-  corners 1.5t outside and 1.0t inside, and circular hollow sections in CHS (158 sizes, 21.3x2.6 to 508x16).
+  palette (WIP) is ticked. View ▸ Tool palette shows and hides it.
+  - *Review tools*: dashed-box callouts whose colour says delete, edit or add, for review markups a script or AI can
+    act on, and a magenta Comment for the reviewer to read, which asks for no change.
+  - *My tools*: your own. Right-click a markup ▸ Save to tool palette… keeps its tool and style under a name;
+    right-click one there to rename or remove it. Each button shows the icon of the tool it draws with, in its
+    colour, so a leader reads as a leader.
+  - *Symbols*: DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols folder, a shared
+    folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder. Click one to
+    carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one tile:
+    the small button on its picture lists the folder's symbols, and picking one carries it onto the page and makes it
+    the tile's symbol (remembered), so clicking the tile places it again.
+  - *Placing a symbol*: it comes with a centre line each way through its middle (easy to snap to) and its section
+    hatched, as separate lines and a hatch you can delete. Its lines take the colour and line weight picked, its hatch
+    the fill colour and fill type picked, as the Hatch tool's do.
+  - *Steel sections*: shipped in Symbols\Steel, drawn with their root and corner radii: the full UK ranges of
+    universal beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to
+    356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
+    square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to
+    500x300x20), corners 1.5t outside and 1.0t inside, and circular hollow sections in CHS (158 sizes, 21.3x2.6 to
+    508x16).
+  - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
+    the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
+    and circles as a DXF in real millimetres.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
@@ -125,7 +126,10 @@ Press a tool's key to pick it.
 
 ### Style of new markups
 
-The bar along the top sets how new markups look. With markups selected, it changes them too.
+The bar along the top sets how new markups look. With markups selected, it changes them too. Each tool remembers
+the style it was last left in, also after a restart, so turning the highlighter yellow leaves the other tools as they
+were; symbols are placed in the Select tool's style. A saved tool (My tools) keeps its own style and doesn't change
+its tool's.
 
 | Group | Pickers |
 | --- | --- |
@@ -164,6 +168,7 @@ To open a file straight away: `dotnet run --project src/PurpleStreamPDF -- path\
 | Folder | What's in it |
 | --- | --- |
 | `src/PurpleStreamPDF` | The WPF app: the window, the markup canvas, dialogs. |
+| `src/PurpleStreamPDF/Symbols` | The palette's shipped DXF symbols, copied next to the program: one folder per kind, one per section family inside (Steel\UB). |
 | `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining, and DXF line work in and out. |
 | `tests/PurpleStreamPDF.Core.Tests` | xUnit tests for the core library. |
 
