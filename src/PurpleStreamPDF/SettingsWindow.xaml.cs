@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -29,7 +30,40 @@ public partial class SettingsWindow : Window
         ShowChoices(DimensionEnding, [LineEnding.Tick, LineEnding.Arrow, LineEnding.Dot, LineEnding.None], settings.Dimension.Ending);
         ShowNumbers(DimensionTextSize, TextSizes, settings.Dimension.TextSize);
         ShowToolPalette.IsChecked = settings.ShowToolPalette;
+        ShowFolders(settings.SharedSymbolFolder, settings.LocalSymbolFolder);
     }
+
+    string? _sharedFolder, _localFolder;
+
+    void ShowFolders(string? shared, string? local)
+    {
+        (_sharedFolder, _localFolder) = (shared, local);
+        SharedFolderText.Text = shared ?? "None";
+        SharedFolderText.ToolTip = shared;
+        LocalFolderText.Text = local ?? AppSettings.DefaultLocalSymbolFolder;
+        LocalFolderText.ToolTip = LocalFolderText.Text;
+    }
+
+    string? PickFolder(string title, string? current)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        if (current != null && Directory.Exists(current)) dialog.InitialDirectory = current;
+        return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+    }
+
+    void OnBrowseSharedFolder(object sender, RoutedEventArgs e)
+    {
+        if (PickFolder("Shared symbol folder (read only)", _sharedFolder) is { } folder) ShowFolders(folder, _localFolder);
+    }
+
+    void OnClearSharedFolder(object sender, RoutedEventArgs e) => ShowFolders(null, _localFolder);
+
+    void OnBrowseLocalFolder(object sender, RoutedEventArgs e)
+    {
+        if (PickFolder("Local symbol folder", _localFolder ?? AppSettings.DefaultLocalSymbolFolder) is { } folder) ShowFolders(_sharedFolder, folder);
+    }
+
+    void OnDefaultLocalFolder(object sender, RoutedEventArgs e) => ShowFolders(_sharedFolder, null);
 
     void OnOk(object sender, RoutedEventArgs e)
     {
@@ -41,6 +75,7 @@ public partial class SettingsWindow : Window
         _settings.Dimension.Ending = (LineEnding)DimensionEnding.SelectedItem;
         _settings.Dimension.TextSize = Number(DimensionTextSize);
         _settings.ShowToolPalette = ShowToolPalette.IsChecked == true;
+        (_settings.SharedSymbolFolder, _settings.LocalSymbolFolder) = (_sharedFolder, _localFolder);
         DialogResult = true;
     }
 

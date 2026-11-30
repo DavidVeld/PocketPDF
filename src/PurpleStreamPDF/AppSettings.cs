@@ -27,6 +27,13 @@ public sealed class AppSettings
     public bool ShowToolPalette { get; set; }
     /// <summary>With the palette switched on, whether its panel is open (View ▸ Tool palette).</summary>
     public bool ToolPaletteOpen { get; set; } = true;
+    /// <summary>A folder of DXF symbols on a shared drive, read only: the app never writes there. Null for none.</summary>
+    public string? SharedSymbolFolder { get; set; }
+    /// <summary>The user's own folder of DXF symbols; null for <see cref="DefaultLocalSymbolFolder"/>.</summary>
+    public string? LocalSymbolFolder { get; set; }
+
+    public static readonly string DefaultLocalSymbolFolder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PurpleStreamPDF", "Symbols");
     public bool Snap { get; set; } = true;
     /// <summary>The snaps switched off next to the Snap box, by name, so snaps added later start on.</summary>
     public List<string> SnapsOff { get; set; } = [];

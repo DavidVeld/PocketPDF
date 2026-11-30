@@ -48,16 +48,22 @@ public partial class MainWindow
     /// <summary>Carries line work under the cursor to place with a click, as CAD markups. Needs a sheet scale.</summary>
     void StartPlacing(DxfDrawing drawing, string hint)
     {
+        PrepareForLineWork();
+        MarkupLayer.StartPlacing(drawing);
+        NoticeStatus.Text = hint;
+        LoadLineWork(); // the insertion point snaps to the drawing
+    }
+
+    /// <summary>Before line work is placed: the Select tool (it ends up selected) and the CAD layer shown.</summary>
+    void PrepareForLineWork()
+    {
         MarkupLayer.FinishTextEditing();
-        if (MarkupLayer.Tool != MarkupTool.Select) SelectTool.IsChecked = true; // placed line work ends up selected
+        if (MarkupLayer.Tool != MarkupTool.Select) SelectTool.IsChecked = true;
         if (!CadLayerMenuItem.IsChecked)
         {
             CadLayerMenuItem.IsChecked = true;
             MarkupLayer.ShowCadLayer = true;
         }
-        MarkupLayer.StartPlacing(drawing);
-        NoticeStatus.Text = hint;
-        LoadLineWork(); // the insertion point snaps to the drawing
     }
 
     /// <summary>" Skipped: 3 HATCH, 1 TEXT." for what the reader left out, or nothing.</summary>

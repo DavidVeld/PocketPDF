@@ -414,6 +414,7 @@ public partial class MainWindow : Window
         SelectByTag(HatchPicker, tag => tag == _settings.HatchPattern);
         ShowTemplateButtons();
         UpdateToolPalette();
+        ShowSymbols();
         UpdatePagePanel();
         if (_settings is { Left: { } left, Top: { } top, Width: { } width, Height: { } height } && width > 200 && height > 150)
         {
@@ -541,6 +542,7 @@ public partial class MainWindow : Window
 
     void OnDrop(object sender, DragEventArgs e)
     {
+        if (DropSymbol(e)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] droppedFiles)
             foreach (var droppedFile in droppedFiles) OpenFile(droppedFile); // each in its own tab
     }
@@ -1864,6 +1866,7 @@ public partial class MainWindow : Window
         if (new SettingsWindow(_settings) { Owner = this }.ShowDialog() != true) return;
         _settings.Save();
         UpdateToolPalette();
+        ShowSymbols(); // the switch or the folders may have changed
     }
 
     /// <summary>Boxes the words on this page that the Windows spell checker doesn't know.</summary>

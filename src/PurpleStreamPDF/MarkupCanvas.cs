@@ -1202,16 +1202,25 @@ public sealed class MarkupCanvas : Canvas
     /// </summary>
     public void StartPlacing(DxfDrawing drawing)
     {
-        StartPicking(1, PickPreview.LineWork, points =>
-        {
-            var placed = PlacedLineWork(points[0]);
-            foreach (var markup in placed) markup.StampNew();
-            _markups.AddRange(placed);
-            MarkupsChanged?.Invoke();
-            Select(placed);
-        });
+        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(drawing, points[0], _placingTurns)));
         (_placing, _placingTurns) = (drawing, 0); // after StartPicking, which drops whatever was being drawn
         RedrawOverlay();
+    }
+
+    /// <summary>Places DXF line work with its 0,0 at <paramref name="at"/>, unturned (a symbol dropped on the page): selected, one undo step.</summary>
+    public void PlaceLineWork(DxfDrawing drawing, ViewPoint at)
+    {
+        if (_page == null) return;
+        CancelDrawing();
+        AddLineWork(LineWorkAt(drawing, at, 0));
+    }
+
+    void AddLineWork(List<CadMarkup> placed)
+    {
+        foreach (var markup in placed) markup.StampNew();
+        _markups.AddRange(placed);
+        MarkupsChanged?.Invoke();
+        Select(placed);
     }
 
     /// <summary>True while line work follows the cursor to be placed.</summary>
@@ -1226,8 +1235,8 @@ public sealed class MarkupCanvas : Canvas
         return true;
     }
 
-    List<CadMarkup> PlacedLineWork(ViewPoint at) =>
-        DxfPlacement.ToMarkups(_placing!, _page!, _page!.ToPdf(at), MmPerPoint, _placingTurns, CurrentColor, CurrentLineWidth);
+    List<CadMarkup> LineWorkAt(DxfDrawing drawing, ViewPoint at, int quarterTurns) =>
+        DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), MmPerPoint, quarterTurns, CurrentColor, CurrentLineWidth);
 
     /// <summary>The last point placed in the drawing in progress, for Shift's horizontal/vertical lock.</summary>
     ViewPoint? LastDrawnPoint =>
@@ -2296,7 +2305,7 @@ public sealed class MarkupCanvas : Canvas
             Children.Add(path);
         }
         if (_placing != null && _picks != null)
-            foreach (var markup in PlacedLineWork(_mousePosition))
+            foreach (var markup in LineWorkAt(_placing, _mousePosition, _placingTurns))
                 foreach (var shape in CreateShapes(markup))
                 {
                     shape.IsHitTestVisible = false;

@@ -46,6 +46,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   With it on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on the page at its
   scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines and circles as a
   DXF in real millimetres.
+  Symbols: the palette also lists DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols
+  folder, a shared folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder.
+  Click one to carry it onto the page, or drag it there.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
