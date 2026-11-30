@@ -831,6 +831,13 @@
                                   ToolTip="Callouts whose colour says what to do with what they point at, for review markups a script or AI can act on">
                             <WrapPanel x:Name="PaletteReviewTools" Margin="0,4,0,0" />
                         </Expander>
+                        <Expander Header="My tools" IsExpanded="True" Margin="0,6,0,0" ToolTip="Styles you saved: right-click a markup ▸ Save to tool palette…">
+                            <StackPanel Margin="0,4,0,0">
+                                <TextBlock x:Name="PaletteMyToolsHint" TextWrapping="Wrap" Margin="4,0,4,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="Right-click a markup and pick Save to tool palette… to keep its style here." />
+                                <WrapPanel x:Name="PaletteMyTools" />
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

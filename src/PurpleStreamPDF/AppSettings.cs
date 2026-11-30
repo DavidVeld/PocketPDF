@@ -97,6 +97,10 @@ public sealed class ToolTemplate
     public string Tool { get; set; } = "";
     /// <summary>Each style picker's name and the tag of the item picked in it.</summary>
     public Dictionary<string, string> Styles { get; set; } = [];
+    /// <summary>The tool palette section it shows in: null for the review tools, <see cref="MyTools"/> for ones the user saved.</summary>
+    public string? Section { get; set; }
+
+    public const string MyTools = "My tools";
 }
 
 /// <summary>The boxes the QA checks (text overlaps, spelling) put round what they find.</summary>

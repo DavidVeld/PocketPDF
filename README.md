@@ -40,8 +40,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
   CAD dimensions, and the switches for work-in-progress features.
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
-  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. For now it holds the review tools: callouts whose
-  colour says delete, edit or add, for review markups a script or AI can act on.
+  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Review tools are callouts whose colour says
+  delete, edit or add, for review markups a script or AI can act on. My tools holds your own: right-click a markup ▸
+  Save to tool palette… keeps its tool and style under a name; right-click one there to rename or remove it.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also

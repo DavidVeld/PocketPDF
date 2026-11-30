@@ -94,6 +94,12 @@ public sealed class MarkupCanvas : Canvas
     /// <summary>Right-click ▸ Properties on a markup.</summary>
     public event Action? PropertiesRequested;
 
+    /// <summary>Right-click ▸ Save to tool palette… on a markup.</summary>
+    public event Action? SaveToPaletteRequested;
+
+    /// <summary>Which markups the right-click menu offers to save to the tool palette; null (the palette switched off) offers none.</summary>
+    public Func<Markup, bool>? CanSaveToPalette { get; set; }
+
     /// <summary>The selected markups on this page, in drawing order.</summary>
     public IReadOnlyList<Markup> Selection => _selection;
 
@@ -1740,7 +1746,14 @@ public sealed class MarkupCanvas : Canvas
             if (SelectedMarkup == null) return;
             var properties = new MenuItem { Header = "Properties", InputGestureText = "Alt+Enter" };
             properties.Click += (_, _) => PropertiesRequested?.Invoke();
-            new ContextMenu { Items = { properties }, PlacementTarget = this, IsOpen = true };
+            var menu = new ContextMenu { Items = { properties }, PlacementTarget = this };
+            if (CanSaveToPalette?.Invoke(SelectedMarkup) == true)
+            {
+                var save = new MenuItem { Header = "Save to tool palette…" };
+                save.Click += (_, _) => SaveToPaletteRequested?.Invoke();
+                menu.Items.Add(save);
+            }
+            menu.IsOpen = true;
             e.Handled = true;
             return;
         }

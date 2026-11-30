@@ -75,7 +75,7 @@ Step 3 doesn't depend on steps 1–2, so it can run in a parallel session if wan
 | # | Step | Size | Depends on |
 |---|---|---|---|
 | 1 | Settings switch and the empty palette, with the review tools in it **(done)** | ½ day | – |
-| 2 | Right-click a markup ▸ Save to tool palette (My tools) | ½ day | 1 |
+| 2 | Right-click a markup ▸ Save to tool palette (My tools) **(done)** | ½ day | 1 |
 | 3 | DXF reader and writer in Core, with tests | 1 day | – |
 | 4 | File ▸ Import DXF… and Export DXF… | ½ day | 1, 3 |
 | 5 | Symbol folders (shared and local) in the palette, with thumbnails, click and drag to place | 1 day | 1, 3, 4 |

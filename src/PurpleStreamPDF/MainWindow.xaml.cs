@@ -57,6 +57,7 @@ public partial class MainWindow : Window
             ShowSheetControls(); // a clip turns Show all on
         };
         MarkupLayer.PropertiesRequested += ShowMarkupProperties;
+        MarkupLayer.SaveToPaletteRequested += SaveToPalette;
         MarkupLayer.SelectionChanged += () =>
         {
             if (_documentSelected) NoticeStatus.Text = "";

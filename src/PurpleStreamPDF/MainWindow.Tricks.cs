@@ -33,7 +33,7 @@ public partial class MainWindow
                 + "Shift keeps lines straight; Ctrl places a point without snapping. The CAD tools below come on once the sheet has a scale."),
             (ToolPalette, "Tool palette (work in progress)",
                 "Ready-made tools, one click each. The review tools draw callouts whose colour says delete, edit or add, for review markups a script or AI can act on. "
-                + "View ▸ Tool palette or the ✕ hides it; File ▸ Settings switches it off."),
+                + "Right-click a markup ▸ Save to tool palette… keeps its style under My tools. View ▸ Tool palette or the ✕ hides it; File ▸ Settings switches it off."),
             (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them."),
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "

@@ -17,26 +17,37 @@ public partial class MainWindow
     {
         TemplateBar.Children.Clear();
         PaletteReviewTools.Children.Clear();
+        PaletteMyTools.Children.Clear();
         foreach (var template in _settings.Templates)
         {
-            TemplateBar.Children.Add(TemplateButton(template, removable: true));
-            // shortcut: the palette shows every template under Review tools until step 2 of plans/PaletteToDo.md splits off My tools.
-            PaletteReviewTools.Children.Add(TemplateButton(template, removable: false));
+            TemplateBar.Children.Add(TemplateButton(template, editable: true));
+            // The review tools can't be removed from the palette: nothing there could bring them back.
+            bool mine = template.Section == ToolTemplate.MyTools;
+            (mine ? PaletteMyTools : PaletteReviewTools).Children.Add(TemplateButton(template, editable: mine));
         }
+        PaletteMyToolsHint.Visibility = PaletteMyTools.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>A template's button: its colour and name, picking its tool in its style. Removable ones get a right-click Remove.</summary>
-    Button TemplateButton(ToolTemplate template, bool removable)
+    /// <summary>A template's button: its colour and name, picking its tool in its style. Editable ones get a right-click Rename and Remove.</summary>
+    Button TemplateButton(ToolTemplate template, bool editable)
     {
         var button = new Button
         {
             Tag = template, Margin = new Thickness(2),
             Content = template.Styles.TryGetValue("ColorPicker", out string? color) ? ColorSwatch(color, template.Name) : template.Name,
             ToolTip = $"{template.Name}: the {template.Tool.Replace("Tool", "").ToLowerInvariant()} tool in its saved style. "
-                + $"Its markups are marked “{template.Name}” in the file." + (removable ? " Right-click to remove" : ""),
+                + $"Its markups are marked “{template.Name}” in the file." + (editable ? " Right-click to rename or remove" : ""),
         };
-        if (removable)
+        if (editable)
         {
+            var rename = new MenuItem { Header = "Rename…" };
+            rename.Click += (_, _) =>
+            {
+                if (AskForName("Rename", "New name, also what its markups mean:", template.Name) is not { } name) return;
+                template.Name = name;
+                _settings.Save();
+                ShowTemplateButtons();
+            };
             var remove = new MenuItem { Header = $"Remove “{template.Name}”" };
             remove.Click += (_, _) =>
             {
@@ -44,7 +55,7 @@ public partial class MainWindow
                 _settings.Save();
                 ShowTemplateButtons();
             };
-            button.ContextMenu = new ContextMenu { Items = { remove } };
+            button.ContextMenu = new ContextMenu { Items = { rename, remove } };
         }
         button.Click += OnTemplate;
         if (FindName(template.Tool) is RadioButton tool) button.SetBinding(IsEnabledProperty, new Binding(nameof(IsEnabled)) { Source = tool }); // off where the tool is
@@ -54,6 +65,7 @@ public partial class MainWindow
     /// <summary>Shows the tool palette and its View menu item as the WIP switch in Settings and View ▸ Tool palette say.</summary>
     void UpdateToolPalette()
     {
+        MarkupLayer.CanSaveToPalette = _settings.ShowToolPalette ? markup => ToolThatDraws(markup) != null : null;
         ToolPaletteMenuItem.Visibility = _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
         ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
         ToolPalette.Visibility = _settings is { ShowToolPalette: true, ToolPaletteOpen: true } ? Visibility.Visible : Visibility.Collapsed;
@@ -69,6 +81,47 @@ public partial class MainWindow
     {
         _settings.ToolPaletteOpen = false;
         UpdateToolPalette();
+    }
+
+    /// <summary>The tool button that draws markups like this one, or null for kinds no tool draws in a style of its own.</summary>
+    static string? ToolThatDraws(Markup markup) => markup switch
+    {
+        TextMarkup => "TextTool",
+        CalloutMarkup => "TagTool",
+        CloudMarkup { TextPosition: not null } => "CalloutTool",
+        CloudMarkup => "CloudTool",
+        PenMarkup => "PenTool",
+        HighlightMarkup => "HighlightTool",
+        LineMarkup => "LineTool",
+        RectangleMarkup when RectangleMarkup.IsQaMarker(markup) => null,
+        RectangleMarkup => "RectangleTool",
+        MeasureMarkup => "MeasureTool",
+        CadLineMarkup { Points.Count: 2 } => "CadLineTool",
+        CadLineMarkup => "CadPolylineTool",
+        CadCircleMarkup => "CadCircleTool",
+        CadHatchMarkup => "CadHatchTool",
+        _ => null, // placed sheets; dimensions take their style from Settings
+    };
+
+    /// <summary>Right-click a markup ▸ Save to tool palette…: its tool and style under a name, in My tools.</summary>
+    void SaveToPalette()
+    {
+        if (MarkupLayer.SelectedMarkup is not { } markup || ToolThatDraws(markup) is not { } tool) return;
+        if (AskForName("Save to tool palette", "Name, also what its markups mean, for example “Check”:", markup.Subject ?? "") is not { } name) return;
+        var template = new ToolTemplate { Name = name, Tool = tool, Section = ToolTemplate.MyTools };
+        // Selecting the markup has put its style in the pickers (ShowSelectedMarkupStyle). What a picker may not list, or doesn't show, comes from the markup.
+        foreach (string pickerName in TemplatePickers)
+            if (((ComboBox)FindName(pickerName)).SelectedItem is FrameworkElement { Tag: string tag }) template.Styles[pickerName] = tag;
+        if (markup is not CadHatchMarkup) template.Styles["ColorPicker"] = markup.Color;
+        if (markup is CloudMarkup area) template.Styles["ShapePicker"] = area.Shape.ToString();
+        if (markup is IFillable fillable) template.Styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
+        if (markup is CadHatchMarkup hatch) template.Styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+        int existing = _settings.Templates.FindIndex(other => other.Section == ToolTemplate.MyTools && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (existing >= 0) _settings.Templates[existing] = template; // same name: replaces it
+        else _settings.Templates.Add(template);
+        _settings.Save();
+        ShowTemplateButtons();
+        NoticeStatus.Text = $"Saved “{name}” to the tool palette";
     }
 
     void OnTemplate(object sender, RoutedEventArgs e)
