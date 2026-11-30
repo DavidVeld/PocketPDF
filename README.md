@@ -40,8 +40,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
   CAD dimensions, and the switches for work-in-progress features.
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
-  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Review tools are callouts whose colour says
-  delete, edit or add, for review markups a script or AI can act on. My tools holds your own: right-click a markup ▸
+  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Review tools are dashed-box callouts whose colour
+  says delete, edit or add, for review markups a script or AI can act on, and a magenta Comment for the reviewer to
+  read, which asks for no change. My tools holds your own: right-click a markup ▸
   Save to tool palette… keeps its tool and style under a name; right-click one there to rename or remove it.
   With it on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on the page at its
   scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines and circles as a

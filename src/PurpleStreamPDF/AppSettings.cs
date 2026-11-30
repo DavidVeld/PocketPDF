@@ -49,11 +49,40 @@ public sealed class AppSettings
     /// <summary>Dark or light window, as switched in View; null follows Windows.</summary>
     public bool? DarkMode { get; set; }
     public string? LastFolder { get; set; }
-    /// <summary>The tool templates on the tool bar. To start with, three clouded callouts whose colour says what to do, for review markups a script or AI can act on.</summary>
-    public List<ToolTemplate> Templates { get; set; } = [Review("Delete", "#E53935"), Review("Edit", "#1E88E5"), Review("Add", "#43A047")];
+    /// <summary>
+    /// The tool templates on the tool bar. To start with, dashed-box callouts whose colour says what to do, for review
+    /// markups a script or AI can act on, and a Comment for the reviewer to read, which asks for no change.
+    /// </summary>
+    public List<ToolTemplate> Templates { get; set; } = [.. ReviewTools()];
+
+    static IEnumerable<ToolTemplate> ReviewTools() =>
+        [Review("Delete", "#E53935"), Review("Edit", "#1E88E5"), Review("Add", "#43A047"), Review("Comment", "#FF00FF")];
 
     static ToolTemplate Review(string name, string color) =>
-        new() { Name = name, Tool = "CalloutTool", Styles = { ["ColorPicker"] = color, ["LineStylePicker"] = "Cloud" } };
+        new() { Name = name, Tool = "CalloutTool", Styles = { ["ColorPicker"] = color, ["ShapePicker"] = "Box", ["LineStylePicker"] = "Dashed" } };
+
+    /// <summary>How far the review tools in <see cref="Templates"/> have been brought up to date (see <see cref="UpgradeReviewTools"/>).</summary>
+    public int ReviewToolsVersion { get; set; }
+
+    /// <summary>
+    /// Version 1: the clouded Delete, Edit and Add callouts saved by earlier versions become dashed boxes, and Comment
+    /// joins them. Runs once, so a review tool changed or removed since stays as the user left it.
+    /// </summary>
+    internal void UpgradeReviewTools()
+    {
+        if (ReviewToolsVersion >= 1) return;
+        ReviewToolsVersion = 1;
+        var defaults = ReviewTools().ToList();
+        foreach (var template in Templates)
+            if (template is { Section: null, Tool: "CalloutTool" } && template.Styles.GetValueOrDefault("LineStylePicker") == "Cloud"
+                && defaults.Find(review => review.Name == template.Name) is { } review)
+                template.Styles = review.Styles;
+        if (!Templates.Any(template => template.Name.Equals("Comment", StringComparison.OrdinalIgnoreCase)))
+        {
+            int afterReviewTools = Templates.FindLastIndex(template => template.Section == null) + 1;
+            Templates.Insert(afterReviewTools, defaults[^1]);
+        }
+    }
     public List<string> RecentFiles { get; set; } = [];
 
     // The styles set in Settings.
@@ -67,7 +96,9 @@ public sealed class AppSettings
         try
         {
             string path = File.Exists(FilePath) ? FilePath : OldFilePath;
-            return File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new() : new();
+            var settings = File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new() : new();
+            settings.UpgradeReviewTools();
+            return settings;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {

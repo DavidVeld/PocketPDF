@@ -25,7 +25,7 @@ A panel docked on the right, between the page and the right-hand tool bar, that 
 
 ```
 ┌ Tool palette ───────── ✕ ┐
-│ ▾ Review tools           │  the three default templates (Delete, Edit, Add) for review markups a script or AI acts on
+│ ▾ Review tools           │  the default templates (Delete, Edit, Add, Comment) for review markups a script or AI acts on
 │   [■ Delete] [■ Edit] …  │
 │ ▾ My tools               │  styles the user saved: right-click a markup ▸ Save to tool palette
 │   [■ Red cloud] …        │
