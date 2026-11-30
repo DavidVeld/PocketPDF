@@ -78,7 +78,7 @@
         <CheckBox x:Name="ShowToolPalette" Content="Show tool palette (WIP)"
                   ToolTip="A side panel of ready-made tools. View ▸ Tool palette shows and hides it" />
         <TextBlock Style="{StaticResource Note}" Margin="0,10,0,4"
-                   Text="Symbols: one DXF per symbol, drawn 1:1 in millimetres with its insertion point at 0,0, in subfolders by kind; a folder inside one (Steel\UB) shows as one drop-down. The shared folder is only read, never written to." />
+                   Text="Symbols: one DXF per symbol, drawn 1:1 in millimetres with its insertion point at 0,0, in subfolders by kind; a folder inside one (Steel\UB) shows as one tile with a menu. The shared folder is only read, never written to." />
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>

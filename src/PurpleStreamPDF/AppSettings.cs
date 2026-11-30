@@ -31,6 +31,8 @@ public sealed class AppSettings
     public string? SharedSymbolFolder { get; set; }
     /// <summary>The user's own folder of DXF symbols; null for <see cref="DefaultLocalSymbolFolder"/>.</summary>
     public string? LocalSymbolFolder { get; set; }
+    /// <summary>The symbol last picked from each palette tile with a menu, by "section\folder" (Steel\UB), as its name.</summary>
+    public Dictionary<string, string> SymbolPicks { get; set; } = [];
 
     public static readonly string DefaultLocalSymbolFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PurpleStreamPDF", "Symbols");

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -11,7 +12,7 @@ namespace PurpleStreamPDF;
 
 /// <summary>
 /// The tool palette's symbols (work in progress): the DXF files of the program's own Symbols folder, the shared folder
-/// (only ever read) and the local folder, one palette section per subfolder; a folder inside that is one tile with a drop-down
+/// (only ever read) and the local folder, one palette section per subfolder; a folder inside that is one tile with a menu
 /// of its symbols. Click one to carry it onto the page, or drag it there.
 /// </summary>
 public partial class MainWindow
@@ -45,7 +46,7 @@ public partial class MainWindow
         foreach (var section in sections)
         {
             var items = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            foreach (var group in section.Groups) items.Children.Add(SymbolGroupTile(group));
+            foreach (var group in section.Groups) items.Children.Add(SymbolGroupTile(section.Title, group));
             foreach (var file in section.Files) items.Children.Add(SymbolButton(file));
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
         }
@@ -53,7 +54,7 @@ public partial class MainWindow
 
     /// <summary>
     /// A folder's sections: its own DXFs (named <paramref name="name"/>), then one per subfolder with its DXFs, and a group
-    /// (one drop-down) per folder inside that with all the DXFs under it. A missing or unreachable folder has none.
+    /// (one tile) per folder inside that with all the DXFs under it. A missing or unreachable folder has none.
     /// </summary>
     static List<SymbolSection> ReadSymbolFolder(string? root, string name, string suffix)
     {
@@ -93,35 +94,49 @@ public partial class MainWindow
         .ToList();
 
     /// <summary>
-    /// A folder of symbols as one tile, the width of two: the picked symbol's thumbnail (named after the folder) over a drop-down
-    /// of their names. Picking one carries it onto the page; the thumbnail places it again, or drags it.
+    /// A folder of symbols as one tile, the size of any other: the picked symbol, with a small button at its picture's bottom
+    /// right that lists them all. Picking one carries it onto the page and makes it the tile's symbol, remembered for next time,
+    /// so a click on the tile places it again.
     /// </summary>
-    StackPanel SymbolGroupTile(SymbolGroup group)
+    Grid SymbolGroupTile(string section, SymbolGroup group)
     {
-        var tile = new ContentControl();
-        var choice = new ComboBox
+        string key = $@"{section}\{group.Name}"; // not the path: the program's folder moves with every version
+        var tile = new Grid();
+        var menu = new ContextMenu();
+        var more = new Button
         {
-            ItemsSource = group.Files.Select(file => Path.GetFileNameWithoutExtension(file.Path)).ToList(),
-            SelectedIndex = 0, Margin = new Thickness(2, 0, 2, 2), ToolTip = $"Pick a {group.Name} to carry it onto the page",
+            Content = new TextBlock { Style = (Style)FindResource("MenuIcon"), Text = "", FontSize = 9 }, // chevron down
+            Width = 18, Height = 18, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 40, 12, 0), // on the picture's corner
+            ToolTip = $"Pick another {group.Name}", ContextMenu = menu,
         };
+        more.Click += (_, _) => (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (more, PlacementMode.Bottom, true);
         void Show(SymbolFile file)
         {
-            var button = SymbolButton(file, group.Name);
-            (button.Width, button.Margin) = (double.NaN, new Thickness(2));
-            tile.Content = button;
+            tile.Children.Clear();
+            tile.Children.Add(SymbolButton(file));
+            tile.Children.Add(more);
+            foreach (MenuItem item in menu.Items) item.IsChecked = ReferenceEquals(item.Tag, file);
         }
-        Show(group.Files[0]);
-        choice.SelectionChanged += (_, _) =>
+        foreach (var file in group.Files)
         {
-            var file = group.Files[choice.SelectedIndex];
-            Show(file);
-            if (file.Drawing is { } drawing) PlaceSymbol(drawing, Path.GetFileNameWithoutExtension(file.Path));
-        };
-        return new StackPanel { Width = 172, Children = { tile, choice } }; // two button widths and their margins
+            string name = Path.GetFileNameWithoutExtension(file.Path);
+            var item = new MenuItem { Header = name, Tag = file };
+            item.Click += (_, _) =>
+            {
+                Show(file);
+                _settings.SymbolPicks[key] = name;
+                _settings.Save();
+                if (file.Drawing is { } drawing) PlaceSymbol(drawing, name);
+            };
+            menu.Items.Add(item);
+        }
+        Show(group.Files.FirstOrDefault(file => Path.GetFileNameWithoutExtension(file.Path) == _settings.SymbolPicks.GetValueOrDefault(key)) ?? group.Files[0]);
+        return tile;
     }
 
-    /// <summary>A symbol's thumbnail and name (or <paramref name="label"/>). Click carries it onto the page; dragging drops it where it is let go.</summary>
-    Button SymbolButton(SymbolFile file, string? label = null)
+    /// <summary>A symbol's thumbnail and name. Click carries it onto the page; dragging drops it where it is let go.</summary>
+    Button SymbolButton(SymbolFile file)
     {
         string name = Path.GetFileNameWithoutExtension(file.Path);
         FrameworkElement picture;
@@ -141,7 +156,7 @@ public partial class MainWindow
                 Children =
                 {
                     new Border { Width = 48, Height = 48, Child = picture },
-                    new TextBlock { Text = label ?? name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) },
+                    new TextBlock { Text = name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) },
                 },
             },
             ToolTip = file.Drawing == null ? $"{name} can't be read: {file.Error}\n{file.Path}"

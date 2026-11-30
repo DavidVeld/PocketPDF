@@ -49,7 +49,8 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   DXF in real millimetres.
   Symbols: the palette also lists DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols
   folder, a shared folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder.
-  A folder inside a section (Steel\UB) is one tile with a drop-down of its symbols: picking one carries it onto the page.
+  A folder inside a section (Steel\UB) is one tile: the small button on its picture lists the folder's symbols, and
+  picking one carries it onto the page and makes it the tile's symbol (remembered), so clicking the tile places it again.
   Click one to carry it onto the page, or drag it there. A symbol comes with a centre line each way through its middle
   (easy to snap to) and its section hatched; both are separate lines and a hatch, so delete them if they aren't wanted.
   Its lines take the colour and line weight picked, its hatch the fill colour and fill type picked, as the Hatch tool's do.
