@@ -57,8 +57,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
   type a page number. Under each page number the list shows the sheet's drawing number, when one is written on it
   (a number of four or more parts joined by hyphens, the one furthest bottom right). Rotate a page clockwise, counter-clockwise or 180° with its markups; saving keeps it turned.
-  Right-click the page list to insert a blank sheet, delete pages, export them as a new PDF, or move them up, down,
-  to the top or to the end. Ctrl- or Shift-click picks several pages; their markups go with them.
+  Right-click the page list to insert a blank sheet or every page of another PDF, delete pages, export them as a new
+  PDF, or move them up, down, to the top or to the end. *Replace with PDF…* swaps the picked pages for the first
+  pages of another PDF, such as a new revision of the sheet: the markups and the scale stay on the new page. Ctrl- or Shift-click picks several pages; their markups go with them.
 - **New sheet**: a blank page in A4 to A0 or a custom size, portrait or landscape.
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the
   Help menu).

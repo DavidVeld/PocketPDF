@@ -1,5 +1,6 @@
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
 using PdfSharp.Pdf.IO;
 
 namespace PurpleStreamPDF.Core;
@@ -35,7 +36,8 @@ public static class PageOrder
 }
 
 /// <summary>
-/// Changes the pages of a PDF: keeps some in a new order, or puts in a blank sheet. The file is changed in place, so what
+/// Changes the pages of a PDF: keeps some in a new order, puts in a blank sheet or another PDF's pages, or swaps pages for
+/// another PDF's. The file is changed in place, so what
 /// belongs to the whole document (layers, forms, document properties) stays.
 /// </summary>
 public static class PageEditor
@@ -63,6 +65,59 @@ public static class PageEditor
         page.Width = XUnit.FromMillimeter(widthMm);
         page.Height = XUnit.FromMillimeter(heightMm);
         return Save(document);
+    }
+
+    /// <summary>The PDF with every page of the PDF at <paramref name="otherPath"/> put in at <paramref name="pageIndex"/>, with their markups.</summary>
+    public static byte[] InsertFrom(byte[] pdfBytes, int pageIndex, string otherPath)
+    {
+        using var document = Open(pdfBytes);
+        using var other = OpenToImport(otherPath);
+        for (int i = 0; i < other.PageCount; i++) document.Pages.Insert(pageIndex + i, other.Pages[i]);
+        return Save(document);
+    }
+
+    /// <summary>
+    /// The PDF with the pages in <paramref name="pages"/> (in page order) swapped for the first pages of the PDF at
+    /// <paramref name="otherPath"/>, such as a new revision of a drawing. Each new page takes over the markups (all annotations)
+    /// and the scale of the page it replaces; its own annotations, and scale if it has one, stay too.
+    /// </summary>
+    public static byte[] Replace(byte[] pdfBytes, IReadOnlyCollection<int> pages, string otherPath)
+    {
+        using var document = Open(pdfBytes);
+        using var other = OpenToImport(otherPath);
+        var sorted = pages.Distinct().Order().ToList();
+        if (sorted.Count == 0 || sorted[0] < 0 || sorted[^1] >= document.PageCount)
+            throw new ArgumentException("Each page to replace must be in the document.", nameof(pages));
+        if (other.PageCount < sorted.Count)
+            throw new InvalidOperationException($"{Path.GetFileName(otherPath)} has {other.PageCount} page{(other.PageCount == 1 ? "" : "s")}, too few to replace {sorted.Count}.");
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            var old = document.Pages[sorted[i]];
+            var added = document.Pages.Insert(sorted[i], other.Pages[i]);
+            if (old.Elements.GetObject("/Annots") is PdfArray oldAnnotations)
+            {
+                var annotations = added.Elements.GetObject("/Annots") as PdfArray ?? new PdfArray(document);
+                foreach (var item in oldAnnotations.Elements)
+                {
+                    if (((item as PdfReference)?.Value ?? item) is PdfDictionary annotation) annotation.Elements["/P"] = added.Reference!;
+                    annotations.Elements.Add(item);
+                }
+                added.Elements["/Annots"] = annotations;
+                old.Elements.Remove("/Annots"); // so removing the old page can't take them with it
+            }
+            if (!added.Elements.ContainsKey("/VP") && old.Elements["/VP"] is { } viewports) added.Elements["/VP"] = viewports;
+            document.Pages.Remove(old);
+        }
+        return Save(document);
+    }
+
+    /// <summary>Opens another PDF to take pages from. Refuses one that needs a password, or that its author protected against changes.</summary>
+    static PdfDocument OpenToImport(string path)
+    {
+        var other = PdfReader.Open(path, PdfDocumentOpenMode.Import, request => request.Abort = true) ?? throw new PasswordProtectedPdfException();
+        if (!PdfCombiner.IsProtectedAgainstChanges(path)) return other;
+        other.Dispose();
+        throw new InvalidOperationException($"{Path.GetFileName(path)} is protected against changes, so its pages can't be taken into another PDF.");
     }
 
     static PdfDocument Open(byte[] pdfBytes) =>

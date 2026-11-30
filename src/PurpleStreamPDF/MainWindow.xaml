@@ -930,6 +930,12 @@
                         <MenuItem x:Name="InsertPageItem" Header="_Insert New Sheet…" Click="OnInsertPage" ToolTip="A blank sheet after the picked pages: A4 to A0 or your own size">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7C3;" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem x:Name="InsertFromPdfItem" Header="Insert Pages from _PDF…" Click="OnInsertFromPdf" ToolTip="Every page of another PDF, after the picked pages">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8E5;" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="ReplacePagesItem" Header="_Replace with PDF…" Click="OnReplacePages" ToolTip="Swaps the picked pages for the first pages of another PDF, such as a new revision. The markups and scale stay.">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AB;" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem x:Name="DeletePagesItem" Header="_Delete" Click="OnDeletePages">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE74D;" /></MenuItem.Icon>
                         </MenuItem>

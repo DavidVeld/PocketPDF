@@ -71,6 +71,53 @@ public class PageEditorTests
         Assert.Equal(200, document.Pages[2].Width.Point, 0.1); // the old second page follows it
     }
 
+    [Fact]
+    public void InsertFrom_puts_every_page_of_the_other_pdf_in()
+    {
+        using var source = TestPdf.Create();
+        using var other = TestPdf.Create();
+        var loaded = MarkupFile.Load(PageEditor.InsertFrom(File.ReadAllBytes(source.FilePath), 1, other.FilePath));
+
+        Assert.Equal([(400d, 300d, 90), (400d, 300d, 90), (200d, 100d, 0), (200d, 100d, 0)], loaded.Pages.Select(Size));
+    }
+
+    [Fact]
+    public void Replace_swaps_the_page_and_keeps_its_markups_and_scale()
+    {
+        using var source = TestPdf.Create();
+        var loaded = MarkupFile.Load(source.FilePath);
+        loaded.MarkupsByPage[1].Add(new TextMarkup { TextPosition = new(20, 80), Text = "Check" });
+        loaded.MmPerPointByPage[1] = 100 * 25.4 / 72;
+        using var revision = TestPdf.Create(); // its first page (400 x 300, turned 90) is the "new revision"
+
+        var replaced = MarkupFile.Load(PageEditor.Replace(MarkupFile.SaveToBytes(loaded), [1], revision.FilePath));
+
+        Assert.Equal([(400d, 300d, 90), (400d, 300d, 90)], replaced.Pages.Select(Size));
+        Assert.Equal("Check", Assert.IsType<TextMarkup>(Assert.Single(replaced.MarkupsByPage[1])).Text);
+        Assert.Equal(100 * 25.4 / 72, replaced.MmPerPointByPage[1], 6);
+        using var document = PdfReader.Open(new MemoryStream(PageEditor.Replace(MarkupFile.SaveToBytes(loaded), [1], revision.FilePath)), PdfDocumentOpenMode.Import);
+        var annotations = (PdfArray)document.Pages[1].Elements.GetObject("/Annots")!;
+        Assert.Equal(3, annotations.Elements.Count); // the revision's own two, and the moved markup
+    }
+
+    [Fact]
+    public void Replace_needs_enough_pages_in_the_other_pdf()
+    {
+        using var source = TestPdf.Create();
+        using var other = TestPdf.Create();
+        var bytes = PageEditor.Rearrange(File.ReadAllBytes(other.FilePath), [1]);
+        string onePage = other.FilePath + ".one.pdf";
+        File.WriteAllBytes(onePage, bytes);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => PageEditor.Replace(File.ReadAllBytes(source.FilePath), [0, 1], onePage));
+        }
+        finally
+        {
+            File.Delete(onePage);
+        }
+    }
+
     static (double Width, double Height, int Rotation) Size(PageGeometry page) =>
         (Math.Round(page.Right - page.Left), Math.Round(page.Top - page.Bottom), page.Rotation);
 }

@@ -8,7 +8,7 @@ using PurpleStreamPDF.Core;
 namespace PurpleStreamPDF;
 
 /// <summary>
-/// Editing the pages from the page list's right-click menu: insert a blank sheet, delete, export, move. Each saves the
+/// Editing the pages from the page list's right-click menu: insert a blank sheet or another PDF's pages, replace pages with another PDF's, delete, export, move. Each saves the
 /// markups into a copy of the file, changes its pages and shows that copy in the tab; Save writes it over the file.
 /// </summary>
 public partial class MainWindow
@@ -30,7 +30,8 @@ public partial class MainWindow
         int count = _doc.Thumbnails.Count;
         bool canEdit = CanEditMarkups; // not while comparing, nor for a file that can only be viewed
         bool Moves(int[] order) => canEdit && !order.SequenceEqual(Enumerable.Range(0, count));
-        InsertPageItem.IsEnabled = ExportPagesItem.IsEnabled = canEdit;
+        InsertPageItem.IsEnabled = InsertFromPdfItem.IsEnabled = ReplacePagesItem.IsEnabled = ExportPagesItem.IsEnabled = canEdit;
+        ReplacePagesItem.Header = picked.Count == 1 ? "_Replace with PDF…" : $"_Replace {picked.Count} Pages with PDF…";
         DeletePagesItem.IsEnabled = canEdit && picked.Count < count; // a PDF needs a page
         DeletePagesItem.Header = picked.Count == 1 ? "_Delete" : $"_Delete {picked.Count} Pages";
         MovePagesUpItem.IsEnabled = Moves(PageOrder.Up(count, picked));
@@ -44,6 +45,44 @@ public partial class MainWindow
         int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
         if (AskForSheetSize("Insert sheet", $"A blank sheet, put in after page {at}:") is not { } size) return;
         EditPages(bytes => PageEditor.InsertBlank(bytes, at, size.WidthMm, size.HeightMm), [at]);
+    }
+
+    void OnInsertFromPdf(object sender, RoutedEventArgs e)
+    {
+        if (_doc is not { } doc) return;
+        int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
+        if (AskForPdf($"Insert pages after page {at}", doc) is not { } path) return;
+        int count = PdfPageCount(path);
+        EditPages(bytes => PageEditor.InsertFrom(bytes, at, path), Enumerable.Range(at, Math.Max(count, 1)));
+    }
+
+    void OnReplacePages(object sender, RoutedEventArgs e)
+    {
+        if (_doc is not { } doc) return;
+        var picked = PickedPages();
+        string pages = picked.Count == 1 ? $"page {picked.Single() + 1}" : $"pages {CompactList(picked.Order().ToList())}";
+        if (AskForPdf($"Replace {pages} with", doc) is not { } path) return;
+        EditPages(bytes => PageEditor.Replace(bytes, picked, path), picked);
+    }
+
+    string? AskForPdf(string title, DocumentTab doc)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = "PDF files (*.pdf)|*.pdf", InitialDirectory = Path.GetDirectoryName(doc.FilePath) };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
+    /// <summary>How many pages the PDF has, to pick the inserted ones; 0 if it can't be read (inserting it then says why).</summary>
+    static int PdfPageCount(string path)
+    {
+        try
+        {
+            using var document = PdfSharp.Pdf.IO.PdfReader.Open(path, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import, request => request.Abort = true);
+            return document?.PageCount ?? 0;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return 0;
+        }
     }
 
     void OnDeletePages(object sender, RoutedEventArgs e)

@@ -65,7 +65,7 @@ public static class PdfCombiner
     /// True if changing the file needs its owner password. Opening for import decrypts it without asking,
     /// so ask for change access, the same way <see cref="MarkupFile.Load"/> finds view-only files.
     /// </summary>
-    static bool IsProtectedAgainstChanges(string filePath)
+    internal static bool IsProtectedAgainstChanges(string filePath)
     {
         bool askedForPassword = false;
         using var _ = PdfReader.Open(filePath, PdfDocumentOpenMode.Modify, request =>
