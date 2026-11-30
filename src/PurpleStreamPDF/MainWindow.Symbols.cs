@@ -152,7 +152,7 @@ public partial class MainWindow
             picture = new TextBlock { Style = (Style)FindResource("MenuIcon"), Text = "", FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var button = new Button
         {
-            HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(4), // one full-width row
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(4), // one full-width row (the theme left-aligns buttons)
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,

@@ -26,7 +26,7 @@ public partial class MainWindow
             // The review tools can't be removed from the palette: nothing there could bring them back.
             bool mine = template.Section == ToolTemplate.MyTools;
             var row = TemplateButton(template, editable: mine); // in the palette: one full-width row each
-            (row.HorizontalContentAlignment, row.Margin) = (HorizontalAlignment.Left, new Thickness(0, 1, 0, 1));
+            (row.HorizontalAlignment, row.HorizontalContentAlignment, row.Margin) = (HorizontalAlignment.Stretch, HorizontalAlignment.Left, new Thickness(0, 1, 0, 1));
             (mine ? PaletteMyTools : PaletteReviewTools).Children.Add(row);
         }
         PaletteMyToolsHint.Visibility = PaletteMyTools.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

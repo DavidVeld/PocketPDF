@@ -6,8 +6,9 @@ into the PDF as standard annotations that other viewers show too.
 
 ![PurpleStreamPDF in light mode with a drawing open: clouds, callouts, hatched fills, measurements and CAD hatching on a sample sheet](img/screenshot.png)
 
-*A made-up sample sheet with one of each kind of markup. The style of new markups is set along the top, the tools
-are down the right, and pages, snap and its settings, zoom and the drawing scale (green once set) are in the status bar.*
+*A made-up sample sheet with one of each kind of markup and a row of steel sections under the plan. The style of new
+markups is set along the top, the tools are down the right with the tool palette beside them, and pages, snap and its
+settings, zoom and the drawing scale (green once set) are in the status bar.*
 
 ![The same sheet in dark mode](img/screenshot-dark.png)
 
@@ -40,7 +41,10 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
 - **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
   CAD dimensions, and the switches for work-in-progress features.
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
-  palette (WIP) is ticked. View ▸ Tool palette shows and hides it.
+  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
+
+  ![The tool palette beside a 1:20 sheet of steel sections placed from it, each with its centre lines and hatch](img/tool-palette.png)
+
   - *Review tools*: dashed-box callouts whose colour says delete, edit or add, for review markups a script or AI can
     act on, and a magenta Comment for the reviewer to read, which asks for no change.
   - *My tools*: your own. Right-click a markup ▸ Save to tool palette… keeps its tool and style under a name;
@@ -110,7 +114,7 @@ Press a tool's key to pick it.
 | Check text overlaps | | Puts a QA box round text that lines, arrows or fills run through. In the Tools menu only. |
 | Check spelling | | Puts a QA box round the words on the page that the Windows spell checker doesn't know, text in capitals included (it uses the dictionary of your Windows language). Words touching a number (150mm, S355) and short abbreviations (TBC, MEP) are skipped. In the Tools menu only. |
 | Clear QA markers | | Removes the boxes the QA checks put on any page of the document, as one undo step. Other markups stay. In the Tools menu only. |
-| Place PDF or image | | Puts a PDF page or an image on the page (Tools menu, or Ctrl+V a copied image or PDF file). A bar above the drawing sets its opacity, colour, clip and alignment; drag its edge to move it, a corner to resize it. |
+| Place PDF or image | | Puts a PDF page or an image on the page (Tools menu, or Ctrl+V a copied image or PDF file). A bar above the drawing sets its opacity, colour, clip and alignment; drag its edge to move it, a corner to resize it. In the Tools menu only. |
 | Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too. The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. The file changes when you save. In the Tools menu only. |
 
 **CAD tools** (experimental, on once the sheet has a scale). Type sizes in real millimetres in the status bar.
