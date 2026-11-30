@@ -78,7 +78,7 @@ public partial class MainWindow
 
     static List<SymbolFile> ReadSymbols(IEnumerable<string> paths) => paths
         .Where(path => path.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase)) // not "*.dxf": Windows also matches longer extensions with it
-        .Order(StringComparer.OrdinalIgnoreCase)
+        .Order(StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, System.Globalization.CompareOptions.NumericOrdering | System.Globalization.CompareOptions.IgnoreCase)) // 457x191x67 before 457x191x106
         .Select(path =>
         {
             try

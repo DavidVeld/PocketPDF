@@ -52,8 +52,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   A folder inside a section (Steel\UB) is one tile with a drop-down of its symbols: picking one carries it onto the page.
   Click one to carry it onto the page, or drag it there. A symbol comes with a centre line each way through its middle
   (easy to snap to) and its section hatched; both are separate lines and a hatch, so delete them if they aren't wanted.
-  It ships with starter steel sections in Symbols\Steel\UB, UC, SHS and CHS: UB 305x165x40, UB 406x178x60, UC 203x203x46,
-  UC 254x254x73, SHS 100x100x5, SHS 150x150x8, CHS 114.3x5 and CHS 168.3x8, drawn with their root and corner radii.
+  It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK range of universal
+  beams in UB (78 sizes, 127x76x13 to 914x419x388), and starters in UC (203x203x46, 254x254x73), SHS (100x100x5,
+  150x150x8) and CHS (114.3x5, 168.3x8).
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also

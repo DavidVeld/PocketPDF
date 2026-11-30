@@ -34,6 +34,24 @@ public class SteelSymbolTests
     }
 
     [Fact]
+    public void The_full_UK_range_of_universal_beams_ships_each_as_one_closed_outline_of_its_nominal_size()
+    {
+        var files = Directory.GetFiles(Path.Combine(Folder, "UB"), "*.dxf");
+        Assert.Equal(78, files.Length); // 127x76x13 up to 914x419x388
+        Assert.All(files, file =>
+        {
+            var drawing = DxfReader.Read(file);
+            Assert.True(Assert.Single(drawing.Polylines).Closed);
+            Assert.Empty(drawing.Skipped);
+            // "UB 457x191x67": the nominal depth and width are within 10% of the real ones (457x191x161 is 492 deep).
+            var nominal = Path.GetFileNameWithoutExtension(file)[3..].Split('x').Select(double.Parse).ToArray();
+            var size = Size(drawing);
+            Assert.InRange(size.Depth / nominal[0], 0.9, 1.1);
+            Assert.InRange(size.Width / nominal[1], 0.9, 1.1);
+        });
+    }
+
+    [Fact]
     public void An_I_section_is_one_closed_outline_with_its_web_and_root_radii()
     {
         var section = SteelSections.ISection(303.4, 165.0, 6.0, 10.2, 8.9);
