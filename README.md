@@ -121,7 +121,7 @@ The bar along the top sets how new markups look. With markups selected, it chang
 | --- | --- |
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
-| View | Line weights (off draws every line of the drawing one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
+| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
 | Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, Check for updates, About |

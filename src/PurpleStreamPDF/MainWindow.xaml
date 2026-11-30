@@ -167,7 +167,7 @@
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem x:Name="LineWeightsMenuItem" Header="Line _weights" IsCheckable="True" IsChecked="True" Click="OnLineWeightsToggled"
-                          ToolTip="Off draws every line of the drawing one pixel wide, for easier reading. Markups, printing and saved files keep their line weights.">
+                          ToolTip="Off draws every line of the drawing, and the CAD lines and circles, one pixel wide, for easier reading. Other markups, printing and saved files keep their line weights.">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,4.5 H17" /><Path Style="{StaticResource IconLine}" Data="M3,10 H17" StrokeThickness="2" /><Path Style="{StaticResource IconLine}" Data="M3,15.5 H17" StrokeThickness="3" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem x:Name="SharpZoomMenuItem" Header="_Sharp close zoom" IsCheckable="True" IsChecked="True" Click="OnSharpZoomToggled"

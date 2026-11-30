@@ -81,6 +81,7 @@ public sealed class MarkupCanvas : Canvas
     readonly List<ViewPoint> _cadPoints = []; // a CAD line's start, a polyline's points so far, or a circle's centre
     CadMarkup? _offsetSource; // the entity the Offset tool copies, once picked
     bool _showCadLayer = true;
+    bool _cadHairlines;
 
     public MarkupCanvas()
     {
@@ -128,6 +129,19 @@ public sealed class MarkupCanvas : Canvas
             Redraw();
         }
     }
+
+    /// <summary>View > Line weights off: CAD lines and circles drawn one screen unit wide, as the page's own drawing is. The file keeps their weights.</summary>
+    public bool CadHairlines
+    {
+        get => _cadHairlines;
+        set
+        {
+            _cadHairlines = value;
+            Redraw();
+        }
+    }
+
+    double CadStroke(CadMarkup markup) => _cadHairlines ? 1 / _screenUnitsPerPoint : markup.LineWidth;
 
     public static bool IsCadTool(MarkupTool tool) =>
         tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle or MarkupTool.CadCircle or MarkupTool.CadOffset or MarkupTool.CadTrim or MarkupTool.CadHatch or MarkupTool.CadDimension;
@@ -232,7 +246,8 @@ public sealed class MarkupCanvas : Canvas
         {
             _screenUnitsPerPoint = value;
             _selectionGlow.BlurRadius = SelectionGlowScreenSize / value; // the blur is in canvas units, so it would grow with the zoom
-            RedrawOverlay(); // grips, snap symbols and sizes keep their size on screen
+            if (_cadHairlines) Redraw(); // the hairlines keep their width on screen too
+            else RedrawOverlay(); // grips, snap symbols and sizes keep their size on screen
         }
     }
 
@@ -2162,14 +2177,14 @@ public sealed class MarkupCanvas : Canvas
                 var linePoints = new PointCollection(line.Points.Select(point => ToWpfPoint(_page!.ToView(point))));
                 Shape path = line.Closed ? new Polygon { Points = linePoints } : new Polyline { Points = linePoints };
                 path.Stroke = brush;
-                path.StrokeThickness = line.LineWidth;
+                path.StrokeThickness = CadStroke(line);
                 path.StrokeLineJoin = PenLineJoin.Round;
                 yield return path;
                 break;
 
             case CadCircleMarkup circle:
                 var center = _page!.ToView(circle.Center);
-                var ring = new Ellipse { Width = 2 * circle.Radius, Height = 2 * circle.Radius, Stroke = brush, StrokeThickness = circle.LineWidth };
+                var ring = new Ellipse { Width = 2 * circle.Radius, Height = 2 * circle.Radius, Stroke = brush, StrokeThickness = CadStroke(circle) };
                 SetLeft(ring, center.X - circle.Radius);
                 SetTop(ring, center.Y - circle.Radius);
                 yield return ring;

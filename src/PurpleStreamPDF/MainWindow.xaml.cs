@@ -406,6 +406,7 @@ public partial class MainWindow : Window
         SnapToggle.IsChecked = MarkupLayer.SnapEnabled = _settings.Snap;
         MarkupLayer.SnapKinds = Enum.GetValues<SnapKind>().Where(kind => !_settings.SnapsOff.Contains(kind.ToString())).ToHashSet();
         LineWeightsMenuItem.IsChecked = _settings.LineWeights;
+        MarkupLayer.CadHairlines = !_settings.LineWeights;
         SharpZoomMenuItem.IsChecked = _settings.SharpZoom;
         MarkupLayer.DimensionStyle = _settings.Dimension; // the same object: Settings changes it in place
         DarkModeMenuItem.IsChecked = _settings.DarkMode ?? App.WindowsUsesDarkMode();
@@ -1420,7 +1421,11 @@ public partial class MainWindow : Window
         }
     }
 
-    void OnLineWeightsToggled(object sender, RoutedEventArgs e) => RenderPage();
+    void OnLineWeightsToggled(object sender, RoutedEventArgs e)
+    {
+        MarkupLayer.CadHairlines = !LineWeightsMenuItem.IsChecked;
+        RenderPage();
+    }
 
     void OnSharpZoomToggled(object sender, RoutedEventArgs e) => RenderSharpPatch(); // draws the part in view, or takes it away
 
