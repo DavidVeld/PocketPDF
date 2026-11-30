@@ -138,7 +138,7 @@ To open a file straight away: `dotnet run --project src/PurpleStreamPDF -- path\
 | Folder | What's in it |
 | --- | --- |
 | `src/PurpleStreamPDF` | The WPF app: the window, the markup canvas, dialogs. |
-| `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining. |
+| `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining, and DXF line work in and out. |
 | `tests/PurpleStreamPDF.Core.Tests` | xUnit tests for the core library. |
 
 PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and edited with
