@@ -935,8 +935,10 @@
                         <!-- Zoomed in past what one page image can hold: the part in view, drawn sharp over it (placed in code). -->
                         <Image x:Name="SharpPatch" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" UseLayoutRounding="False"
                                RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" />
-                        <!-- Canvas units are PDF points; this scale turns them into screen units (96 per inch). -->
-                        <local:MarkupCanvas x:Name="MarkupLayer">
+                        <!-- Canvas units are PDF points; this scale turns them into screen units (96 per inch).
+                             No layout rounding: it would round each shape's position and size to whole points before the zoom,
+                             pulling small concentric circles (a CHS at 1:20) visibly off centre. -->
+                        <local:MarkupCanvas x:Name="MarkupLayer" UseLayoutRounding="False">
                             <local:MarkupCanvas.LayoutTransform>
                                 <ScaleTransform ScaleX="1.3333333333333333" ScaleY="1.3333333333333333" />
                             </local:MarkupCanvas.LayoutTransform>
