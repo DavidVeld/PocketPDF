@@ -333,7 +333,7 @@ public static class CadGeometry
     /// back, so even-odd and non-zero fills both leave it empty. Holes go rightmost first, each slit running right from the
     /// hole to the first edge it meets, which is always one already in the polygon (the outline or a hole joined before).
     /// </summary>
-    static List<PdfPoint> WithHoles(List<PdfPoint> outline, IEnumerable<List<PdfPoint>> holes)
+    internal static List<PdfPoint> WithHoles(List<PdfPoint> outline, IEnumerable<List<PdfPoint>> holes)
     {
         var polygon = outline.ToList();
         foreach (var hole in holes.OrderByDescending(hole => hole.Max(point => point.X)))
@@ -490,11 +490,11 @@ public static class CadGeometry
         return new(a.X + t * rx, a.Y + t * ry);
     }
 
-    static double SignedArea(IReadOnlyList<PdfPoint> points) =>
+    internal static double SignedArea(IReadOnlyList<PdfPoint> points) =>
         points.Select((point, i) => point.X * points[(i + 1) % points.Count].Y - points[(i + 1) % points.Count].X * point.Y).Sum() / 2;
 
     /// <summary>Even-odd test: a dead-end line walked out and back crosses twice, so it doesn't count.</summary>
-    static bool Contains(IReadOnlyList<PdfPoint> polygon, PdfPoint point)
+    internal static bool Contains(IReadOnlyList<PdfPoint> polygon, PdfPoint point)
     {
         bool inside = false;
         for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)

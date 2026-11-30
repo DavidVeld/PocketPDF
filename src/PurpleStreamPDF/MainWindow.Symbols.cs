@@ -11,7 +11,8 @@ namespace PurpleStreamPDF;
 
 /// <summary>
 /// The tool palette's symbols (work in progress): the DXF files of the program's own Symbols folder, the shared folder
-/// (only ever read) and the local folder, one palette section per subfolder. Click one to carry it onto the page, or drag it there.
+/// (only ever read) and the local folder, one palette section per subfolder; a folder inside that is one tile with a drop-down
+/// of its symbols. Click one to carry it onto the page, or drag it there.
 /// </summary>
 public partial class MainWindow
 {
@@ -20,7 +21,8 @@ public partial class MainWindow
     readonly Dictionary<string, DxfDrawing> _symbols = new(StringComparer.OrdinalIgnoreCase); // by file path, for drops
 
     sealed record SymbolFile(string Path, DxfDrawing? Drawing, string? Error);
-    sealed record SymbolSection(string Title, List<SymbolFile> Files);
+    sealed record SymbolGroup(string Name, List<SymbolFile> Files);
+    sealed record SymbolSection(string Title, List<SymbolFile> Files, List<SymbolGroup> Groups);
 
     void OnRefreshSymbols(object sender, RoutedEventArgs e) => ShowSymbols();
 
@@ -43,12 +45,16 @@ public partial class MainWindow
         foreach (var section in sections)
         {
             var items = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            foreach (var group in section.Groups) items.Children.Add(SymbolGroupTile(group));
             foreach (var file in section.Files) items.Children.Add(SymbolButton(file));
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
         }
     }
 
-    /// <summary>A folder's sections: its own DXFs (named <paramref name="name"/>), then one per subfolder with all the DXFs under it. A missing or unreachable folder has none.</summary>
+    /// <summary>
+    /// A folder's sections: its own DXFs (named <paramref name="name"/>), then one per subfolder with its DXFs, and a group
+    /// (one drop-down) per folder inside that with all the DXFs under it. A missing or unreachable folder has none.
+    /// </summary>
     static List<SymbolSection> ReadSymbolFolder(string? root, string name, string suffix)
     {
         var sections = new List<SymbolSection>();
@@ -56,10 +62,15 @@ public partial class MainWindow
         try
         {
             if (!Directory.Exists(root)) return sections;
-            if (ReadSymbols(Directory.GetFiles(root)) is { Count: > 0 } own) sections.Add(new(name, own));
+            if (ReadSymbols(Directory.GetFiles(root)) is { Count: > 0 } own) sections.Add(new(name, own, []));
             foreach (var folder in Directory.GetDirectories(root).Order(StringComparer.OrdinalIgnoreCase))
-                if (ReadSymbols(Directory.GetFiles(folder, "*", SearchOption.AllDirectories)) is { Count: > 0 } files)
-                    sections.Add(new(Path.GetFileName(folder) + suffix, files));
+            {
+                var groups = Directory.GetDirectories(folder).Order(StringComparer.OrdinalIgnoreCase)
+                    .Select(inner => new SymbolGroup(Path.GetFileName(inner), ReadSymbols(Directory.GetFiles(inner, "*", SearchOption.AllDirectories))))
+                    .Where(group => group.Files.Count > 0).ToList();
+                var files = ReadSymbols(Directory.GetFiles(folder));
+                if (files.Count > 0 || groups.Count > 0) sections.Add(new(Path.GetFileName(folder) + suffix, files, groups));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // gone or locked mid-read: show what was read
         return sections;
@@ -81,8 +92,36 @@ public partial class MainWindow
         })
         .ToList();
 
-    /// <summary>A symbol's thumbnail and name. Click carries it onto the page; dragging drops it where it is let go.</summary>
-    Button SymbolButton(SymbolFile file)
+    /// <summary>
+    /// A folder of symbols as one tile, the width of two: the picked symbol's thumbnail (named after the folder) over a drop-down
+    /// of their names. Picking one carries it onto the page; the thumbnail places it again, or drags it.
+    /// </summary>
+    StackPanel SymbolGroupTile(SymbolGroup group)
+    {
+        var tile = new ContentControl();
+        var choice = new ComboBox
+        {
+            ItemsSource = group.Files.Select(file => Path.GetFileNameWithoutExtension(file.Path)).ToList(),
+            SelectedIndex = 0, Margin = new Thickness(2, 0, 2, 2), ToolTip = $"Pick a {group.Name} to carry it onto the page",
+        };
+        void Show(SymbolFile file)
+        {
+            var button = SymbolButton(file, group.Name);
+            (button.Width, button.Margin) = (double.NaN, new Thickness(2));
+            tile.Content = button;
+        }
+        Show(group.Files[0]);
+        choice.SelectionChanged += (_, _) =>
+        {
+            var file = group.Files[choice.SelectedIndex];
+            Show(file);
+            if (file.Drawing is { } drawing) PlaceSymbol(drawing, Path.GetFileNameWithoutExtension(file.Path));
+        };
+        return new StackPanel { Width = 172, Children = { tile, choice } }; // two button widths and their margins
+    }
+
+    /// <summary>A symbol's thumbnail and name (or <paramref name="label"/>). Click carries it onto the page; dragging drops it where it is let go.</summary>
+    Button SymbolButton(SymbolFile file, string? label = null)
     {
         string name = Path.GetFileNameWithoutExtension(file.Path);
         FrameworkElement picture;
@@ -102,7 +141,7 @@ public partial class MainWindow
                 Children =
                 {
                     new Border { Width = 48, Height = 48, Child = picture },
-                    new TextBlock { Text = name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) },
+                    new TextBlock { Text = label ?? name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0) },
                 },
             },
             ToolTip = file.Drawing == null ? $"{name} can't be read: {file.Error}\n{file.Path}"
@@ -160,7 +199,7 @@ public partial class MainWindow
             MessageBox.Show(this, NoScaleMessage, "Place symbol");
             return;
         }
-        StartPlacing(symbol, $"Click to place {name}: R or Space turns it 90°, Esc cancels.");
+        StartPlacing(DxfPlacement.AsSymbol(symbol), $"Click to place {name}: R or Space turns it 90°, Esc cancels.");
     }
 
     /// <summary>A symbol dragged from the palette: placed where it was let go on the page, unturned. False if the drop wasn't a symbol.</summary>
@@ -177,7 +216,7 @@ public partial class MainWindow
         var page = loaded.Pages[CurrentPageIndex];
         if (at.X < 0 || at.Y < 0 || at.X > page.ViewWidth || at.Y > page.ViewHeight) return true; // let go off the page
         PrepareForLineWork();
-        MarkupLayer.PlaceLineWork(symbol, new ViewPoint(at.X, at.Y));
+        MarkupLayer.PlaceLineWork(DxfPlacement.AsSymbol(symbol), new ViewPoint(at.X, at.Y));
         NoticeStatus.Text = $"Placed {Path.GetFileNameWithoutExtension(symbolPath)}";
         return true;
     }

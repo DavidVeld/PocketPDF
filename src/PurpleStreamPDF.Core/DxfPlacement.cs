@@ -3,8 +3,11 @@ namespace PurpleStreamPDF.Core;
 /// <summary>Puts DXF line work on a page as CAD markups, at the sheet's scale.</summary>
 public static class DxfPlacement
 {
+    /// <summary>How far centre lines run past a symbol, as a share of its larger side.</summary>
+    const double CentreLineOverrun = 0.1;
+
     /// <summary>
-    /// The drawing as CAD lines and circles with its 0,0 at <paramref name="at"/>, real millimetres turned into points at
+    /// The drawing as CAD lines, circles and hatches with its 0,0 at <paramref name="at"/>, real millimetres turned into points at
     /// <paramref name="mmPerPoint"/> and turned anticlockwise by <paramref name="quarterTurns"/> × 90°. The DXF's up is up on the
     /// page as the user sees it, whatever the page's rotation.
     /// </summary>
@@ -23,12 +26,64 @@ public static class DxfPlacement
             };
             return page.ToPdf(new ViewPoint(origin.X + x / mmPerPoint, origin.Y - y / mmPerPoint)); // view y runs down
         }
+        List<PdfPoint> Ring(List<DxfPoint> ring, bool anticlockwise)
+        {
+            var placed = ring.Select(Place).ToList();
+            if (CadGeometry.SignedArea(placed) > 0 != anticlockwise) placed.Reverse();
+            return placed;
+        }
 
         var markups = new List<CadMarkup>();
         foreach (var polyline in drawing.Polylines)
             markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, Color = color, LineWidth = lineWidth });
         foreach (var circle in drawing.Circles)
             markups.Add(new CadCircleMarkup { Center = Place(circle.Center), Radius = circle.Radius / mmPerPoint, Color = color, LineWidth = lineWidth });
+        foreach (var rings in drawing.Hatches)
+        {
+            var outline = Ring(rings[0], true);
+            double side = Math.Max(outline.Max(p => p.X) - outline.Min(p => p.X), outline.Max(p => p.Y) - outline.Min(p => p.Y));
+            markups.Add(new CadHatchMarkup
+            {
+                Boundary = CadGeometry.WithHoles(outline, rings.Skip(1).Select(hole => Ring(hole, false))),
+                Pattern = HatchPattern.Lines,
+                Spacing = Math.Min(CadHatchMarkup.DefaultSpacing, side / 8), // small sections at small scales still get a few lines
+                Color = color,
+                LineWidth = IFillable.PatternLineWidth,
+            });
+        }
         return markups;
+    }
+
+    /// <summary>
+    /// A symbol as it is placed from the tool palette: its line work, a centre line each way through the middle of its extents
+    /// (running a little past them, so the middle is easy to snap to), and its largest closed shape hatched with the closed
+    /// shapes inside it left as holes. The extras are separate markups, so they can be deleted after placing.
+    /// </summary>
+    public static DxfDrawing AsSymbol(DxfDrawing drawing)
+    {
+        var extents = drawing.Polylines.SelectMany(polyline => polyline.Points)
+            .Concat(drawing.Circles.SelectMany(c => new DxfPoint[] { new(c.Center.X - c.Radius, c.Center.Y - c.Radius), new(c.Center.X + c.Radius, c.Center.Y + c.Radius) }))
+            .ToList();
+        if (extents.Count == 0) return drawing;
+        double minX = extents.Min(p => p.X), maxX = extents.Max(p => p.X), minY = extents.Min(p => p.Y), maxY = extents.Max(p => p.Y);
+        double midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, overrun = Math.Max(maxX - minX, maxY - minY) * CentreLineOverrun;
+
+        var symbol = new DxfDrawing();
+        symbol.Polylines.AddRange(drawing.Polylines);
+        symbol.Circles.AddRange(drawing.Circles);
+        symbol.Polylines.Add(new([new(minX - overrun, midY), new(maxX + overrun, midY)], false));
+        symbol.Polylines.Add(new([new(midX, minY - overrun), new(midX, maxY + overrun)], false));
+
+        static List<PdfPoint> AsPdf(List<DxfPoint> ring) => ring.Select(p => new PdfPoint(p.X, p.Y)).ToList();
+        var rings = drawing.Polylines.Where(polyline => polyline.Closed && polyline.Points.Count >= 3).Select(polyline => polyline.Points)
+            .Concat(drawing.Circles.Select(circle => DxfReader.ArcPoints(circle.Center, circle.Radius, 0, 360)[..^1]))
+            .ToList();
+        // shortcut: only the largest closed shape is hatched; hatch every outermost shape if symbols with separate parts turn up.
+        if (rings.MaxBy(ring => Math.Abs(CadGeometry.SignedArea(AsPdf(ring)))) is { } outline)
+        {
+            var asPdf = AsPdf(outline);
+            symbol.Hatches.Add([outline, .. rings.Where(ring => ring != outline && CadGeometry.Contains(asPdf, new(ring[0].X, ring[0].Y)))]);
+        }
+        return symbol;
     }
 }

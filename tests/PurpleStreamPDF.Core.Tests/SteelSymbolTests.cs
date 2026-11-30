@@ -25,7 +25,7 @@ public class SteelSymbolTests
     [InlineData("CHS 168.3x8", 168.3, 168.3)]
     public void Shipped_steel_symbols_read_back_at_their_section_size(string name, double width, double depth)
     {
-        var drawing = DxfReader.Read(Path.Combine(Folder, name + ".dxf"));
+        var drawing = DxfReader.Read(Path.Combine(Folder, name.Split(' ')[0], name + ".dxf")); // Steel\UB\UB 305x165x40.dxf
         var size = Size(drawing);
         Assert.Equal(width, size.Width, 1);
         Assert.Equal(depth, size.Depth, 1);
@@ -56,5 +56,29 @@ public class SteelSymbolTests
         Assert.Equal(90, Size(new DxfDrawing { Polylines = { shs.Polylines[1] } }).Width, 6);
         var chs = SteelSections.Chs(114.3, 5);
         Assert.Equal([57.15, 52.15], chs.Circles.Select(circle => Math.Round(circle.Radius, 6)));
+    }
+
+    [Fact]
+    public void A_symbol_comes_with_centre_lines_through_its_middle_and_its_section_hatched()
+    {
+        var symbol = DxfPlacement.AsSymbol(SteelSections.ISection(303.4, 165.0, 6.0, 10.2, 8.9));
+        Assert.Equal(3, symbol.Polylines.Count); // the outline and two centre lines
+        Assert.Contains(symbol.Polylines, line => line.Points is [{ Y: 0 } a, { Y: 0 } b] && a.X < -82.5 && b.X > 82.5);
+        Assert.Contains(symbol.Polylines, line => line.Points is [{ X: 0 } a, { X: 0 } b] && a.Y < -151.7 && b.Y > 151.7);
+        Assert.Single(Assert.Single(symbol.Hatches)); // the outline, no holes
+
+        Assert.Equal(2, Assert.Single(DxfPlacement.AsSymbol(SteelSections.Shs(100, 5)).Hatches).Count); // outer face, inner face as a hole
+        Assert.Equal(2, Assert.Single(DxfPlacement.AsSymbol(SteelSections.Chs(114.3, 5)).Hatches).Count);
+    }
+
+    [Fact]
+    public void A_hollow_section_is_hatched_in_its_wall_only()
+    {
+        var page = new PageGeometry(0, 0, 595, 842, 0);
+        var placed = DxfPlacement.ToMarkups(DxfPlacement.AsSymbol(SteelSections.Shs(100, 5)), page, new(300, 400), 1, 0, "#000000", 1);
+        var strokes = CadGeometry.HatchStrokes(Assert.Single(placed.OfType<CadHatchMarkup>()));
+        Assert.NotEmpty(strokes);
+        // The hollow is 90 mm across at 1 mm a point (its corners rounded): no hatch line runs through it.
+        Assert.All(strokes, stroke => Assert.False(Math.Abs((stroke.A.X + stroke.B.X) / 2 - 300) < 40 && Math.Abs((stroke.A.Y + stroke.B.Y) / 2 - 400) < 40));
     }
 }

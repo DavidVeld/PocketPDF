@@ -15,6 +15,8 @@ public sealed class DxfDrawing
 {
     public List<DxfPolyline> Polylines { get; } = [];
     public List<DxfCircle> Circles { get; } = [];
+    /// <summary>Regions to hatch, each as closed rings: its outline first, then the holes in it. Never read from a file: see <see cref="DxfPlacement.AsSymbol"/>.</summary>
+    public List<List<List<DxfPoint>>> Hatches { get; } = [];
     /// <summary>Entities not read (text, hatches, dimensions…), counted by their DXF type.</summary>
     public Dictionary<string, int> Skipped { get; } = [];
 }
