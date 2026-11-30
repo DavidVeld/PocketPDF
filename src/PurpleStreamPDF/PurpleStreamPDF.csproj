@@ -37,6 +37,16 @@
     </PropertyGroup>
   </Target>
 
+  <!-- A Release build also lands in bin\Release\PurpleStream <version>, ready to copy to a shared drive for testing. -->
+  <Target Name="CopyToVersionFolder" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <BuiltFile Include="$(OutDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BuiltFile)" DestinationFiles="@(BuiltFile->'$(MSBuildProjectDirectory)\bin\Release\PurpleStream $(Version)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="PurpleStream $(Version) -> $(MSBuildProjectDirectory)\bin\Release\PurpleStream $(Version)" />
+  </Target>
+
   <ItemGroup>
     <Resource Include="app.ico" />
     <!-- The 256 px icon for the start screen; the .ico would give WPF its 16 px image. Made by img/make-icon.ps1. -->
