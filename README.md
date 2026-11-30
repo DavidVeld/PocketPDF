@@ -54,9 +54,9 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   Click one to carry it onto the page, or drag it there. A symbol comes with a centre line each way through its middle
   (easy to snap to) and its section hatched; both are separate lines and a hatch, so delete them if they aren't wanted.
   Its lines take the colour and line weight picked, its hatch the fill colour and fill type picked, as the Hatch tool's do.
-  It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK range of universal
-  beams in UB (78 sizes, 127x76x13 to 914x419x388), and starters in UC (203x203x46, 254x254x73), SHS (100x100x5,
-  150x150x8) and CHS (114.3x5, 168.3x8).
+  It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK ranges of universal
+  beams in UB (78 sizes, 127x76x13 to 914x419x388) and universal columns in UC (34 sizes, 152x152x23 to 356x406x634),
+  and starters in SHS (100x100x5, 150x150x8) and CHS (114.3x5, 168.3x8).
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also

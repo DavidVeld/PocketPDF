@@ -33,20 +33,22 @@ public class SteelSymbolTests
         Assert.All(drawing.Polylines, polyline => Assert.True(polyline.Closed));
     }
 
-    [Fact]
-    public void The_full_UK_range_of_universal_beams_ships_each_as_one_closed_outline_of_its_nominal_size()
+    [Theory]
+    [InlineData("UB", 78, 1.1)] // 127x76x13 up to 914x419x388; 457x191x161 is 492 deep
+    [InlineData("UC", 34, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
+    public void The_full_UK_range_ships_each_as_one_closed_outline_of_about_its_nominal_size(string family, int count, double deepest)
     {
-        var files = Directory.GetFiles(Path.Combine(Folder, "UB"), "*.dxf");
-        Assert.Equal(78, files.Length); // 127x76x13 up to 914x419x388
+        var files = Directory.GetFiles(Path.Combine(Folder, family), "*.dxf");
+        Assert.Equal(count, files.Length);
         Assert.All(files, file =>
         {
             var drawing = DxfReader.Read(file);
             Assert.True(Assert.Single(drawing.Polylines).Closed);
             Assert.Empty(drawing.Skipped);
-            // "UB 457x191x67": the nominal depth and width are within 10% of the real ones (457x191x161 is 492 deep).
+            // "UB 457x191x67": the real depth and width against the nominal ones; heavy sections run deeper than their serial size.
             var nominal = Path.GetFileNameWithoutExtension(file)[3..].Split('x').Select(double.Parse).ToArray();
             var size = Size(drawing);
-            Assert.InRange(size.Depth / nominal[0], 0.9, 1.1);
+            Assert.InRange(size.Depth / nominal[0], 0.9, deepest);
             Assert.InRange(size.Width / nominal[1], 0.9, 1.1);
         });
     }
