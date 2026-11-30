@@ -76,5 +76,34 @@ public sealed class PageText(IReadOnlyList<PageCharacter> characters)
         return rects;
     }
 
+    /// <summary>Where <paramref name="query"/> is on the page, as first and last character, in reading order. A match doesn't run over a line end.</summary>
+    public List<(int Start, int End)> Find(string query, bool matchCase, bool wholeWords)
+    {
+        var hits = new List<(int Start, int End)>();
+        if (query.Length == 0) return hits;
+        var text = new string(Characters.Select(character => character.Char).ToArray()); // one char per character, so indexes match
+        var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        for (int at = text.IndexOf(query, comparison); at >= 0; at = text.IndexOf(query, at + 1, comparison))
+        {
+            int end = at + query.Length - 1;
+            if (wholeWords && (IsLetterOrDigit(text, at - 1) || IsLetterOrDigit(text, end + 1))) continue;
+            hits.Add((at, end));
+            at = end; // no overlapping matches
+        }
+        return hits;
+    }
+
+    static bool IsLetterOrDigit(string text, int index) => index >= 0 && index < text.Length && char.IsLetterOrDigit(text[index]);
+
+    /// <summary>The characters from one index to another, both included, on one line (line ends become spaces), for showing a match in its context.</summary>
+    public string Excerpt(int from, int to)
+    {
+        from = Math.Max(0, from);
+        to = Math.Min(Characters.Count - 1, to);
+        var text = new System.Text.StringBuilder();
+        for (int i = from; i <= to; i++) text.Append(Characters[i].Char is '\r' or '\n' ? ' ' : Characters[i].Char);
+        return text.ToString().Replace("  ", " ");
+    }
+
     static (int Start, int End) Ordered(int from, int to) => from <= to ? (from, to) : (to, from);
 }

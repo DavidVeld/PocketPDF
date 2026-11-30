@@ -1280,6 +1280,7 @@ public partial class MainWindow : Window
             return;
         }
         if (doc != _doc || pageIndex != CurrentPageIndex || MarkupLayer.Tool != MarkupTool.SelectText) return; // the user moved on meanwhile
+        if (MarkupLayer.PageText != null) return; // Search got there first and shows a match: keep it
         MarkupLayer.PageText = text;
         if (text.IsEmpty) NoticeStatus.Text = "No selectable text on this page (the text may be drawn as lines)";
     }
@@ -1370,6 +1371,12 @@ public partial class MainWindow : Window
             return;
         }
         if (_doc == null || Keyboard.FocusedElement is TextBox) return; // a TextBox has its own Ctrl+Z
+        if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key == Key.F)
+        {
+            ToggleSearch();
+            e.Handled = true;
+            return;
+        }
         if ((e.Key is Key.D0 or Key.NumPad0) && Keyboard.Modifiers == ModifierKeys.Control)
         {
             FitPage();

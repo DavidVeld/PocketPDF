@@ -160,6 +160,10 @@
                 <MenuItem Header="Select _all" InputGestureText="Ctrl+A" Click="OnSelectAll" ToolTip="All markups on this page; again for all markups in the document">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B3;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="_Search…" InputGestureText="Shift+F" Click="OnSearchMenu" IsEnabled="{Binding IsEnabled, ElementName=SelectTextTool}"
+                          ToolTip="Find text on every page of this document, and in its markups if you like">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE721;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="Pr_operties" InputGestureText="Alt+Enter" Click="OnMarkupProperties" ToolTip="Who drew the selected markup and when, and who last changed it">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE946;" /></MenuItem.Icon>
@@ -875,6 +879,43 @@
                         <StackPanel x:Name="PaletteSymbols" />
                     </StackPanel>
                 </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Search (Shift+F): the page text of the document in view, and optionally its markups' text. Click a match to go to it. -->
+        <Border x:Name="SearchPanel" DockPanel.Dock="Left" Width="300" Visibility="Collapsed"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="10,6,8,8">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Click="OnCloseSearch" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                            ToolTip="Hide search (Shift+F or Esc)">
+                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
+                    </Button>
+                    <TextBlock Text="Search" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Content="Search" Click="OnSearch" Margin="6,0,0,0" />
+                    <TextBox x:Name="SearchBox" KeyDown="OnSearchBoxKeyDown" ToolTip="Enter searches, Esc closes" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                    <CheckBox x:Name="SearchMarkups" Content="Search markups" ToolTip="Also the text of text boxes, callouts, tags and cloud tags" />
+                    <CheckBox x:Name="SearchMatchCase" Content="Case sensitive" />
+                    <CheckBox x:Name="SearchWholeWords" Content="Whole words only" />
+                </StackPanel>
+                <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,8,0,4" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ListBox x:Name="SearchResults" SelectionChanged="OnSearchResultPicked" BorderThickness="0" Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="local:SearchHit">
+                            <TextBlock TextWrapping="Wrap">
+                                <Run Text="{Binding Where, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /><Run
+                                     Text="{Binding Before, Mode=OneWay}" /><Run
+                                     Text="{Binding Match, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" /><Run
+                                     Text="{Binding After, Mode=OneWay}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Border>
 

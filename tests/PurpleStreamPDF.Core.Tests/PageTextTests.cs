@@ -69,4 +69,19 @@ public class PageTextTests
         using var pdf = TestPdf.Create();
         Assert.True(ReadText(pdf).IsEmpty);
     }
+
+    [Fact]
+    public void Find_matches_case_and_whole_words_and_gives_an_excerpt()
+    {
+        using var pdf = TestPdf.CreateWithText();
+        var text = ReadText(pdf); // "Hello world", "Second line", "Gap Here"
+        var hits = text.Find("LINE", matchCase: false, wholeWords: false);
+        Assert.Equal("line", text.TextOf(hits.Single().Start, hits.Single().End));
+        Assert.Empty(text.Find("LINE", matchCase: true, wholeWords: false));
+        Assert.Equal(5, text.Find("e", matchCase: false, wholeWords: false).Count); // hEllo, sEcond, linE, hErE
+        Assert.Empty(text.Find("Sec", matchCase: false, wholeWords: true));
+        Assert.Single(text.Find("Second", matchCase: false, wholeWords: true));
+        Assert.Empty(text.Find("", matchCase: false, wholeWords: false));
+        Assert.Equal("world Second", text.Excerpt(6, 18));
+    }
 }

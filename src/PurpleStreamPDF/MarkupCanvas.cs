@@ -304,6 +304,14 @@ public sealed partial class MarkupCanvas : Canvas
         }
     }
 
+    /// <summary>Shows text found by Search as selected, as if dragged over with the Text-select tool (so Ctrl+C copies it there).</summary>
+    public void ShowFoundText(PageText text, int start, int end)
+    {
+        _pageText = text;
+        _textSelection = (start, end);
+        Redraw();
+    }
+
     /// <summary>The selected page text, or null if none is selected.</summary>
     public string? SelectedText =>
         _pageText != null && _textSelection is (int start, int end) ? _pageText.TextOf(start, end) : null;
