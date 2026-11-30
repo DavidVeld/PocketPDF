@@ -775,8 +775,12 @@ public sealed partial class MarkupCanvas : Canvas
             double textFontSize = CurrentFontSize;
             ReleaseMouseCapture(); // before the editor takes the focus
             if (wrapWidth != null) _textFrame = box;
-            // shortcut: the box only wraps the text as typed (as line breaks); re-editing doesn't rewrap. Store the width on TextMarkup if boxes should resize.
-            var label = new TextMarkup { TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont };
+            // shortcut: the box wraps the text as line breaks, so lines wrapped before stay broken where they were when edited; store the text unwrapped to reflow it.
+            var label = new TextMarkup
+            {
+                TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
+                BoxWidth = wrapWidth, BoxHeight = wrapWidth != null ? box.Height : null,
+            };
             OpenTextEditor(topLeft, textFontSize, label.Color, label.Font, "", AddIfNotEmpty(text =>
             {
                 label.Text = wrapWidth is { } width ? TextLayout.Wrap(text, textFontSize, width, label.Font) : text;
@@ -1046,6 +1050,9 @@ public sealed partial class MarkupCanvas : Canvas
         _editingMarkup = markup;
         double inset = markup is CalloutMarkup boxed ? LabelGeometry.TextInset(boxed.HasBorder, boxed.LineWidth) : 0;
         var textStart = _page!.ToView(position);
+        double? wrapWidth = markup is TextMarkup { BoxWidth: { } boxWidth } ? boxWidth : null;
+        if (markup is TextMarkup { BoxWidth: { } frameWidth, BoxHeight: { } frameHeight }) // its box, dotted, as when it was typed
+            _textFrame = new ViewRect(textStart.X, textStart.Y, textStart.X + frameWidth, textStart.Y + frameHeight);
         OpenTextEditor(new ViewPoint(textStart.X + inset, textStart.Y + inset), fontSize, markup.Color, markup.Font, oldText, newText =>
         {
             if (newText == NormalizeText(oldText)) return; // nothing changed: a file markup stays untouched
@@ -1059,10 +1066,10 @@ public sealed partial class MarkupCanvas : Canvas
                 _markups.Remove(markup);
                 Select([]);
             }
-            else if (markup is TextMarkup text) text.Text = newText;
+            else if (markup is TextMarkup text) text.Text = wrapWidth is { } width ? TextLayout.Wrap(newText, text.FontSize, width, text.Font) : newText;
             else if (markup is CalloutMarkup callout) callout.Text = newText;
             MarkupsChanged?.Invoke();
-        }, preview: markup.Clone()); // the original stays hidden and untouched until Enter
+        }, wrapWidth, preview: markup.Clone()); // the original stays hidden and untouched until the text is done
         Redraw();
     }
 
@@ -1087,7 +1094,7 @@ public sealed partial class MarkupCanvas : Canvas
                 MeasureReadout?.Invoke($"Dimension: {dimension.ValueText}");
                 MarkupsChanged?.Invoke();
             }
-        });
+        }, singleLine: true); // a length: Enter applies it
         Redraw();
     }
 
@@ -1847,7 +1854,7 @@ public sealed partial class MarkupCanvas : Canvas
     /// on the sheet; the box itself is see-through, only its caret and selection show. <paramref name="position"/> is where
     /// the text starts (inside a callout's border).
     /// </summary>
-    void OpenTextEditor(ViewPoint position, double fontSize, string color, string? font, string initialText, Action<string> onCommit, double? wrapWidth = null, Markup? preview = null)
+    void OpenTextEditor(ViewPoint position, double fontSize, string color, string? font, string initialText, Action<string> onCommit, double? wrapWidth = null, Markup? preview = null, bool singleLine = false)
     {
         _onTextCommitted = onCommit;
         _markupBeingTyped = preview;
@@ -1862,7 +1869,7 @@ public sealed partial class MarkupCanvas : Canvas
             TextWrapping = wrapWidth == null ? TextWrapping.NoWrap : TextWrapping.Wrap,
             FontFamily = font == null ? LabelFont : new FontFamily(font),
             FontSize = fontSize,
-            AcceptsReturn = true,
+            AcceptsReturn = !singleLine,
             Foreground = preview == null ? brush : Brushes.Transparent, // the preview draws the letters
             CaretBrush = brush,
             Text = initialText,
@@ -1932,13 +1939,8 @@ public sealed partial class MarkupCanvas : Canvas
 
     void OnTextEditorKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
-        {
-            _onTextCommitted = null; // discard the text (or keep the old text when editing)
-            CommitTextEditor();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift) // Shift+Enter adds a new line
+        // Esc finishes the text, as a click away does; Enter is a new line, except in a single-line box (a dimension's value).
+        if (e.Key == Key.Escape || (e.Key == Key.Enter && _textEditor is { AcceptsReturn: false }))
         {
             CommitTextEditor();
             e.Handled = true;

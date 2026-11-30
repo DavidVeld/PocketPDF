@@ -102,6 +102,12 @@ public sealed class TextMarkup : Markup
     public PdfPoint TextPosition { get; set; }
     public string Text { get; set; } = "";
     public double FontSize { get; set; } = 12;
+    /// <summary>
+    /// The box the text was typed into, dragged with the Text tool, in points; null for text placed with a click. The text
+    /// wraps to its width (as line breaks), and the box shows, dotted, while the text is typed or edited.
+    /// </summary>
+    public double? BoxWidth { get; set; }
+    public double? BoxHeight { get; set; }
 
     public override void Map(Func<PdfPoint, PdfPoint> map) => TextPosition = map(TextPosition);
 }

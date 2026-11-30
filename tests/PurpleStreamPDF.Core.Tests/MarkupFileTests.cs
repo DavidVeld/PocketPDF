@@ -8,7 +8,7 @@ public class MarkupFileTests
     {
         [RotatedPage] =
         [
-            new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5" },
+            new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5 },
             new CalloutMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas" },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
@@ -244,6 +244,7 @@ public class MarkupFileTests
                 var actualText = (TextMarkup)actual;
                 Assert.Equal(text.Text, actualText.Text);
                 Assert.Equal(text.FontSize, actualText.FontSize);
+                Assert.Equal((text.BoxWidth, text.BoxHeight), (actualText.BoxWidth, actualText.BoxHeight));
                 AssertClose(text.TextPosition, actualText.TextPosition);
                 break;
             case CalloutMarkup callout:

@@ -19,6 +19,9 @@ static class AnnotationWriter
     /// <summary>A CAD tool entity: its /Kind (/Line, /Circle or /Hatch) and the values that define it.</summary>
     internal const string CadKey = "/PocketPDFCad";
 
+    /// <summary>A text's box, dragged with the Text tool: its width and height in points.</summary>
+    internal const string TextBoxKey = "/PocketPDFTextBox";
+
     /// <summary>The font family of a markup's text, when not the default Helvetica.</summary>
     internal const string FontKey = "/PocketPDFFont";
 
@@ -92,6 +95,9 @@ static class AnnotationWriter
                 appearance.Text(box.TopLeft, text.Text, text.FontSize, text.Color, text.Font);
                 drawnArea = box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
+                if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
+                    annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
+                else annotation.Elements.Remove(TextBoxKey);
                 break;
             }
             case CalloutMarkup callout:

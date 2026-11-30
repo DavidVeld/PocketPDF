@@ -715,7 +715,7 @@
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
                 </Button>
                 <Separator />
-                <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text (T): click to place it, or drag a box for it to wrap in. Enter to finish, Shift+Enter for a new line">
+                <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text (T): click to place it, or drag a box for it to wrap in. Enter starts a new line; Esc or a click away finishes it">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8AC;" />
                 </RadioButton>
                 <RadioButton x:Name="CalloutTool" Tag="Callout" Checked="OnToolChecked" ToolTip="Callout (C): mark the area (shape and outline picked at the top), then click where the text goes. Esc cancels">
