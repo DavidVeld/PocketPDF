@@ -595,18 +595,16 @@ public sealed class MarkupCanvas : Canvas
                     HasBorder = false, Ending = CurrentEnding, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
                 };
                 _firstPoint = null;
-                _markupBeingTyped = tag;
                 OpenTextEditor(clickPosition, tag.FontSize, tag.Color, tag.Font, "", text =>
                 {
                     if (text.Length == 0) return; // a leader without text: nothing to keep
                     tag.Text = text;
                     AddMarkup(tag);
-                });
+                }, preview: tag);
                 break;
 
             case var _ when _areaAwaitingTag is { } area:
                 _areaAwaitingTag = null;
-                _markupBeingTyped = area;
                 area.TextPosition = _page.ToPdf(clickPosition);
                 area.FontSize = CurrentFontSize;
                 area.Ending = CurrentEnding;
@@ -617,7 +615,7 @@ public sealed class MarkupCanvas : Canvas
                     if (text.Length == 0) area.TextPosition = null; // no text: keep the area without a tag
                     area.Text = text;
                     AddMarkup(area);
-                });
+                }, preview: area);
                 break;
 
             case var _ when IsAreaTool && CurrentShape != AreaShape.Polygon && _firstPoint is { } corner:
@@ -752,11 +750,12 @@ public sealed class MarkupCanvas : Canvas
             double textFontSize = CurrentFontSize;
             ReleaseMouseCapture(); // before the editor takes the focus
             // shortcut: the box only wraps the text as typed (as line breaks); re-editing doesn't rewrap. Store the width on TextMarkup if boxes should resize.
-            string? textFont = CurrentFont;
-            OpenTextEditor(topLeft, textFontSize, CurrentColor, textFont, "", AddIfNotEmpty(text => new TextMarkup
+            var label = new TextMarkup { TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont };
+            OpenTextEditor(topLeft, textFontSize, label.Color, label.Font, "", AddIfNotEmpty(text =>
             {
-                TextPosition = textPosition, FontSize = textFontSize, Text = wrapWidth is { } width ? TextLayout.Wrap(text, textFontSize, width, textFont) : text,
-            }), wrapWidth);
+                label.Text = wrapWidth is { } width ? TextLayout.Wrap(text, textFontSize, width, label.Font) : text;
+                return label;
+            }), wrapWidth, preview: label);
             Redraw();
             return;
         }
@@ -1019,7 +1018,9 @@ public sealed class MarkupCanvas : Canvas
         };
         Select([markup]);
         _editingMarkup = markup;
-        OpenTextEditor(_page!.ToView(position), fontSize, markup.Color, markup.Font, oldText, newText =>
+        double inset = markup is CalloutMarkup boxed ? LabelGeometry.TextInset(boxed.HasBorder, boxed.LineWidth) : 0;
+        var textStart = _page!.ToView(position);
+        OpenTextEditor(new ViewPoint(textStart.X + inset, textStart.Y + inset), fontSize, markup.Color, markup.Font, oldText, newText =>
         {
             if (newText == NormalizeText(oldText)) return; // nothing changed: a file markup stays untouched
             if (markup is CloudMarkup cloud && (newText.Length > 0 || cloud.Style != AreaLineStyle.None))
@@ -1035,7 +1036,7 @@ public sealed class MarkupCanvas : Canvas
             else if (markup is TextMarkup text) text.Text = newText;
             else if (markup is CalloutMarkup callout) callout.Text = newText;
             MarkupsChanged?.Invoke();
-        });
+        }, preview: markup.Clone()); // the original stays hidden and untouched until Enter
         Redraw();
     }
 
@@ -1754,35 +1755,84 @@ public sealed class MarkupCanvas : Canvas
 
     // ---- Text editing -------------------------------------------------------------------------
 
-    /// <summary>Opens the on-canvas text box. <paramref name="onCommit"/> gets the typed text (trimmed, possibly empty) on Enter or click-away, not on Esc.</summary>
-    void OpenTextEditor(ViewPoint position, double fontSize, string color, string? font, string initialText, Action<string> onCommit, double? wrapWidth = null)
+    /// <summary>
+    /// Opens the on-canvas text box. <paramref name="onCommit"/> gets the typed text (trimmed, possibly empty) on Enter or click-away, not on Esc.
+    /// With a <paramref name="preview"/> markup, that markup is drawn with the text as it is typed, so the text shows as it will
+    /// on the sheet; the box itself is see-through, only its caret and selection show. <paramref name="position"/> is where
+    /// the text starts (inside a callout's border).
+    /// </summary>
+    void OpenTextEditor(ViewPoint position, double fontSize, string color, string? font, string initialText, Action<string> onCommit, double? wrapWidth = null, Markup? preview = null)
     {
         _onTextCommitted = onCommit;
+        _markupBeingTyped = preview;
+        var brush = BrushFromHex(color);
         _textEditor = new TextBox
         {
-            MinWidth = wrapWidth == null ? 60 : 0,
+            Template = BareTextBoxTemplate, // no frame, background or padding: the text sits where the markup's text will
+            MinHeight = 0,
+            FocusVisualStyle = null,
+            Background = Brushes.Transparent,
             TextWrapping = wrapWidth == null ? TextWrapping.NoWrap : TextWrapping.Wrap,
             FontFamily = font == null ? LabelFont : new FontFamily(font),
             FontSize = fontSize,
             AcceptsReturn = true,
-            Foreground = BrushFromHex(color),
+            Foreground = preview == null ? brush : Brushes.Transparent, // the preview draws the letters
+            CaretBrush = brush,
             Text = initialText,
         };
+        TextBlock.SetLineHeight(_textEditor, fontSize * TextLayout.LineHeightPerFontSize); // lines as far apart as the label's
+        TextBlock.SetLineStackingStrategy(_textEditor, LineStackingStrategy.BlockLineHeight);
+        if (wrapWidth is { } width) _textEditor.Width = width + 2 * TextBoxTextMargin; // wraps where the added text will
+        if (preview != null)
+        {
+            void ShowText()
+            {
+                string text = _textEditor!.Text.Replace("\r\n", "\n");
+                SetText(preview, wrapWidth is { } wrap ? TextLayout.Wrap(text, fontSize, wrap, font) : text);
+                RedrawOverlay();
+            }
+            ShowText();
+            _textEditor.TextChanged += (_, _) => { if (_textEditor != null) ShowText(); };
+        }
         _textEditor.PreviewKeyDown += OnTextEditorKeyDown;
         _textEditor.LostKeyboardFocus += (_, _) => CommitTextEditor();
-        SetLeft(_textEditor, position.X);
+        SetLeft(_textEditor, position.X - TextBoxTextMargin);
         SetTop(_textEditor, position.Y);
         SetZIndex(_textEditor, 1); // markups are redrawn after it, but must not cover it
         Children.Add(_textEditor);
         Dispatcher.BeginInvoke(() =>
         {
             if (_textEditor == null) return;
-            // The text inside wraps at the box's width, as it will once added: the style's padding and border, and the 2 px WPF keeps each side of the text, come on top.
-            if (wrapWidth is { } width)
-                _textEditor.Width = width + _textEditor.Padding.Left + _textEditor.Padding.Right + _textEditor.BorderThickness.Left + _textEditor.BorderThickness.Right + 4;
             _textEditor.Focus();
             _textEditor.CaretIndex = _textEditor.Text.Length;
         }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    /// <summary>The space WPF keeps left and right of a text box's text, for the caret.</summary>
+    const double TextBoxTextMargin = 2;
+
+    static readonly ControlTemplate BareTextBoxTemplate = CreateBareTextBoxTemplate();
+
+    static ControlTemplate CreateBareTextBoxTemplate()
+    {
+        var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+        host.SetValue(FocusableProperty, false);
+        host.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Hidden);
+        host.SetValue(ScrollViewer.PaddingProperty, new Thickness(0));
+        var template = new ControlTemplate(typeof(TextBox)) { VisualTree = host };
+        template.Seal();
+        return template;
+    }
+
+    static void SetText(Markup markup, string text)
+    {
+        switch (markup)
+        {
+            case TextMarkup label: label.Text = text; break;
+            case CalloutMarkup callout: callout.Text = text; break;
+            case CloudMarkup cloud: cloud.Text = text; break;
+        }
     }
 
     Action<string> AddIfNotEmpty(Func<string, Markup> createMarkup) => text =>
