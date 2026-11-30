@@ -52,6 +52,7 @@ are down the right, and pages, snap and its settings, zoom and the drawing scale
   A folder inside a section (Steel\UB) is one tile with a drop-down of its symbols: picking one carries it onto the page.
   Click one to carry it onto the page, or drag it there. A symbol comes with a centre line each way through its middle
   (easy to snap to) and its section hatched; both are separate lines and a hatch, so delete them if they aren't wanted.
+  Its lines take the colour and line weight picked, its hatch the fill colour and fill type picked, as the Hatch tool's do.
   It ships with steel sections in Symbols\Steel, drawn with their root and corner radii: the full UK range of universal
   beams in UB (78 sizes, 127x76x13 to 914x419x388), and starters in UC (203x203x46, 254x254x73), SHS (100x100x5,
   150x150x8) and CHS (114.3x5, 168.3x8).
