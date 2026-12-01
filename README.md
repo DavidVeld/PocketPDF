@@ -50,7 +50,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *My tools*: your own. Right-click a markup ▸ Save to tool palette… keeps its tool and style under a name;
     right-click one there to rename or remove it. Each row shows the icon of the tool it draws with, in its
     colour, so a leader reads as a leader.
-  - *Symbols*: DXF symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols folder, a shared
+  - *Symbols*: DXF and scripted symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols folder, a shared
     folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder. Click one to
     carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one row:
     the small button at its right end lists the folder's symbols, and picking one carries it onto the page and makes it
@@ -59,7 +59,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     hatched, as separate lines and a hatch you can delete. Its lines take the colour and line weight picked (its centre
     lines are always 0.25 pt, thinner than any weight on offer), its hatch the fill colour and fill type picked, as the
     Hatch tool's do.
-  - *Steel sections*: shipped in Symbols\Steel, drawn with their root and corner radii: the full UK ranges of
+  - *Steel sections*: shipped in Symbols\Steel as one script per family (Steel\UB\UB.script), drawn with their root
+    and corner radii: the full UK ranges of
     universal beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to
     356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
     square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to
@@ -71,7 +72,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *Scripted symbols*: a .script file in a symbol folder draws its symbols from commands instead of stored lines:
     one `size` line per symbol with its numbers (`size 127x76x13 h=127 b=76 tw=4 tf=7.6 r=7.6`), then `move x y`,
     `line x y`, `arc cx cy r start sweep`, `close` and `circle cx cy r`, run once per size. Any number can be a sum of
-    the size's numbers, without spaces (`b/2-tw`); `#` starts a comment. Steel\UB (script) draws the 78 UBs this way.
+    the size's numbers, without spaces (`b/2-tw`); `#` starts a comment. The shipped steel sections are all drawn this way.
   - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
     the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.
@@ -180,7 +181,7 @@ To open a file straight away: `dotnet run --project src/PurpleStreamPDF -- path\
 | Folder | What's in it |
 | --- | --- |
 | `src/PurpleStreamPDF` | The WPF app: the window, the markup canvas, dialogs. |
-| `src/PurpleStreamPDF/Symbols` | The palette's shipped DXF symbols, copied next to the program: one folder per kind, one per section family inside (Steel\UB). |
+| `src/PurpleStreamPDF/Symbols` | The palette's shipped symbols, copied next to the program: one folder per kind, one per section family inside, each a script of its sizes (Steel\UB\UB.script). |
 | `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining, and DXF line work in and out. |
 | `tests/PurpleStreamPDF.Core.Tests` | xUnit tests for the core library. |
 

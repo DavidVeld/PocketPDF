@@ -244,7 +244,6 @@ measures 303.4 deep and 165 wide with the Measure tool.
 
 ## Later
 
-- The full section table (CSV of all UK sizes, one function per kind) instead of drawn files.
 - Save a selection of CAD markups as a new local symbol (DXF) from the right-click menu.
 - Shared tools and styles (a `tools.json` in the shared folder, read only).
 - Text in symbols (TEXT, MTEXT stripped of its formatting), layers and colours, hatches.

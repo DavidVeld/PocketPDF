@@ -4,31 +4,37 @@ namespace PurpleStreamPDF.Core.Tests;
 
 public class SymbolScriptTests
 {
-    [Fact]
-    public void The_UB_script_draws_every_size_the_same_as_the_built_in_I_section()
+    public static TheoryData<string, string, DxfDrawing> Shapes => new()
+    {
+        { "UB", "UB 305x165x40", SteelSections.ISection(303.4, 165.0, 6.0, 10.2, 8.9) },
+        { "PFC", "PFC 100x50x10", SteelSections.Channel(100, 50, 5, 8.5, 9) },
+        { "EA", "EA 90x90x7", SteelSections.Angle(90, 90, 7, 11, 5.5) },
+        { "RHS", "RHS 50x30x3", SteelSections.Rhs(50, 30, 3) },
+        { "CHS", "CHS 21.3x2.6", SteelSections.Chs(21.3, 2.6) },
+    };
+
+    [Theory]
+    [MemberData(nameof(Shapes))]
+    public void Each_kind_of_steel_script_draws_the_same_as_the_built_in_shape(string family, string name, DxfDrawing expected)
     {
         var culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = new CultureInfo("nl-NL"); // a decimal comma must not change how 7.6 reads
         try
         {
-            var symbols = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UB (script)", "UB.script"));
-            Assert.Equal(78, symbols.Count);
-            var (name, drawing) = symbols.Single(symbol => symbol.Name == "UB 305x165x40");
-            var expected = Assert.Single(SteelSections.ISection(303.4, 165.0, 6.0, 10.2, 8.9).Polylines);
-            var outline = Assert.Single(drawing.Polylines);
-            Assert.True(outline.Closed);
-            Assert.Equal(expected.Points.Count, outline.Points.Count);
-            Assert.All(expected.Points.Zip(outline.Points), pair =>
+            var drawing = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", family, family + ".script"))
+                .Single(symbol => symbol.Name == name).Drawing;
+            Assert.Equal(expected.Polylines.Count, drawing.Polylines.Count);
+            Assert.All(expected.Polylines.Zip(drawing.Polylines), pair =>
             {
-                Assert.Equal(pair.First.X, pair.Second.X, 9);
-                Assert.Equal(pair.First.Y, pair.Second.Y, 9);
+                Assert.True(pair.Second.Closed);
+                Assert.Equal(pair.First.Points.Count, pair.Second.Points.Count);
+                Assert.All(pair.First.Points.Zip(pair.Second.Points), point =>
+                {
+                    Assert.Equal(point.First.X, point.Second.X, 9);
+                    Assert.Equal(point.First.Y, point.Second.Y, 9);
+                });
             });
-            // Every size matches its stored drawing in Steel\UB.
-            Assert.All(symbols, symbol =>
-            {
-                var stored = Assert.Single(DxfReader.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UB", symbol.Name + ".dxf")).Polylines).Points;
-                Assert.All(stored.Zip(Assert.Single(symbol.Drawing.Polylines).Points), pair => Assert.True(Math.Abs(pair.First.X - pair.Second.X) < 1e-5 && Math.Abs(pair.First.Y - pair.Second.Y) < 1e-5, symbol.Name));
-            });
+            Assert.Equal(expected.Circles, drawing.Circles);
         }
         finally
         {

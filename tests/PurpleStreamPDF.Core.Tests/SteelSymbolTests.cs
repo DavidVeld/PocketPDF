@@ -14,6 +14,9 @@ public class SteelSymbolTests
         return (xs.Max() - xs.Min(), ys.Max() - ys.Min());
     }
 
+    /// <summary>A family's shipped sizes, drawn by its script (Steel\UB\UB.script).</summary>
+    static List<(string Name, DxfDrawing Drawing)> Family(string family) => SymbolScript.Read(Path.Combine(Folder, family, family + ".script"));
+
     [Theory]
     [InlineData("UB 305x165x40", 165.0, 303.4)]
     [InlineData("UB 406x178x60", 177.9, 406.4)]
@@ -25,11 +28,10 @@ public class SteelSymbolTests
     [InlineData("CHS 168.3x8", 168.3, 168.3)]
     public void Shipped_steel_symbols_read_back_at_their_section_size(string name, double width, double depth)
     {
-        var drawing = DxfReader.Read(Path.Combine(Folder, name.Split(' ')[0], name + ".dxf")); // Steel\UB\UB 305x165x40.dxf
+        var drawing = Family(name.Split(' ')[0]).Single(symbol => symbol.Name == name).Drawing;
         var size = Size(drawing);
         Assert.Equal(width, size.Width, 1);
         Assert.Equal(depth, size.Depth, 1);
-        Assert.Empty(drawing.Skipped);
         Assert.All(drawing.Polylines, polyline => Assert.True(polyline.Closed));
     }
 
@@ -50,16 +52,15 @@ public class SteelSymbolTests
     [InlineData("IPE", 18, 1, 1.0)] // IPE 80 up to IPE 600
     public void The_full_UK_range_ships_each_as_closed_outlines_of_about_its_nominal_size(string family, int count, int outlines, double deepest)
     {
-        var files = Directory.GetFiles(Path.Combine(Folder, family), "*.dxf");
-        Assert.Equal(count, files.Length);
-        Assert.All(files, file =>
+        var symbols = Family(family);
+        Assert.Equal(count, symbols.Count);
+        Assert.All(symbols, symbol =>
         {
-            var drawing = DxfReader.Read(file);
+            var (name, drawing) = symbol;
             Assert.Equal(outlines, drawing.Polylines.Count + drawing.Circles.Count);
             Assert.All(drawing.Polylines, polyline => Assert.True(polyline.Closed));
-            Assert.Empty(drawing.Skipped);
             // "UB 457x191x67": the real depth and width against the nominal ones; heavy sections run deeper than their serial size.
-            var nominal = Path.GetFileNameWithoutExtension(file).Split(' ')[1].Split('x')
+            var nominal = name.Split(' ')[1].Split('x')
                 .Select(value => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var size = Size(drawing);
             Assert.InRange(size.Depth / nominal[0], 0.9, deepest);

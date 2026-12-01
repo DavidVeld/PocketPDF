@@ -1,0 +1,31 @@
+# Parallel flange channels (PFC), drawn by this script: the outline at the bottom is
+# drawn once for each size, with its numbers in mm. h depth, b flange width, tw web, tf flange thickness, r root radius.
+# Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
+
+size 100x50x10  h=100 b=50  tw=5   tf=8.5  r=9
+size 125x65x15  h=125 b=65  tw=5.5 tf=9.5  r=12
+size 150x75x18  h=150 b=75  tw=5.5 tf=10   r=12
+size 150x90x24  h=150 b=90  tw=6.5 tf=12   r=12
+size 180x75x20  h=180 b=75  tw=6   tf=10.5 r=12
+size 180x90x26  h=180 b=90  tw=6.5 tf=12.5 r=12
+size 200x75x23  h=200 b=75  tw=6   tf=12.5 r=12
+size 200x90x30  h=200 b=90  tw=7   tf=14   r=12
+size 230x75x26  h=230 b=75  tw=6.5 tf=12.5 r=12
+size 230x90x32  h=230 b=90  tw=7.5 tf=14   r=12
+size 260x75x28  h=260 b=75  tw=7   tf=12   r=12
+size 260x90x35  h=260 b=90  tw=8   tf=14   r=12
+size 300x90x41  h=300 b=90  tw=9   tf=15.5 r=12
+size 300x100x46 h=300 b=100 tw=9   tf=16.5 r=15
+size 380x100x54 h=380 b=100 tw=9.5 tf=17.5 r=15
+size 430x100x64 h=430 b=100 tw=11  tf=19   r=15
+
+# Centred on 0,0, web on the left, anticlockwise from the bottom left corner. Square toes.
+move -b/2 -h/2
+line  b/2 -h/2
+line  b/2 -h/2+tf
+arc  -b/2+tw+r -h/2+tf+r r -90 -90  # bottom root radius, up the web's inside face
+arc  -b/2+tw+r  h/2-tf-r r 180 -90  # top root radius, out along the flange
+line  b/2  h/2-tf
+line  b/2  h/2
+line -b/2  h/2
+close

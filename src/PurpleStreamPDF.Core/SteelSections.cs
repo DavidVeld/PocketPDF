@@ -1,7 +1,8 @@
 namespace PurpleStreamPDF.Core;
 
 /// <summary>
-/// Outlines of standard UK steel sections, 1:1 in millimetres and centred on 0,0, for the tool palette's symbols.
+/// Outlines of standard UK steel sections, 1:1 in millimetres and centred on 0,0: the reference the shipped steel scripts
+/// (Symbols\Steel) are tested against.
 /// Root and corner radii are drawn as arcs (short segments, as the DXF reader makes them).
 /// </summary>
 public static class SteelSections

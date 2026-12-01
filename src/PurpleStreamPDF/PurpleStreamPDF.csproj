@@ -54,7 +54,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The tool palette's starter symbols, next to the program (written with SteelSections and DxfWriter). -->
+    <!-- The tool palette's starter symbols, next to the program: one .script per steel family (SymbolScript). -->
     <None Update="Symbols\**\*.dxf;Symbols\**\*.script" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

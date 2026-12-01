@@ -1,0 +1,37 @@
+# European I beams (IPE), drawn by this script: the outline at the bottom is
+# drawn once for each size, with its numbers in mm. h depth, b flange width, tw web, tf flange thickness, r root radius.
+# Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
+
+size 80  h=80  b=46  tw=3.8  tf=5.2  r=5
+size 100 h=100 b=55  tw=4.1  tf=5.7  r=7
+size 120 h=120 b=64  tw=4.4  tf=6.3  r=7
+size 140 h=140 b=73  tw=4.7  tf=6.9  r=7
+size 160 h=160 b=82  tw=5    tf=7.4  r=9
+size 180 h=180 b=91  tw=5.3  tf=8    r=9
+size 200 h=200 b=100 tw=5.6  tf=8.5  r=12
+size 220 h=220 b=110 tw=5.9  tf=9.2  r=12
+size 240 h=240 b=120 tw=6.2  tf=9.8  r=15
+size 270 h=270 b=135 tw=6.6  tf=10.2 r=15
+size 300 h=300 b=150 tw=7.1  tf=10.7 r=15
+size 330 h=330 b=160 tw=7.5  tf=11.5 r=18
+size 360 h=360 b=170 tw=8    tf=12.7 r=18
+size 400 h=400 b=180 tw=8.6  tf=13.5 r=21
+size 450 h=450 b=190 tw=9.4  tf=14.6 r=21
+size 500 h=500 b=200 tw=10.2 tf=16   r=21
+size 550 h=550 b=210 tw=11.1 tf=17.2 r=24
+size 600 h=600 b=220 tw=12   tf=19   r=24
+
+# Centred on 0,0, anticlockwise from the bottom left corner; each root radius turns into the web.
+move -b/2 -h/2
+line  b/2 -h/2
+line  b/2 -h/2+tf
+arc   tw/2+r -h/2+tf+r r -90 -90    # bottom right root radius, up into the web
+arc   tw/2+r  h/2-tf-r r 180 -90    # top right root radius, out along the flange
+line  b/2  h/2-tf
+line  b/2  h/2
+line -b/2  h/2
+line -b/2  h/2-tf
+arc  -tw/2-r  h/2-tf-r r 90 -90     # top left root radius, down the web
+arc  -tw/2-r -h/2+tf+r r 0 -90      # bottom left root radius, out along the flange
+line -b/2 -h/2+tf
+close

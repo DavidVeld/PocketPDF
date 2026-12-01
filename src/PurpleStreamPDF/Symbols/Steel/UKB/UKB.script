@@ -1,0 +1,37 @@
+# UK beams (UKB), the extra sizes, drawn by this script: the outline at the bottom is
+# drawn once for each size, with its numbers in mm. h depth, b flange width, tw web, tf flange thickness, r root radius.
+# Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
+
+size 406x140x53   h=406.6  b=143.3 tw=7.9  tf=12.9 r=10.2
+size 406x178x85   h=417.2  b=181.9 tw=10.9 tf=18.2 r=10.2
+size 533x210x138  h=549.1  b=213.9 tw=14.7 tf=23.6 r=12.7
+size 533x312x150  h=542.5  b=312   tw=12.7 tf=20.3 r=12.7
+size 533x312x182  h=550.7  b=314.5 tw=15.2 tf=24.4 r=12.7
+size 533x312x219  h=560.3  b=317.4 tw=18.3 tf=29.2 r=12.7
+size 533x312x272  h=577.1  b=320.2 tw=21.1 tf=37.6 r=12.7
+size 610x178x82   h=598.6  b=177.9 tw=10   tf=12.8 r=12.7
+size 610x178x92   h=603    b=178.8 tw=10.9 tf=15   r=12.7
+size 610x178x100  h=607.4  b=179.2 tw=11.3 tf=17.2 r=12.7
+size 1016x305x222 h=970.3  b=300   tw=16   tf=21.1 r=30
+size 1016x305x249 h=980.1  b=300   tw=16.5 tf=26   r=30
+size 1016x305x272 h=990.1  b=300   tw=16.5 tf=31   r=30
+size 1016x305x314 h=999.9  b=300   tw=19.1 tf=35.9 r=30
+size 1016x305x349 h=1008.1 b=302   tw=21.1 tf=40   r=30
+size 1016x305x393 h=1015.9 b=303   tw=24.4 tf=43.9 r=30
+size 1016x305x437 h=1026.1 b=305.4 tw=26.9 tf=49   r=30
+size 1016x305x487 h=1036.3 b=308.5 tw=30   tf=54.1 r=30
+
+# Centred on 0,0, anticlockwise from the bottom left corner; each root radius turns into the web.
+move -b/2 -h/2
+line  b/2 -h/2
+line  b/2 -h/2+tf
+arc   tw/2+r -h/2+tf+r r -90 -90    # bottom right root radius, up into the web
+arc   tw/2+r  h/2-tf-r r 180 -90    # top right root radius, out along the flange
+line  b/2  h/2-tf
+line  b/2  h/2
+line -b/2  h/2
+line -b/2  h/2-tf
+arc  -tw/2-r  h/2-tf-r r 90 -90     # top left root radius, down the web
+arc  -tw/2-r -h/2+tf+r r 0 -90      # bottom left root radius, out along the flange
+line -b/2 -h/2+tf
+close
