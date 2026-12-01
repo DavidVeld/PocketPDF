@@ -6,6 +6,9 @@ public static class DxfPlacement
     /// <summary>How far centre lines run past a symbol, as a share of its larger side.</summary>
     const double CentreLineOverrun = 0.1;
 
+    /// <summary>The line weight of a symbol's centre lines, in points: thinner than any weight on offer, so they never compete with the outline.</summary>
+    public const double CentreLineWidth = 0.25;
+
     /// <summary>
     /// The drawing as CAD lines, circles and hatches with its 0,0 at <paramref name="at"/>, real millimetres turned into points at
     /// <paramref name="mmPerPoint"/> and turned anticlockwise by <paramref name="quarterTurns"/> × 90°. The DXF's up is up on the
@@ -35,7 +38,7 @@ public static class DxfPlacement
 
         var markups = new List<CadMarkup>();
         foreach (var polyline in drawing.Polylines)
-            markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, Color = color, LineWidth = lineWidth });
+            markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, Color = color, LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth });
         foreach (var circle in drawing.Circles)
             markups.Add(new CadCircleMarkup { Center = Place(circle.Center), Radius = circle.Radius / mmPerPoint, Color = color, LineWidth = lineWidth });
         foreach (var rings in drawing.Hatches)
@@ -71,8 +74,8 @@ public static class DxfPlacement
         var symbol = new DxfDrawing();
         symbol.Polylines.AddRange(drawing.Polylines);
         symbol.Circles.AddRange(drawing.Circles);
-        symbol.Polylines.Add(new([new(minX - overrun, midY), new(maxX + overrun, midY)], false));
-        symbol.Polylines.Add(new([new(midX, minY - overrun), new(midX, maxY + overrun)], false));
+        symbol.Polylines.Add(new([new(minX - overrun, midY), new(maxX + overrun, midY)], false, CentreLine: true));
+        symbol.Polylines.Add(new([new(midX, minY - overrun), new(midX, maxY + overrun)], false, CentreLine: true));
 
         static List<PdfPoint> AsPdf(List<DxfPoint> ring) => ring.Select(p => new PdfPoint(p.X, p.Y)).ToList();
         var rings = drawing.Polylines.Where(polyline => polyline.Closed && polyline.Points.Count >= 3).Select(polyline => polyline.Points)

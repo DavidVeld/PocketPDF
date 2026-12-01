@@ -6,7 +6,8 @@ namespace PurpleStreamPDF.Core;
 public readonly record struct DxfPoint(double X, double Y);
 
 /// <summary>A line or polyline from a DXF, arcs already turned into short straight segments.</summary>
-public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed);
+/// <param name="CentreLine">A symbol's centre line (DxfPlacement.AsSymbol): always drawn thin, whatever line weight is picked.</param>
+public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false);
 
 public readonly record struct DxfCircle(DxfPoint Center, double Radius);
 

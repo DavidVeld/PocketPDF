@@ -138,6 +138,15 @@ public class SteelSymbolTests
     }
 
     [Fact]
+    public void A_placed_symbols_centre_lines_are_thin_whatever_weight_is_picked()
+    {
+        var page = new PageGeometry(0, 0, 595, 842, 0);
+        var lines = DxfPlacement.ToMarkups(DxfPlacement.AsSymbol(SteelSections.Shs(100, 5)), page, new(300, 400), 1, 0, "#000000", 2)
+            .OfType<CadLineMarkup>().ToList();
+        Assert.Equal([2, 2, 0.25, 0.25], lines.Select(line => line.LineWidth)); // outer and inner faces, then the two centre lines
+    }
+
+    [Fact]
     public void A_hollow_section_is_hatched_in_its_wall_only()
     {
         var page = new PageGeometry(0, 0, 595, 842, 0);
