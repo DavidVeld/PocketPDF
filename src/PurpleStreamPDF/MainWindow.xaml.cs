@@ -2433,6 +2433,9 @@ public partial class MainWindow : Window
                 sheet.Arrange(new Rect(paper));
                 document.Pages.Add(new System.Windows.Documents.PageContent { Child = sheet });
             }
+            Mouse.OverrideCursor = null;
+            if (!ShowPrintPreview(document)) return;
+            Mouse.OverrideCursor = Cursors.Wait;
             dialog.PrintDocument(document.DocumentPaginator, Path.GetFileName(_doc.FilePath));
         }
         catch (Exception ex)
@@ -2443,6 +2446,28 @@ public partial class MainWindow : Window
         {
             Mouse.OverrideCursor = null;
         }
+    }
+
+    /// <summary>Shows the pages as they will come out on the paper picked. True to print them.</summary>
+    bool ShowPrintPreview(System.Windows.Documents.FixedDocument document)
+    {
+        var viewer = new DocumentViewer { Document = document };
+        var print = new Button { Content = "Print", IsDefault = true, Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(0, 0, 8, 0), Style = TryFindResource("AccentButtonStyle") as Style };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 4, 12, 4) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16), Children = { print, cancel } };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        var dialog = new Window
+        {
+            Title = $"Print preview - {document.Pages.Count} {(document.Pages.Count == 1 ? "page" : "pages")}", Owner = this,
+            Width = Math.Min(1000, ActualWidth * 0.9), Height = Math.Min(900, ActualHeight * 0.9),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            Content = new DockPanel { Children = { buttons, viewer } },
+        };
+        print.Click += (_, _) => dialog.DialogResult = true;
+        // The viewer's own print button would open a new print window and lose the printer and paper picked: it prints from here instead.
+        viewer.CommandBindings.Add(new CommandBinding(ApplicationCommands.Print, (_, _) => dialog.DialogResult = true));
+        dialog.Loaded += (_, _) => viewer.FitToMaxPagesAcross(1);
+        return dialog.ShowDialog() == true;
     }
 
     // ---- Markup toolbar -----------------------------------------------------------------------
