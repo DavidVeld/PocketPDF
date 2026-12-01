@@ -66,6 +66,7 @@ public partial class MainWindow : Window
             UpdateFontPicker();
             ShowSheetControls();
             MoveButton.IsEnabled = CopyButton.IsEnabled = RotateButton.IsEnabled = MarkupLayer.Selection.Count > 0;
+            ToFrontButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = ToBackButton.IsEnabled = MarkupLayer.Selection.Count > 0;
         };
         MarkupLayer.TransformPrompt += prompt => MeasureStatus.Text = prompt;
         MarkupLayer.TransformEnded += note =>
@@ -1082,6 +1083,11 @@ public partial class MainWindow : Window
     void OnCadJoin(object sender, RoutedEventArgs e) => MarkupLayer.JoinSelectedCadLines();
 
     /// <summary>Move, Copy or Rotate (the sender's tag) on the selected markups, with a box in the status bar for a typed distance or angle.</summary>
+    void OnRestack(object sender, RoutedEventArgs e) => MarkupLayer.Restack(Enum.Parse<Stacking>((string)((FrameworkElement)sender).Tag));
+
+    void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
+        MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
+
     void OnTransform(object sender, RoutedEventArgs e)
     {
         var command = Enum.Parse<TransformCommand>((string)((FrameworkElement)sender).Tag);
@@ -2528,6 +2534,7 @@ public partial class MainWindow : Window
         }
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
+        if (markup is TextMarkup label) (label.Align == TextAlign.Right ? AlignRightButton : AlignLeftButton).IsChecked = true;
     }
 
     void OnFontChanged(object sender, SelectionChangedEventArgs e)

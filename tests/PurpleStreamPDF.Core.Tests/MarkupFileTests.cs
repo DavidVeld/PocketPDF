@@ -8,7 +8,7 @@ public class MarkupFileTests
     {
         [RotatedPage] =
         [
-            new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5 },
+            new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Right },
             new CalloutMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas" },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
@@ -110,6 +110,25 @@ public class MarkupFileTests
 
         var subtypes = TestPdf.AnnotationSubtypes(File.ReadAllBytes(second.FilePath), RotatedPage);
         Assert.Equal(["/Square", "/Ink", "/FreeText", "/FreeText", "/Polygon", "/Ink"], subtypes);
+    }
+
+    [Fact]
+    public void Markups_are_saved_in_their_stacking_order_and_other_annotations_keep_their_places()
+    {
+        using var source = TestPdf.Create();
+        using var first = new TestPdf();
+        using var second = new TestPdf();
+        MarkupFile.Save(MarkupFile.Load(source.FilePath), SampleMarkups(), first.FilePath);
+        var loaded = MarkupFile.Load(first.FilePath);
+        var page = loaded.MarkupsByPage[RotatedPage];
+        page.Reverse(); // the highlight to the back, the text to the front
+        page.Add(new LineMarkup { Start = new(10, 10), End = new(60, 60) }); // a new one, on top
+
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, second.FilePath);
+
+        Assert.Equal(["/Square", "/Ink", "/Ink", "/Polygon", "/FreeText", "/FreeText", "/Line"], TestPdf.AnnotationSubtypes(File.ReadAllBytes(second.FilePath), RotatedPage));
+        var reloaded = MarkupFile.Load(second.FilePath).MarkupsByPage[RotatedPage];
+        Assert.Equal([typeof(HighlightMarkup), typeof(CloudMarkup), typeof(CalloutMarkup), typeof(TextMarkup), typeof(LineMarkup)], reloaded.Select(markup => markup.GetType()).TakeLast(5));
     }
 
     [Fact]
@@ -245,6 +264,7 @@ public class MarkupFileTests
                 Assert.Equal(text.Text, actualText.Text);
                 Assert.Equal(text.FontSize, actualText.FontSize);
                 Assert.Equal((text.BoxWidth, text.BoxHeight), (actualText.BoxWidth, actualText.BoxHeight));
+                Assert.Equal(text.Align, actualText.Align);
                 AssertClose(text.TextPosition, actualText.TextPosition);
                 break;
             case CalloutMarkup callout:

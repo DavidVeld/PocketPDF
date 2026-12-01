@@ -189,6 +189,7 @@ public static class MarkupFile
             // Reading the file's own annotations below needs the page as the file has it, so it is turned at the end.
             var geometryInFile = PageGeometry.FromPage(page);
             var markupsFromFile = markups.Where(markup => markup.Origin != null).ToDictionary(markup => markup.Origin!.AnnotationKey);
+            var annotationOf = new Dictionary<Markup, PdfItem>();
 
             if (page.Elements.GetObject("/Annots") is PdfArray annotations)
             {
@@ -203,16 +204,18 @@ public static class MarkupFile
                         removedAnnotations.Add(annotation);
                         annotations.Elements.RemoveAt(i);
                     }
-                    else if (markup.Fingerprint() != markup.Origin!.Fingerprint)
+                    else
                     {
-                        AnnotationWriter.Update(document, annotation, markup, geometry);
+                        annotationOf[markup] = annotations.Elements[i];
+                        if (markup.Fingerprint() != markup.Origin!.Fingerprint) AnnotationWriter.Update(document, annotation, markup, geometry);
                     }
                 }
                 RemoveDependents(annotations, removedAnnotations);
             }
 
             foreach (var markup in markups.Where(markup => markup.Origin == null))
-                AnnotationsOf(page).Elements.Add(AnnotationWriter.Create(document, markup, geometry).Reference!);
+                AnnotationsOf(page).Elements.Add(annotationOf[markup] = AnnotationWriter.Create(document, markup, geometry).Reference!);
+            if (annotationOf.Count > 1) Restack(AnnotationsOf(page), markups.Where(annotationOf.ContainsKey).OrderBy(Markup.StackingBand).Select(markup => annotationOf[markup]));
 
             // shortcut: a page that already has viewports (another viewer's) keeps them as they are, so a scale set here isn't saved on it; write into them if that matters.
             if (loaded.MmPerPointByPage.TryGetValue(pageIndex, out double mmPerPoint) && !page.Elements.ContainsKey("/VP"))
@@ -294,6 +297,20 @@ public static class MarkupFile
                 removedAny = true;
             }
         }
+    }
+
+    /// <summary>
+    /// Puts the markups' annotations in the order they stack on screen (later ones drawn on top), in the places they already
+    /// fill in the page's list, so other annotations (pop-ups, form fields, links) keep theirs.
+    /// </summary>
+    static void Restack(PdfArray annotations, IEnumerable<PdfItem> inStackingOrder)
+    {
+        var ours = inStackingOrder.ToList();
+        var oursSet = new HashSet<PdfItem>(ours, ReferenceEqualityComparer.Instance);
+        var places = Enumerable.Range(0, annotations.Elements.Count).Where(i => oursSet.Contains(annotations.Elements[i])).ToList();
+        var stillThere = places.Select(i => annotations.Elements[i]).ToHashSet(ReferenceEqualityComparer.Instance);
+        ours.RemoveAll(item => !stillThere.Contains(item)); // a reply to a deleted markup went with it
+        for (int k = 0; k < places.Count; k++) annotations.Elements[places[k]] = ours[k];
     }
 
     static PdfArray AnnotationsOf(PdfPage page)

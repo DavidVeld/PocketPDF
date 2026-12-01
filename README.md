@@ -154,7 +154,7 @@ its tool's.
 | Group | Pickers |
 | --- | --- |
 | Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt) |
-| Text | Font, text size |
+| Text | Font, text size, align left or right (text tool) |
 | Box | Shape of clouds and callouts (box, circle, polygon), outline (cloud, dashed, solid, none), fill colour, fill type (hatch, crosshatch, solid) |
 
 ### Menus
@@ -245,6 +245,9 @@ the boxes in the status bar, and Enter applies it.
   add or remove, drag to move, double-click to edit text. Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
   adds a corner, Ctrl+click a corner removes it.
+- **Bring to front, Bring forward, Send backward, Send to back**: change which of the selected markups lie over
+  which, one step at a time or all the way. Placed sheets stay under markups, and hatches under the rest. The saved
+  file keeps the order, so other viewers stack them the same way.
 - **Move, Copy and Rotate**: precision versions of dragging, for the selected markups. Every point snaps as the
   drawing tools' points do, and Ctrl and Shift can be held together. A typed distance is in real mm at the sheet's
   scale. Text turns where it sits but stays level; rectangles and box or round clouds turn only in steps of 90°.

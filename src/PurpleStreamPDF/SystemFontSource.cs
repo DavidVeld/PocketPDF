@@ -31,13 +31,13 @@ sealed class SystemFontSource : IFontSource
     }
 
     /// <summary>All lines of a label, its top-left corner at (0, 0).</summary>
-    public static Geometry Letters(string family, string text, double fontSize)
+    public static Geometry Letters(string family, string text, double fontSize, TextAlign align)
     {
         var letters = new GeometryGroup { FillRule = FillRule.Nonzero };
         var lines = TextLayout.Lines(text);
         double baseline = new SystemFontSource().BaselinePerFontSize(family);
         for (int i = 0; i < lines.Length; i++)
-            letters.Children.Add(Letters(family, lines[i], fontSize, 0, (i * TextLayout.LineHeightPerFontSize + baseline) * fontSize));
+            letters.Children.Add(Letters(family, lines[i], fontSize, TextLayout.AlignOffset(text, lines[i], fontSize, family, align), (i * TextLayout.LineHeightPerFontSize + baseline) * fontSize));
         return letters;
     }
 

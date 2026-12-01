@@ -74,6 +74,10 @@ public static class TextLayout
         return string.Join('\n', wrapped);
     }));
 
+    /// <summary>How far a line of <paramref name="text"/> starts right of the text's left edge: 0, or for right-aligned text, the room the widest line leaves it.</summary>
+    public static double AlignOffset(string text, string line, double fontSize, string? font, TextAlign align) =>
+        align == TextAlign.Right ? Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font) : 0;
+
     public static (double Width, double Height) Measure(string text, double fontSize, string? font = null)
     {
         var lines = Lines(text);

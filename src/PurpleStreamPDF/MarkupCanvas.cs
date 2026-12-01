@@ -15,6 +15,9 @@ public enum MarkupTool
     CadLine, CadPolyline, CadRectangle, CadCircle, CadOffset, CadTrim, CadHatch, CadDimension,
 }
 
+/// <summary>Where the arrange commands move the selected markups in the stack.</summary>
+public enum Stacking { Up, Down, ToFront, ToBack }
+
 /// <summary>
 /// Transparent drawing layer over one page. Canvas units are view points (top-left origin, 1 unit = 1 pt),
 /// so it zooms together with the page. The markup list is the truth; the canvas is redrawn from it.
@@ -230,6 +233,7 @@ public sealed partial class MarkupCanvas : Canvas
     public string? CurrentFill { get; set; }
     /// <summary>Font of new text, callouts, tags and measurements, or null for the default.</summary>
     public string? CurrentFont { get; set; }
+    public TextAlign CurrentTextAlign { get; set; }
     /// <summary>The meaning given to new markups by the tool template in use; null for a plain tool.</summary>
     public string? CurrentSubject { get; set; }
 
@@ -350,6 +354,46 @@ public sealed partial class MarkupCanvas : Canvas
             }),
             _ => false,
         });
+    }
+
+    /// <summary>Sets how the lines of new text line up, and of the selected text.</summary>
+    public void ApplyTextAlign(TextAlign align)
+    {
+        CurrentTextAlign = align;
+        ChangeSelected(markup => markup is TextMarkup text && text.Align != align && Do(() => text.Align = align));
+    }
+
+    /// <summary>
+    /// Moves the selected markups one step up or down the stack, past the next markup, or right to the front or back.
+    /// They keep their band (<see cref="Markup.StackingBand"/>): a cloud never goes under a placed sheet. One undo step.
+    /// </summary>
+    public void Restack(Stacking move)
+    {
+        if (_selection.Count == 0) return;
+        var picked = _selection.ToHashSet();
+        var order = _markups.OrderBy(Markup.StackingBand).ToList(); // as drawn
+        switch (move)
+        {
+            case Stacking.ToFront or Stacking.ToBack:
+                var moved = order.Where(picked.Contains).ToList();
+                order.RemoveAll(picked.Contains);
+                order.InsertRange(move == Stacking.ToFront ? order.Count : 0, moved);
+                break;
+            case Stacking.Up: // from the top down, so a run of selected markups moves up together
+                for (int i = order.Count - 2; i >= 0; i--)
+                    if (picked.Contains(order[i]) && !picked.Contains(order[i + 1])) (order[i], order[i + 1]) = (order[i + 1], order[i]);
+                break;
+            case Stacking.Down:
+                for (int i = 1; i < order.Count; i++)
+                    if (picked.Contains(order[i]) && !picked.Contains(order[i - 1])) (order[i], order[i - 1]) = (order[i - 1], order[i]);
+                break;
+        }
+        order = order.OrderBy(Markup.StackingBand).ToList();
+        if (order.SequenceEqual(_markups)) return;
+        _markups.Clear(); // the same list: the document holds it
+        _markups.AddRange(order);
+        MarkupsChanged?.Invoke();
+        Redraw();
     }
 
     /// <summary>Sets the line weight for new markups, and for the selected ones.</summary>
@@ -786,7 +830,7 @@ public sealed partial class MarkupCanvas : Canvas
             // shortcut: the box wraps the text as line breaks, so lines wrapped before stay broken where they were when edited; store the text unwrapped to reflow it.
             var label = new TextMarkup
             {
-                TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
+                TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont, Align = CurrentTextAlign,
                 BoxWidth = wrapWidth, BoxHeight = wrapWidth != null ? box.Height : null,
             };
             OpenTextEditor(topLeft, textFontSize, label.Color, label.Font, "", AddIfNotEmpty(text =>
@@ -1991,7 +2035,7 @@ public sealed partial class MarkupCanvas : Canvas
         _overlayStart = Children.Count;
         if (_page == null) return;
         var editing = SelectedSheet;
-        foreach (var markup in VisibleMarkups.Where(markup => markup != editing).OrderBy(markup => markup is PlacedSheetMarkup ? 0 : markup is CadHatchMarkup ? 1 : 2)) // placed sheets and hatches underneath: markups on them stay clickable
+        foreach (var markup in VisibleMarkups.Where(markup => markup != editing).OrderBy(Markup.StackingBand))
             AddShapes(markup);
         if (editing != null) // the sheet being edited on top, the rest washed out under it
         {
@@ -2153,7 +2197,7 @@ public sealed partial class MarkupCanvas : Canvas
         switch (markup)
         {
             case TextMarkup text:
-                yield return CreateLabel(text.Text, text.FontSize, _page!.ToView(text.TextPosition), brush, hasBorder: false, text.LineWidth, text.Font);
+                yield return CreateLabel(text.Text, text.FontSize, _page!.ToView(text.TextPosition), brush, hasBorder: false, text.LineWidth, text.Font, text.Align);
                 break;
 
             case CalloutMarkup callout:
@@ -2488,7 +2532,7 @@ public sealed partial class MarkupCanvas : Canvas
         return symbol;
     }
 
-    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font)
+    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left)
     {
         var box = LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
         double borderWidth = hasBorder ? lineWidth : 0;
@@ -2501,7 +2545,7 @@ public sealed partial class MarkupCanvas : Canvas
             BorderThickness = new Thickness(borderWidth),
             Padding = new Thickness(hasBorder ? LabelGeometry.CalloutPadding : 0),
             Background = Brushes.Transparent, // clickable inside, not just on the letters
-            Child = LabelText(text, fontSize, brush, font),
+            Child = LabelText(text, fontSize, brush, font, align),
         };
         SetLeft(label, box.Left);
         SetTop(label, box.Top);
@@ -2512,7 +2556,7 @@ public sealed partial class MarkupCanvas : Canvas
     /// A label's text: Arial as a text block, any other font as the outlines of its letters, the same ones the saved
     /// file fills, so the two match.
     /// </summary>
-    static FrameworkElement LabelText(string text, double fontSize, Brush brush, string? font) => font == null
+    static FrameworkElement LabelText(string text, double fontSize, Brush brush, string? font, TextAlign align = TextAlign.Left) => font == null
         ? new TextBlock
         {
             Text = text,
@@ -2521,8 +2565,9 @@ public sealed partial class MarkupCanvas : Canvas
             Foreground = brush,
             LineHeight = fontSize * TextLayout.LineHeightPerFontSize,
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            TextAlignment = align == TextAlign.Right ? TextAlignment.Right : TextAlignment.Left,
         }
-        : new Path { Data = SystemFontSource.Letters(font, text, fontSize), Fill = brush };
+        : new Path { Data = SystemFontSource.Letters(font, text, fontSize, align), Fill = brush };
 
     /// <summary>A line from <paramref name="from"/> to <paramref name="to"/>, ending at <paramref name="to"/> in a filled arrow, dot or tick if asked.</summary>
     static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth)

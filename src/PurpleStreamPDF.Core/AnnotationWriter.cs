@@ -92,9 +92,10 @@ static class AnnotationWriter
             case TextMarkup text:
             {
                 var box = LabelGeometry.Box(page.ToView(text.TextPosition), text.Text, text.FontSize, hasBorder: false, text.LineWidth, text.Font);
-                appearance.Text(box.TopLeft, text.Text, text.FontSize, text.Color, text.Font);
+                appearance.Text(box.TopLeft, text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
                 drawnArea = box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
+                annotation.Elements["/Q"] = new PdfInteger(text.Align == TextAlign.Right ? 2 : 0); // quadding: how other viewers line the text up
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);

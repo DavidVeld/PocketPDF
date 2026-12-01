@@ -120,20 +120,21 @@ sealed class AppearanceBuilder
 
     /// <summary>
     /// Writes text lines from a top-left corner, in Helvetica, or in <paramref name="font"/> as the outlines of its letters,
-    /// turned <paramref name="angleDegrees"/> clockwise about that corner.
+    /// turned <paramref name="angleDegrees"/> clockwise about that corner. Right-aligned lines end where the widest one does.
     /// </summary>
-    public AppearanceBuilder Text(ViewPoint topLeft, string text, double fontSize, string color, string? font = null, double angleDegrees = 0)
+    public AppearanceBuilder Text(ViewPoint topLeft, string text, double fontSize, string color, string? font = null, double angleDegrees = 0, TextAlign align = TextAlign.Left)
     {
-        if (angleDegrees == 0) return UprightText(topLeft, text, fontSize, color, font);
+        if (angleDegrees == 0) return UprightText(topLeft, text, fontSize, color, font, align);
         double radians = angleDegrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
         var (x, y) = (topLeft.X, topLeft.Y);
         Append($"q {Number(cos)} {Number(sin)} {Number(-sin)} {Number(cos)} {Number(x - cos * x + sin * y)} {Number(y - sin * x - cos * y)} cm");
-        return UprightText(topLeft, text, fontSize, color, font).Append("Q");
+        return UprightText(topLeft, text, fontSize, color, font, align).Append("Q");
     }
 
-    AppearanceBuilder UprightText(ViewPoint topLeft, string text, double fontSize, string color, string? font)
+    AppearanceBuilder UprightText(ViewPoint topLeft, string text, double fontSize, string color, string? font, TextAlign align)
     {
         var lines = TextLayout.Lines(text);
+        double LineLeft(string line) => topLeft.X + TextLayout.AlignOffset(text, line, fontSize, font, align);
         if (TextLayout.SourceFor(font) is { } fonts)
         {
             bool any = false;
@@ -141,7 +142,7 @@ sealed class AppearanceBuilder
             for (int i = 0; i < lines.Length; i++)
             {
                 double baseline = topLeft.Y + (i * TextLayout.LineHeightPerFontSize + fonts.BaselinePerFontSize(font!)) * fontSize;
-                foreach (var outline in fonts.Outlines(font!, lines[i], fontSize, new ViewPoint(topLeft.X, baseline)))
+                foreach (var outline in fonts.Outlines(font!, lines[i], fontSize, new ViewPoint(LineLeft(lines[i]), baseline)))
                 {
                     if (outline.Count < 3) continue;
                     Append($"{Number(outline[0].X)} {Number(outline[0].Y)} m");
@@ -157,7 +158,7 @@ sealed class AppearanceBuilder
         {
             double baseline = topLeft.Y + (i * TextLayout.LineHeightPerFontSize + TextLayout.BaselinePerFontSize) * fontSize;
             // The -1 flips the text upright again, because view space has Y pointing down.
-            Append($"1 0 0 -1 {Number(topLeft.X)} {Number(baseline)} Tm {LiteralString(lines[i])} Tj");
+            Append($"1 0 0 -1 {Number(LineLeft(lines[i]))} {Number(baseline)} Tm {LiteralString(lines[i])} Tj");
         }
         return Append("ET");
     }

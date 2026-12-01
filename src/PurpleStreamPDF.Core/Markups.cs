@@ -49,6 +49,12 @@ public abstract class Markup
         Modified = null;
     }
 
+    /// <summary>
+    /// Placed sheets lie under everything, hatches under the other markups, so markups on them stay clickable. Within
+    /// a band, markups stack in list order: later ones on top, on screen and in the saved file.
+    /// </summary>
+    public static int StackingBand(Markup markup) => markup is PlacedSheetMarkup ? 0 : markup is CadHatchMarkup ? 1 : 2;
+
     /// <summary>Moves every point of the markup through <paramref name="map"/>.</summary>
     public abstract void Map(Func<PdfPoint, PdfPoint> map);
 
@@ -108,9 +114,13 @@ public sealed class TextMarkup : Markup
     /// </summary>
     public double? BoxWidth { get; set; }
     public double? BoxHeight { get; set; }
+    /// <summary>Which side its lines line up on: their left ends, or their right ends.</summary>
+    public TextAlign Align { get; set; }
 
     public override void Map(Func<PdfPoint, PdfPoint> map) => TextPosition = map(TextPosition);
 }
+
+public enum TextAlign { Left, Right }
 
 /// <summary>How a leader or line ends: a filled arrow head, a filled dot, plainly, or an oblique drafting tick.</summary>
 public enum LineEnding { Arrow, Dot, None, Tick }

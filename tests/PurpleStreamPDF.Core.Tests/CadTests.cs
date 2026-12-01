@@ -228,7 +228,7 @@ public class CadTests
 
         var reloaded = MarkupFile.Load(saved.FilePath);
         static string Values(Markup markup) => System.Text.Json.JsonSerializer.Serialize(markup, markup.GetType());
-        Assert.Equal(markups.Select(Values), reloaded.MarkupsByPage[1].Select(Values));
+        Assert.Equal(markups.OrderBy(Markup.StackingBand).Select(Values), reloaded.MarkupsByPage[1].Select(Values)); // hatches saved under the lines, as drawn
         Assert.Equal(7, MarkupFile.AnnotationsToHide(reloaded).Count); // the markup layer draws them, so the layer can be switched off
 
         using var document = PdfReader.Open(saved.FilePath, PdfDocumentOpenMode.Import);

@@ -133,7 +133,11 @@ static partial class AnnotationReader
                 Ending = annotation.Elements.GetName("/LE") is "" ? LineEnding.Arrow : EndingOf(annotation.Elements.GetName("/LE")), // as before: no /LE read as an arrow
             };
         }
-        var label = new TextMarkup { TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width), FontSize = fontSize, Color = color };
+        var label = new TextMarkup
+        {
+            TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width), FontSize = fontSize, Color = color,
+            Align = annotation.Elements.GetInteger("/Q") == 2 ? TextAlign.Right : TextAlign.Left, // shortcut: centred text (1) reads as left; add Centre if it turns up
+        };
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
         return label;

@@ -208,6 +208,18 @@
                 <MenuItem Header="Rotat_e" Tag="Rotate" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=RotateButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7AD;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="Bring to _front" Tag="ToFront" Click="OnRestack" IsEnabled="{Binding IsEnabled, ElementName=ToFrontButton}" ToolTip="Bring to front: the selected markups over all the others">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,2.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,18 V9" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,5 L14,10 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Bring _forward" Tag="Up" Click="OnRestack" IsEnabled="{Binding IsEnabled, ElementName=UpButton}" ToolTip="Bring forward: the selected markups one step up, over the next markup">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,17 V7" /><Path Style="{StaticResource IconFill}" Data="M6,8 L10,3 L14,8 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Send _backward" Tag="Down" Click="OnRestack" IsEnabled="{Binding IsEnabled, ElementName=DownButton}" ToolTip="Send backward: the selected markups one step down, under the next markup">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,3 V13" /><Path Style="{StaticResource IconFill}" Data="M6,12 L10,17 L14,12 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Send to bac_k" Tag="ToBack" Click="OnRestack" IsEnabled="{Binding IsEnabled, ElementName=ToBackButton}" ToolTip="Send to back: the selected markups under all the others">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,17.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,2 V11" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,15 L14,10 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Text" InputGestureText="T" Tag="TextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AC;" /></MenuItem.Icon>
@@ -412,6 +424,14 @@
                 <ComboBoxItem Content="18 pt" Tag="18" />
                 <ComboBoxItem Content="24 pt" Tag="24" />
             </ComboBox>
+            <RadioButton x:Name="AlignLeftButton" GroupName="TextAlign" Tag="Left" IsChecked="True" Checked="OnTextAlignChecked" Margin="4,0,0,0"
+                         ToolTip="Align left: lines of text start level. Changes the selected text too">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E4;" />
+            </RadioButton>
+            <RadioButton x:Name="AlignRightButton" GroupName="TextAlign" Tag="Right" Checked="OnTextAlignChecked"
+                         ToolTip="Align right: lines of text end level. Changes the selected text too">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E2;" />
+            </RadioButton>
             <Separator />
             <ComboBox x:Name="ShapePicker" Width="124" SelectedIndex="0" SelectionChanged="OnShapeChanged" ToolTip="Shape the cloud and callout tools mark: a box or circle (click two corners) or a free polygon (click the corners, double-click to close)">
                 <ComboBoxItem Tag="Box">
@@ -721,6 +741,18 @@
                 <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform" IsEnabled="False"
                         ToolTip="Rotate the selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (the way the cursor turns). Points snap. Ctrl: 5° steps. Shift: keep the original (copy). Esc cancels">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
+                </Button>
+                <Button x:Name="ToFrontButton" Tag="ToFront" Click="OnRestack" IsEnabled="False" ToolTip="Bring to front: the selected markups over all the others. Placed sheets stay under markups, and hatches under the rest">
+                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,2.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,18 V9" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,5 L14,10 Z" /></Grid>
+                </Button>
+                <Button x:Name="UpButton" Tag="Up" Click="OnRestack" IsEnabled="False" ToolTip="Bring forward: the selected markups one step up, over the next markup. Placed sheets stay under markups, and hatches under the rest">
+                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,17 V7" /><Path Style="{StaticResource IconFill}" Data="M6,8 L10,3 L14,8 Z" /></Grid>
+                </Button>
+                <Button x:Name="DownButton" Tag="Down" Click="OnRestack" IsEnabled="False" ToolTip="Send backward: the selected markups one step down, under the next markup. Placed sheets stay under markups, and hatches under the rest">
+                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,3 V13" /><Path Style="{StaticResource IconFill}" Data="M6,12 L10,17 L14,12 Z" /></Grid>
+                </Button>
+                <Button x:Name="ToBackButton" Tag="ToBack" Click="OnRestack" IsEnabled="False" ToolTip="Send to back: the selected markups under all the others. Placed sheets stay under markups, and hatches under the rest">
+                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,17.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,2 V11" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,15 L14,10 Z" /></Grid>
                 </Button>
                 <Separator />
                 <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text (T): click to place it, or drag a box for it to wrap in. Enter starts a new line; Esc or a click away finishes it">
