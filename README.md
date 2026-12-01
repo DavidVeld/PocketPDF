@@ -70,10 +70,15 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     200x150x18), heel at the bottom left. The extra UK beams and columns are in UKB (18 sizes, 406x140x53 to
     1016x305x487) and UKC (152x152x44 and 152x152x51). European sections: HEA, HEB and HEM (24 sizes each,
     100 to 1000) and IPE (18 sizes, 80 to 600).
+  - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
+    line. They are drawn in mm on paper, so they come out the same size at any scale and need no sheet scale, and
+    they are placed as drawn, without centre lines or hatch. Add the section letter or grid name with a text markup.
   - *Scripted symbols*: a .script file in a symbol folder draws its symbols from commands instead of stored lines:
     one `size` line per symbol with its numbers (`size 127x76x13 h=127 b=76 tw=4 tf=7.6 r=7.6`), then `move x y`,
-    `line x y`, `arc cx cy r start sweep`, `close` and `circle cx cy r`, run once per size. Any number can be a sum of
-    the size's numbers, without spaces (`b/2-tw`); `#` starts a comment. The shipped steel sections are all drawn this way.
+    `line x y`, `arc cx cy r start sweep`, `close`, `fill` (closes the line and fills it solid) and `circle cx cy r`,
+    run once per size. Any number can be a sum of the size's numbers, without spaces (`b/2-tw`); `#` starts a comment.
+    A `paper` line makes the numbers mm on paper instead of real mm. The shipped steel sections and drawing symbols
+    are all drawn this way.
   - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
     the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.

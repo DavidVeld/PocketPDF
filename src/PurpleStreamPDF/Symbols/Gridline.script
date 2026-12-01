@@ -1,0 +1,6 @@
+# Grid line: a 10 mm bubble with a 60 mm line running down from it (R turns it). Insertion point at the centre of the
+# bubble. In mm on paper.
+paper
+circle 0 0 5
+move 0 -5
+line 0 -65

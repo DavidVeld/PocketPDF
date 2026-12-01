@@ -7,7 +7,8 @@ public readonly record struct DxfPoint(double X, double Y);
 
 /// <summary>A line or polyline from a DXF, arcs already turned into short straight segments.</summary>
 /// <param name="CentreLine">A symbol's centre line (DxfPlacement.AsSymbol): always drawn thin, whatever line weight is picked.</param>
-public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false);
+/// <param name="Filled">Closed and filled solid in the line colour (a script's <c>fill</c>), like a section mark's arrow.</param>
+public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false, bool Filled = false);
 
 public readonly record struct DxfCircle(DxfPoint Center, double Radius);
 
@@ -20,6 +21,8 @@ public sealed class DxfDrawing
     public List<List<List<DxfPoint>>> Hatches { get; } = [];
     /// <summary>Entities not read (text, hatches, dimensions…), counted by their DXF type.</summary>
     public Dictionary<string, int> Skipped { get; } = [];
+    /// <summary>Drawn in mm on paper, not real mm (a script's <c>paper</c>): an annotation symbol, the same size at any scale.</summary>
+    public bool Paper { get; set; }
 }
 
 /// <summary>

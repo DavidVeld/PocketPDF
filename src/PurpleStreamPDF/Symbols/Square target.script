@@ -1,0 +1,22 @@
+# Square target: a 10 mm square with two opposite quarters solid and a cross through its centre, the insertion point.
+# In mm on paper.
+paper
+move -5 -5
+line 5 -5
+line 5 5
+line -5 5
+close
+move 0 0
+line 5 0
+line 5 5
+line 0 5
+fill
+move 0 0
+line -5 0
+line -5 -5
+line 0 -5
+fill
+move -7 0
+line 7 0
+move 0 -7
+line 0 7

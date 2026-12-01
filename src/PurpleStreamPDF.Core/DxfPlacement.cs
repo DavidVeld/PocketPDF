@@ -38,7 +38,7 @@ public static class DxfPlacement
 
         var markups = new List<CadMarkup>();
         foreach (var polyline in drawing.Polylines)
-            markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, Color = color, LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth });
+            markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, FillColor = polyline.Filled ? color : null, Color = color, LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth });
         foreach (var circle in drawing.Circles)
             markups.Add(new CadCircleMarkup { Center = Place(circle.Center), Radius = circle.Radius / mmPerPoint, Color = color, LineWidth = lineWidth });
         foreach (var rings in drawing.Hatches)
@@ -61,9 +61,11 @@ public static class DxfPlacement
     /// A symbol as it is placed from the tool palette: its line work, a centre line each way through the middle of its extents
     /// (running a little past them, so the middle is easy to snap to), and its largest closed shape hatched with the closed
     /// shapes inside it left as holes. The extras are separate markups, so they can be deleted after placing.
+    /// A paper symbol (a section mark, a grid bubble) gets neither: it is placed as drawn.
     /// </summary>
     public static DxfDrawing AsSymbol(DxfDrawing drawing)
     {
+        if (drawing.Paper) return drawing;
         var extents = drawing.Polylines.SelectMany(polyline => polyline.Points)
             .Concat(drawing.Circles.SelectMany(c => new DxfPoint[] { new(c.Center.X - c.Radius, c.Center.Y - c.Radius), new(c.Center.X + c.Radius, c.Center.Y + c.Radius) }))
             .ToList();

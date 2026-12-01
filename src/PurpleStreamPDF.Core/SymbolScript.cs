@@ -14,7 +14,9 @@ namespace PurpleStreamPDF.Core;
 /// line x y                      a straight line to x,y
 /// arc cx cy r start sweep       an arc round cx,cy from the angle start (degrees, 0 = right), sweep anticlockwise (negative: clockwise)
 /// close                         closes the line back to where it started
+/// fill                          closes the line and fills it solid
 /// circle cx cy r
+/// paper                         the numbers are mm on paper, not real mm: a section mark or grid bubble, the same size at any scale
 /// </code>
 /// Any number can be a sum of the size's numbers, written without spaces: b/2-tw, -(h/2-tf).
 /// </summary>
@@ -53,7 +55,7 @@ public static class SymbolScript
         foreach (var (number, words) in commands)
         {
             var n = words.Skip(1).Select(word => Evaluate(word, values, number)).ToArray();
-            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" => 0, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
+            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "paper" => 0, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
             if (n.Length != needs) throw Error(number, $"{words[0]} takes {needs} numbers");
             switch (words[0])
             {
@@ -61,15 +63,17 @@ public static class SymbolScript
                 case "line": (points ??= []).Add(new(n[0], n[1])); break;
                 case "arc": (points ??= []).AddRange(DxfReader.ArcPoints(new(n[0], n[1]), n[2], n[3], n[4])); break;
                 case "close": End(true); break;
+                case "fill": End(true, filled: true); break;
+                case "paper": drawing.Paper = true; break;
                 case "circle": drawing.Circles.Add(new(new(n[0], n[1]), n[2])); break;
             }
         }
         End(false);
         return drawing;
 
-        void End(bool closed)
+        void End(bool closed, bool filled = false)
         {
-            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed));
+            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed, Filled: filled));
             points = null;
         }
     }

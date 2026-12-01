@@ -1,0 +1,8 @@
+# Break line: a 40 mm line with a zigzag in the middle, insertion point at the zigzag. In mm on paper.
+paper
+move -20 0
+line -2 0
+line -1 4
+line 1 -4
+line 2 0
+line 20 0

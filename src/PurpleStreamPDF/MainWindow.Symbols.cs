@@ -218,7 +218,7 @@ public partial class MainWindow
     void PlaceSymbol(DxfDrawing symbol, string name)
     {
         if (!CanEditMarkups) return;
-        if (!HasScale)
+        if (!HasScale && !symbol.Paper)
         {
             MessageBox.Show(this, NoScaleMessage, "Place symbol");
             return;
@@ -231,7 +231,7 @@ public partial class MainWindow
     {
         if (e.Data.GetData(SymbolDragFormat) is not string key || !_symbols.TryGetValue(key, out var file) || file.Drawing is not { } symbol) return false;
         if (!CanEditMarkups || _doc?.Loaded is not { } loaded) return true;
-        if (!HasScale)
+        if (!HasScale && !symbol.Paper)
         {
             MessageBox.Show(this, NoScaleMessage, "Place symbol");
             return true;

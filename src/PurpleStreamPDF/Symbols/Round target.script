@@ -1,0 +1,16 @@
+# Round target: a 10 mm circle with two opposite quarters solid and a cross through its centre, the insertion point.
+# In mm on paper.
+paper
+circle 0 0 5
+move 0 0
+line 5 0
+arc 0 0 5 0 90
+fill
+move 0 0
+line -5 0
+arc 0 0 5 180 90
+fill
+move -7 0
+line 7 0
+move 0 -7
+line 0 7

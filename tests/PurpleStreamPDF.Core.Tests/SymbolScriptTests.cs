@@ -79,4 +79,28 @@ public class SymbolScriptTests
     [InlineData("size A b=2\nline b* 0", "line 2: can't work out b*")]
     public void A_mistake_names_its_line(string script, string message) =>
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => SymbolScript.Run(script, "S")).Message);
+
+    [Theory]
+    [InlineData("Breakline", 0)]
+    [InlineData("Section", 1)]
+    [InlineData("Round target", 2)]
+    [InlineData("Square target", 2)]
+    [InlineData("Gridline", 0)]
+    public void The_shipped_annotation_symbols_are_paper_sized_and_placed_as_drawn(string file, int fills)
+    {
+        var (name, drawing) = Assert.Single(SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", file + ".script")));
+        Assert.Equal(file, name);
+        Assert.True(drawing.Paper);
+        Assert.Equal(fills, drawing.Polylines.Count(polyline => polyline.Filled && polyline.Closed));
+        Assert.Same(drawing, DxfPlacement.AsSymbol(drawing)); // no centre lines or hatch added
+    }
+
+    [Fact]
+    public void A_filled_line_is_placed_filled_in_the_line_colour()
+    {
+        var (_, drawing) = Assert.Single(SymbolScript.Run("move 0 0\nline 1 0\nline 0 1\nfill\nmove 0 0\nline 0 -1", "S"));
+        var lines = DxfPlacement.ToMarkups(drawing, new PageGeometry(0, 0, 842, 595, 0), new(100, 100), 1, 0, "#FF0000", 1).Cast<CadLineMarkup>().ToList();
+        Assert.Equal(["#FF0000", null], lines.Select(line => line.FillColor));
+        Assert.True(lines[0].Closed);
+    }
 }
