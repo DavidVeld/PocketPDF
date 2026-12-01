@@ -36,13 +36,12 @@ public class SteelSymbolTests
     }
 
     [Theory]
-    [InlineData("UB", 78, 1, 1.1)] // 127x76x13 up to 914x419x388; 457x191x161 is 492 deep
+    [InlineData("UB", 107, 1, 1.1)] // 127x76x13 up to 1016x305x584, the 16 UKB among them; 914x305x576 is 993 deep
     [InlineData("UC", 34, 1, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
     [InlineData("SHS", 151, 2, 1.0)] // 40x40x3 up to 400x400x20: outer and inner faces, exactly the size named
     [InlineData("CHS", 158, 2, 1.0)] // 21.3x2.6 up to 508x16: outer and inner circles, diameter x wall
     [InlineData("RHS", 265, 2, 1.0)] // 50x30x3 up to 500x300x20
     [InlineData("PFC", 16, 1, 1.0)] // 100x50x10 up to 430x100x64
-    [InlineData("UKB", 18, 1, 1.1)] // 406x140x53 up to 1016x305x487
     [InlineData("UKC", 2, 1, 1.15)] // 152x152x44 and 152x152x51, 170 deep
     [InlineData("EA", 32, 1, 1.0)] // 90x90x7 up to 200x200x24: legs x thickness
     [InlineData("UKA", 9, 1, 1.0)]

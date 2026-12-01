@@ -64,6 +64,19 @@ public class SymbolScriptTests
     }
 
     [Fact]
+    public void A_size_can_name_its_own_family()
+    {
+        var symbols = SymbolScript.Run("size 127x76x13 h=127\nsize UKB 610x178x82 h=598.6\nmove 0 0\nline 0 h", "UB");
+        Assert.Equal(["UB 127x76x13", "UKB 610x178x82"], symbols.Select(symbol => symbol.Name));
+        Assert.Equal(598.6, symbols[1].Drawing.Polylines[0].Points[1].Y);
+
+        // The shipped UB range: the sizes marked + in the tables are the UKB among them, in serial order.
+        var ub = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UB", "UB.script")).Select(symbol => symbol.Name).ToList();
+        Assert.Equal(16, ub.Count(name => name.StartsWith("UKB ")));
+        Assert.Equal(["UB 406x140x46", "UKB 406x140x53", "UB 406x178x54"], ub.SkipWhile(name => name != "UB 406x140x46").Take(3));
+    }
+
+    [Fact]
     public void Without_sizes_a_script_draws_one_symbol_with_whole_number_sums_worked_out_exactly()
     {
         var (name, drawing) = Assert.Single(SymbolScript.Run("move 0 0\nline 1/2 0\nclose\ncircle 0 0 3", "Mark"));

@@ -1,85 +1,115 @@
-# Universal beams (UB), drawn by this script: the outline at the bottom is
-# drawn once for each size, with its numbers in mm. h depth, b flange width, tw web, tf flange thickness, r root radius.
+# Universal beams (UB) and the extra UK beams (UKB: "size UKB ...", the sizes marked + in the tables), drawn by
+# this script: the outline at the bottom is drawn once for each size, with its numbers in mm. h depth, b flange width,
+# tw web, tf flange thickness, r root radius.
 # Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
 
-size 127x76x13   h=127   b=76    tw=4    tf=7.6  r=7.6
-size 152x89x16   h=152.4 b=88.7  tw=4.5  tf=7.7  r=7.6
-size 178x102x19  h=177.8 b=101.2 tw=4.8  tf=7.9  r=7.6
-size 203x102x23  h=203.2 b=101.8 tw=5.4  tf=9.3  r=7.6
-size 203x133x25  h=203.2 b=133.2 tw=5.7  tf=7.8  r=7.6
-size 203x133x30  h=206.8 b=133.9 tw=6.4  tf=9.6  r=7.6
-size 254x102x22  h=254   b=101.6 tw=5.7  tf=6.8  r=7.6
-size 254x102x25  h=257.2 b=101.9 tw=6    tf=8.4  r=7.6
-size 254x102x28  h=260.4 b=102.2 tw=6.3  tf=10   r=7.6
-size 254x146x31  h=251.4 b=146.1 tw=6    tf=8.6  r=7.6
-size 254x146x37  h=256   b=146.4 tw=6.3  tf=10.9 r=7.6
-size 254x146x43  h=259.6 b=147.3 tw=7.2  tf=12.7 r=7.6
-size 305x102x25  h=305.1 b=101.6 tw=5.8  tf=7    r=7.6
-size 305x102x28  h=308.7 b=101.8 tw=6    tf=8.8  r=7.6
-size 305x102x33  h=312.7 b=102.4 tw=6.6  tf=10.8 r=7.6
-size 305x127x37  h=304.4 b=123.4 tw=7.1  tf=10.7 r=8.9
-size 305x127x42  h=307.2 b=124.3 tw=8    tf=12.1 r=8.9
-size 305x127x48  h=311   b=125.3 tw=9    tf=14   r=8.9
-size 305x165x40  h=303.4 b=165   tw=6    tf=10.2 r=8.9
-size 305x165x46  h=306.6 b=165.7 tw=6.7  tf=11.8 r=8.9
-size 305x165x54  h=310.4 b=166.9 tw=7.9  tf=13.7 r=8.9
-size 356x127x33  h=349   b=125.4 tw=6    tf=8.5  r=10.2
-size 356x127x39  h=353.4 b=126   tw=6.6  tf=10.7 r=10.2
-size 356x171x45  h=351.4 b=171.1 tw=7    tf=9.7  r=10.2
-size 356x171x51  h=355   b=171.5 tw=7.4  tf=11.5 r=10.2
-size 356x171x57  h=358   b=172.2 tw=8.1  tf=13   r=10.2
-size 356x171x67  h=363.4 b=173.2 tw=9.1  tf=15.7 r=10.2
-size 406x140x39  h=398   b=141.8 tw=6.4  tf=8.6  r=10.2
-size 406x140x46  h=403.2 b=142.2 tw=6.8  tf=11.2 r=10.2
-size 406x178x54  h=402.6 b=177.7 tw=7.7  tf=10.9 r=10.2
-size 406x178x60  h=406.4 b=177.9 tw=7.9  tf=12.8 r=10.2
-size 406x178x67  h=409.4 b=178.8 tw=8.8  tf=14.3 r=10.2
-size 406x178x74  h=412.8 b=179.5 tw=9.5  tf=16   r=10.2
-size 457x152x52  h=449.8 b=152.4 tw=7.6  tf=10.9 r=10.2
-size 457x152x60  h=454.6 b=152.9 tw=8.1  tf=13.3 r=10.2
-size 457x152x67  h=458   b=153.8 tw=9    tf=15   r=10.2
-size 457x152x74  h=462   b=154.4 tw=9.6  tf=17   r=10.2
-size 457x152x82  h=465.8 b=155.3 tw=10.5 tf=18.9 r=10.2
-size 457x191x67  h=453.4 b=189.9 tw=8.5  tf=12.7 r=10.2
-size 457x191x74  h=457   b=190.4 tw=9    tf=14.5 r=10.2
-size 457x191x82  h=460   b=191.3 tw=9.9  tf=16   r=10.2
-size 457x191x89  h=463.4 b=191.9 tw=10.5 tf=17.7 r=10.2
-size 457x191x98  h=467.2 b=192.8 tw=11.4 tf=19.6 r=10.2
-size 457x191x106 h=469.2 b=194   tw=12.6 tf=20.6 r=10.2
-size 457x191x133 h=480.6 b=196.7 tw=15.3 tf=26.3 r=10.2
-size 457x191x161 h=492   b=199.4 tw=18   tf=32   r=10.2
-size 533x165x66  h=524.7 b=165.1 tw=8.9  tf=11.4 r=12.7
-size 533x165x74  h=529.1 b=165.9 tw=9.7  tf=13.6 r=12.7
-size 533x165x85  h=534.9 b=166.5 tw=10.3 tf=16.5 r=12.7
-size 533x210x82  h=528.3 b=208.8 tw=9.6  tf=13.2 r=12.7
-size 533x210x92  h=533.1 b=209.3 tw=10.1 tf=15.6 r=12.7
-size 533x210x101 h=536.7 b=210   tw=10.8 tf=17.4 r=12.7
-size 533x210x109 h=539.5 b=210.8 tw=11.6 tf=18.8 r=12.7
-size 533x210x122 h=544.5 b=211.9 tw=12.7 tf=21.3 r=12.7
-size 610x229x101 h=602.6 b=227.6 tw=10.5 tf=14.8 r=12.7
-size 610x229x113 h=607.6 b=228.2 tw=11.1 tf=17.3 r=12.7
-size 610x229x125 h=612.2 b=229   tw=11.9 tf=19.6 r=12.7
-size 610x229x140 h=617.2 b=230.2 tw=13.1 tf=22.1 r=12.7
-size 610x305x149 h=612.4 b=304.8 tw=11.8 tf=19.7 r=16.5
-size 610x305x179 h=620.2 b=307.1 tw=14.1 tf=23.6 r=16.5
-size 610x305x238 h=635.8 b=311.4 tw=18.4 tf=31.4 r=16.5
-size 686x254x125 h=677.9 b=253   tw=11.7 tf=16.2 r=15.2
-size 686x254x140 h=683.5 b=253.7 tw=12.4 tf=19   r=15.2
-size 686x254x152 h=687.5 b=254.5 tw=13.2 tf=21   r=15.2
-size 686x254x170 h=692.9 b=255.8 tw=14.5 tf=23.7 r=15.2
-size 762x267x134 h=750   b=264.4 tw=12   tf=15.5 r=16.5
-size 762x267x147 h=754   b=265.2 tw=12.8 tf=17.5 r=16.5
-size 762x267x173 h=762.2 b=266.7 tw=14.3 tf=21.6 r=16.5
-size 762x267x197 h=769.8 b=268   tw=15.6 tf=25.4 r=16.5
-size 838x292x176 h=834.9 b=291.7 tw=14   tf=18.8 r=17.8
-size 838x292x194 h=840.7 b=292.4 tw=14.7 tf=21.7 r=17.8
-size 838x292x226 h=850.9 b=293.8 tw=16.1 tf=26.8 r=17.8
-size 914x305x201 h=903   b=303.3 tw=15.1 tf=20.2 r=19.1
-size 914x305x224 h=910.4 b=304.1 tw=15.9 tf=23.9 r=19.1
-size 914x305x253 h=918.4 b=305.5 tw=17.3 tf=27.9 r=19.1
-size 914x305x289 h=926.6 b=307.7 tw=19.5 tf=32   r=19.1
-size 914x419x343 h=911.8 b=418.5 tw=19.4 tf=32   r=24.1
-size 914x419x388 h=921   b=420.5 tw=21.4 tf=36.6 r=24.1
+size     127x76x13     h=127    b=76    tw=4    tf=7.6  r=7.6
+size     152x89x16     h=152.4  b=88.7  tw=4.5  tf=7.7  r=7.6
+size     178x102x19    h=177.8  b=101.2 tw=4.8  tf=7.9  r=7.6
+size     203x102x23    h=203.2  b=101.8 tw=5.4  tf=9.3  r=7.6
+size     203x133x25    h=203.2  b=133.2 tw=5.7  tf=7.8  r=7.6
+size     203x133x30    h=206.8  b=133.9 tw=6.4  tf=9.6  r=7.6
+size     254x102x22    h=254    b=101.6 tw=5.7  tf=6.8  r=7.6
+size     254x102x25    h=257.2  b=101.9 tw=6    tf=8.4  r=7.6
+size     254x102x28    h=260.4  b=102.2 tw=6.3  tf=10   r=7.6
+size     254x146x31    h=251.4  b=146.1 tw=6    tf=8.6  r=7.6
+size     254x146x37    h=256    b=146.4 tw=6.3  tf=10.9 r=7.6
+size     254x146x43    h=259.6  b=147.3 tw=7.2  tf=12.7 r=7.6
+size     305x102x25    h=305.1  b=101.6 tw=5.8  tf=7    r=7.6
+size     305x102x28    h=308.7  b=101.8 tw=6    tf=8.8  r=7.6
+size     305x102x33    h=312.7  b=102.4 tw=6.6  tf=10.8 r=7.6
+size     305x127x37    h=304.4  b=123.4 tw=7.1  tf=10.7 r=8.9
+size     305x127x42    h=307.2  b=124.3 tw=8    tf=12.1 r=8.9
+size     305x127x48    h=311    b=125.3 tw=9    tf=14   r=8.9
+size     305x165x40    h=303.4  b=165   tw=6    tf=10.2 r=8.9
+size     305x165x46    h=306.6  b=165.7 tw=6.7  tf=11.8 r=8.9
+size     305x165x54    h=310.4  b=166.9 tw=7.9  tf=13.7 r=8.9
+size     356x127x33    h=349    b=125.4 tw=6    tf=8.5  r=10.2
+size     356x127x39    h=353.4  b=126   tw=6.6  tf=10.7 r=10.2
+size     356x171x45    h=351.4  b=171.1 tw=7    tf=9.7  r=10.2
+size     356x171x51    h=355    b=171.5 tw=7.4  tf=11.5 r=10.2
+size     356x171x57    h=358    b=172.2 tw=8.1  tf=13   r=10.2
+size     356x171x67    h=363.4  b=173.2 tw=9.1  tf=15.7 r=10.2
+size     406x140x39    h=398    b=141.8 tw=6.4  tf=8.6  r=10.2
+size     406x140x46    h=403.2  b=142.2 tw=6.8  tf=11.2 r=10.2
+size UKB 406x140x53    h=406.6  b=143.3 tw=7.9  tf=12.9 r=10.2
+size     406x178x54    h=402.6  b=177.7 tw=7.7  tf=10.9 r=10.2
+size     406x178x60    h=406.4  b=177.9 tw=7.9  tf=12.8 r=10.2
+size     406x178x67    h=409.4  b=178.8 tw=8.8  tf=14.3 r=10.2
+size     406x178x74    h=412.8  b=179.5 tw=9.5  tf=16   r=10.2
+size UKB 406x178x85    h=417.2  b=181.9 tw=10.9 tf=18.2 r=10.2
+size     457x152x52    h=449.8  b=152.4 tw=7.6  tf=10.9 r=10.2
+size     457x152x60    h=454.6  b=152.9 tw=8.1  tf=13.3 r=10.2
+size     457x152x67    h=458    b=153.8 tw=9    tf=15   r=10.2
+size     457x152x74    h=462    b=154.4 tw=9.6  tf=17   r=10.2
+size     457x152x82    h=465.8  b=155.3 tw=10.5 tf=18.9 r=10.2
+size     457x191x67    h=453.4  b=189.9 tw=8.5  tf=12.7 r=10.2
+size     457x191x74    h=457    b=190.4 tw=9    tf=14.5 r=10.2
+size     457x191x82    h=460    b=191.3 tw=9.9  tf=16   r=10.2
+size     457x191x89    h=463.4  b=191.9 tw=10.5 tf=17.7 r=10.2
+size     457x191x98    h=467.2  b=192.8 tw=11.4 tf=19.6 r=10.2
+size UKB 457x191x106   h=469.2  b=194   tw=12.6 tf=20.6 r=10.2
+size UKB 457x191x133   h=480.6  b=196.7 tw=15.3 tf=26.3 r=10.2
+size UKB 457x191x161   h=492    b=199.4 tw=18   tf=32   r=10.2
+size UKB 533x165x66    h=524.7  b=165.1 tw=8.9  tf=11.4 r=12.7
+size UKB 533x165x75    h=529.1  b=165.9 tw=9.7  tf=13.6 r=12.7
+size UKB 533x165x85    h=534.9  b=166.5 tw=10.3 tf=16.5 r=12.7
+size     533x210x82    h=528.3  b=208.8 tw=9.6  tf=13.2 r=12.7
+size     533x210x92    h=533.1  b=209.3 tw=10.1 tf=15.6 r=12.7
+size     533x210x101   h=536.7  b=210   tw=10.8 tf=17.4 r=12.7
+size     533x210x109   h=539.5  b=210.8 tw=11.6 tf=18.8 r=12.7
+size     533x210x122   h=544.5  b=211.9 tw=12.7 tf=21.3 r=12.7
+size UKB 533x210x138   h=549.1  b=213.9 tw=14.7 tf=23.6 r=12.7
+size UKB 533x312x151   h=542.5  b=312   tw=12.7 tf=20.3 r=12.7
+size UKB 533x312x182   h=550.7  b=314.5 tw=15.2 tf=24.4 r=12.7
+size UKB 533x312x219   h=560.3  b=317.4 tw=18.3 tf=29.2 r=12.7
+size UKB 533x312x273   h=577.1  b=320.2 tw=21.1 tf=37.6 r=12.7
+size UKB 610x178x82    h=598.6  b=177.9 tw=10   tf=12.8 r=12.7
+size UKB 610x178x92    h=603    b=178.8 tw=10.9 tf=15   r=12.7
+size UKB 610x178x100   h=607.4  b=179.2 tw=11.3 tf=17.2 r=12.7
+size     610x229x101   h=602.6  b=227.6 tw=10.5 tf=14.8 r=12.7
+size     610x229x113   h=607.6  b=228.2 tw=11.1 tf=17.3 r=12.7
+size     610x229x125   h=612.2  b=229   tw=11.9 tf=19.6 r=12.7
+size     610x229x140   h=617.2  b=230.2 tw=13.1 tf=22.1 r=12.7
+size     610x305x149   h=612.4  b=304.8 tw=11.8 tf=19.7 r=16.5
+size     610x305x179   h=620.2  b=307.1 tw=14.1 tf=23.6 r=16.5
+size     610x305x238   h=635.8  b=311.4 tw=18.4 tf=31.4 r=16.5
+size     686x254x125   h=677.9  b=253   tw=11.7 tf=16.2 r=15.2
+size     686x254x140   h=683.5  b=253.7 tw=12.4 tf=19   r=15.2
+size     686x254x152   h=687.5  b=254.5 tw=13.2 tf=21   r=15.2
+size     686x254x170   h=692.9  b=255.8 tw=14.5 tf=23.7 r=15.2
+size     762x267x134   h=750    b=264.4 tw=12   tf=15.5 r=16.5
+size     762x267x147   h=754    b=265.2 tw=12.8 tf=17.5 r=16.5
+size     762x267x173   h=762.2  b=266.7 tw=14.3 tf=21.6 r=16.5
+size     762x267x197   h=769.8  b=268   tw=15.6 tf=25.4 r=16.5
+size     838x292x176   h=834.9  b=291.7 tw=14   tf=18.8 r=17.8
+size     838x292x194   h=840.7  b=292.4 tw=14.7 tf=21.7 r=17.8
+size     838x292x226   h=850.9  b=293.8 tw=16.1 tf=26.8 r=17.8
+size     914x305x201   h=903    b=303.3 tw=15.1 tf=20.2 r=19.1
+size     914x305x224   h=910.4  b=304.1 tw=15.9 tf=23.9 r=19.1
+size     914x305x238   h=915    b=305   tw=16.5 tf=25.9 r=19
+size     914x305x253   h=918.4  b=305.5 tw=17.3 tf=27.9 r=19.1
+size     914x305x271   h=923    b=307   tw=18.4 tf=30   r=19
+size     914x305x289   h=926.6  b=307.7 tw=19.5 tf=32   r=19.1
+size     914x305x313   h=932    b=309   tw=21.1 tf=34.5 r=19
+size     914x305x345   h=943    b=308   tw=22.1 tf=39.9 r=19
+size     914x305x381   h=951    b=310   tw=24.4 tf=43.9 r=19
+size     914x305x425   h=961    b=313   tw=26.9 tf=49   r=19
+size     914x305x474   h=971    b=316   tw=30   tf=54.1 r=19
+size     914x305x521   h=981    b=319   tw=33   tf=58.9 r=19
+size     914x305x576   h=993    b=322   tw=36.1 tf=65   r=19
+size     914x419x343   h=911.8  b=418.5 tw=19.4 tf=32   r=24.1
+size     914x419x388   h=921    b=420.5 tw=21.4 tf=36.6 r=24.1
+size     1016x305x222  h=970.3  b=300   tw=16   tf=21.1 r=30
+size     1016x305x249  h=980.1  b=300   tw=16.5 tf=26   r=30
+size     1016x305x272  h=990.1  b=300   tw=16.5 tf=31   r=30
+size     1016x305x314  h=999.9  b=300   tw=19.1 tf=35.9 r=30
+size     1016x305x350  h=1008   b=302   tw=21.1 tf=40   r=30
+size     1016x305x393  h=1015.9 b=303   tw=24.4 tf=43.9 r=30
+size     1016x305x415  h=1020   b=304   tw=26   tf=46   r=30
+size     1016x305x438  h=1026   b=305   tw=26.9 tf=49   r=30
+size     1016x305x494  h=1036   b=309   tw=31   tf=54   r=30
+size     1016x305x584  h=1056   b=314   tw=36   tf=64   r=30
 
 # Centred on 0,0, anticlockwise from the bottom left corner; each root radius turns into the web.
 move -b/2 -h/2

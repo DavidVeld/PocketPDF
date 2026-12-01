@@ -10,6 +10,7 @@ namespace PurpleStreamPDF.Core;
 /// <code>
 /// # a comment
 /// size 127x76x13 h=127 b=76     one symbol, named after the file and the size ("UB 127x76x13"), with its numbers
+/// size UKB 610x178x82 h=598.6   one named its own family instead ("UKB 610x178x82")
 /// move x y                      starts a new line
 /// line x y                      a straight line to x,y
 /// arc cx cy r start sweep       an arc round cx,cy from the angle start (degrees, 0 = right), sweep anticlockwise (negative: clockwise)
@@ -37,14 +38,17 @@ public static class SymbolScript
         return sizes.Select(size =>
         {
             if (size.Words.Length < 2) throw Error(size.Number, "size needs a name");
+            // "size UKB 610x178x100 h=..." names its own family instead of the file's.
+            var (label, numbers) = size.Words.Length > 2 && !size.Words[2].Contains('=')
+                ? ($"{size.Words[1]} {size.Words[2]}", 3) : ($"{name} {size.Words[1]}", 2);
             var values = new Dictionary<string, double>();
-            foreach (var word in size.Words.Skip(2))
+            foreach (var word in size.Words.Skip(numbers))
             {
                 var parts = word.Split('=');
                 if (parts.Length != 2) throw Error(size.Number, $"{word} isn't name=number");
                 values[parts[0]] = Evaluate(parts[1], values, size.Number);
             }
-            return ($"{name} {size.Words[1]}", Draw(commands, values));
+            return (label, Draw(commands, values));
         }).ToList();
     }
 

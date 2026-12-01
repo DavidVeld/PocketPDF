@@ -62,19 +62,20 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *Steel sections*: shipped in Symbols\Steel as one script per family (Steel\UB\UB.script), drawn with their root
     and corner radii, each placed by its centroid: angles are set out from the heel by their published cy and cz, and
     channels from the back of the web by c, both to 0.1 mm. The full UK ranges of
-    universal beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to
+    universal beams in UB (107 sizes, 127x76x13 to 1016x305x584, with the 16 extra UK beams marked + in the tables
+    among them, named UKB), universal columns in UC (34 sizes, 152x152x23 to
     356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
     square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to
     500x300x20), corners 1.5t outside and 1.0t inside, circular hollow sections in CHS (158 sizes, 21.3x2.6 to
     508x16), and equal and unequal angles in EA (32 sizes, 90x90x7 to 200x200x24) and UKA (9 sizes, 90x90x12 to
-    200x150x18), heel at the bottom left. The extra UK beams and columns are in UKB (18 sizes, 406x140x53 to
-    1016x305x487) and UKC (152x152x44 and 152x152x51). European sections: HEA, HEB and HEM (24 sizes each,
+    200x150x18), heel at the bottom left. The extra UK columns are in UKC (152x152x44 and 152x152x51). European sections: HEA, HEB and HEM (24 sizes each,
     100 to 1000) and IPE (18 sizes, 80 to 600).
   - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
     line. They are drawn in mm on paper, so they come out the same size at any scale and need no sheet scale, and
     they are placed as drawn, without centre lines or hatch. Add the section letter or grid name with a text markup.
   - *Scripted symbols*: a .script file in a symbol folder draws its symbols from commands instead of stored lines:
-    one `size` line per symbol with its numbers (`size 127x76x13 h=127 b=76 tw=4 tf=7.6 r=7.6`), then `move x y`,
+    one `size` line per symbol with its numbers (`size 127x76x13 h=127 b=76 tw=4 tf=7.6 r=7.6`; `size UKB 610x178x82 …`
+    names its own family instead of the file's), then `move x y`,
     `line x y`, `arc cx cy r start sweep`, `close`, `fill` (closes the line and fills it solid) and `circle cx cy r`,
     run once per size. Any number can be a sum of the size's numbers, without spaces (`b/2-tw`); `#` starts a comment.
     A `paper` line makes the numbers mm on paper instead of real mm. The shipped steel sections and drawing symbols
