@@ -37,12 +37,11 @@ public class SteelSymbolTests
 
     [Theory]
     [InlineData("UB", 107, 1, 1.1)] // 127x76x13 up to 1016x305x584, the 16 UKB among them; 914x305x576 is 993 deep
-    [InlineData("UC", 34, 1, 1.35)] // 152x152x23 up to 356x406x634, which is 475 deep
+    [InlineData("UC", 46, 1, 1.7)] // 152x152x23 up to 356x406x1299, which is 600 deep; the 5 UKC among them
     [InlineData("SHS", 151, 2, 1.0)] // 40x40x3 up to 400x400x20: outer and inner faces, exactly the size named
     [InlineData("CHS", 158, 2, 1.0)] // 21.3x2.6 up to 508x16: outer and inner circles, diameter x wall
     [InlineData("RHS", 265, 2, 1.0)] // 50x30x3 up to 500x300x20
     [InlineData("PFC", 16, 1, 1.0)] // 100x50x10 up to 430x100x64
-    [InlineData("UKC", 2, 1, 1.15)] // 152x152x44 and 152x152x51, 170 deep
     [InlineData("EA", 32, 1, 1.0)] // 90x90x7 up to 200x200x24: legs x thickness
     [InlineData("UKA", 9, 1, 1.0)]
     [InlineData("HEA", 24, 1, 1.0)] // HEA 100 (96 deep) up to HEA 1000: named by depth only
@@ -65,7 +64,7 @@ public class SteelSymbolTests
             Assert.InRange(size.Depth / nominal[0], 0.9, deepest);
             if (nominal.Length == 1) return; // "HEA 100", "IPE 80": no width in the name
             double width = family == "CHS" ? nominal[0] : nominal[1]; // a CHS is named by its diameter and wall
-            Assert.InRange(size.Width / width, 0.9, 1.1);
+            Assert.InRange(size.Width / width, 0.9, family == "UC" ? 1.2 : 1.1); // UC 356x406x1299 is 476 wide
         });
     }
 

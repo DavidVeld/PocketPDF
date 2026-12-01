@@ -74,6 +74,8 @@ public class SymbolScriptTests
         var ub = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UB", "UB.script")).Select(symbol => symbol.Name).ToList();
         Assert.Equal(16, ub.Count(name => name.StartsWith("UKB ")));
         Assert.Equal(["UB 406x140x46", "UKB 406x140x53", "UB 406x178x54"], ub.SkipWhile(name => name != "UB 406x140x46").Take(3));
+        var uc = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UC", "UC.script")).Select(symbol => symbol.Name).ToList();
+        Assert.Equal(["UKC 152x152x44", "UKC 152x152x51", "UKC 203x203x100", "UKC 203x203x113", "UKC 203x203x127"], uc.Where(name => name.StartsWith("UKC ")));
     }
 
     [Fact]

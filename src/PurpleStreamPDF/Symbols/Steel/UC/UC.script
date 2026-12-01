@@ -1,41 +1,54 @@
-# Universal columns (UC), drawn by this script: the outline at the bottom is
-# drawn once for each size, with its numbers in mm. h depth, b flange width, tw web, tf flange thickness, r root radius.
+# Universal columns (UC) and the extra UK columns (UKC: "size UKC ...", the sizes marked + in the tables), drawn
+# by this script: the outline at the bottom is drawn once for each size, with its numbers in mm. h depth, b flange
+# width, tw web, tf flange thickness, r root radius.
 # Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
 
-size 152x152x23  h=152.4 b=152.2 tw=5.8  tf=6.8  r=7.6
-size 152x152x30  h=157.6 b=152.9 tw=6.5  tf=9.4  r=7.6
-size 152x152x37  h=161.8 b=154.4 tw=8    tf=11.5 r=7.6
-size 203x203x46  h=203.2 b=203.6 tw=7.2  tf=11   r=10.2
-size 203x203x52  h=206.2 b=204.3 tw=7.9  tf=12.5 r=10.2
-size 203x203x60  h=209.6 b=205.8 tw=9.4  tf=14.2 r=10.2
-size 203x203x71  h=215.8 b=206.4 tw=10   tf=17.3 r=10.2
-size 203x203x86  h=222.2 b=209.1 tw=12.7 tf=20.5 r=10.2
-size 203x203x100 h=228.6 b=210.3 tw=14.5 tf=23.7 r=10.2
-size 203x203x113 h=235   b=212.1 tw=16.3 tf=26.9 r=10.2
-size 203x203x127 h=241.4 b=213.9 tw=18.1 tf=30.1 r=10.2
-size 254x254x73  h=254.1 b=254.6 tw=8.6  tf=14.2 r=12.7
-size 254x254x89  h=260.3 b=256.3 tw=10.3 tf=17.3 r=12.7
-size 254x254x107 h=266.7 b=258.8 tw=12.8 tf=20.5 r=12.7
-size 254x254x132 h=276.3 b=261.3 tw=15.3 tf=25.3 r=12.7
-size 254x254x167 h=289.1 b=265.2 tw=19.2 tf=31.7 r=12.7
-size 305x305x97  h=307.9 b=305.3 tw=9.9  tf=15.4 r=15.2
-size 305x305x118 h=314.5 b=307.4 tw=12   tf=18.7 r=15.2
-size 305x305x137 h=320.5 b=309.2 tw=13.8 tf=21.7 r=15.2
-size 305x305x158 h=327.1 b=311.2 tw=15.8 tf=25   r=15.2
-size 305x305x198 h=339.9 b=305.3 tw=19.1 tf=31.4 r=15.2
-size 305x305x240 h=352.5 b=318.4 tw=23   tf=37.7 r=15.2
-size 305x305x283 h=365.3 b=322.2 tw=26.8 tf=44.1 r=15.2
-size 356x368x129 h=355.6 b=368.6 tw=10.4 tf=17.5 r=15.2
-size 356x368x153 h=362   b=370.5 tw=12.3 tf=20.7 r=15.2
-size 356x368x177 h=368.2 b=372.6 tw=14.4 tf=23.8 r=15.2
-size 356x368x202 h=374.6 b=374.7 tw=16.5 tf=27   r=15.2
-size 356x406x235 h=381   b=394.8 tw=18.4 tf=30.2 r=15.2
-size 356x406x287 h=393.6 b=399   tw=22.6 tf=36.5 r=15.2
-size 356x406x340 h=406.4 b=403   tw=26.6 tf=42.9 r=15.2
-size 356x406x393 h=419   b=407   tw=30.6 tf=49.2 r=15.2
-size 356x406x467 h=436.6 b=412.2 tw=35.8 tf=58   r=15.2
-size 356x406x551 h=455.6 b=418.5 tw=42.1 tf=67.5 r=15.2
-size 356x406x634 h=474.6 b=424   tw=47.6 tf=77   r=15.2
+size     152x152x23    h=152.4 b=152.2 tw=5.8  tf=6.8  r=7.6
+size     152x152x30    h=157.6 b=152.9 tw=6.5  tf=9.4  r=7.6
+size     152x152x37    h=161.8 b=154.4 tw=8    tf=11.5 r=7.6
+size UKC 152x152x44    h=166   b=155.9 tw=9.5  tf=13.6 r=7.6
+size UKC 152x152x51    h=170.2 b=157.4 tw=11   tf=15.7 r=7.6
+size     203x203x46    h=203.2 b=203.6 tw=7.2  tf=11   r=10.2
+size     203x203x52    h=206.2 b=204.3 tw=7.9  tf=12.5 r=10.2
+size     203x203x60    h=209.6 b=205.8 tw=9.4  tf=14.2 r=10.2
+size     203x203x71    h=215.8 b=206.4 tw=10   tf=17.3 r=10.2
+size     203x203x86    h=222.2 b=209.1 tw=12.7 tf=20.5 r=10.2
+size UKC 203x203x100   h=228.6 b=210.3 tw=14.5 tf=23.7 r=10.2
+size UKC 203x203x113   h=235   b=212.1 tw=16.3 tf=26.9 r=10.2
+size UKC 203x203x127   h=241.4 b=213.9 tw=18.1 tf=30.1 r=10.2
+size     254x254x73    h=254.1 b=254.6 tw=8.6  tf=14.2 r=12.7
+size     254x254x89    h=260.3 b=256.3 tw=10.3 tf=17.3 r=12.7
+size     254x254x107   h=266.7 b=258.8 tw=12.8 tf=20.5 r=12.7
+size     254x254x132   h=276.3 b=261.3 tw=15.3 tf=25.3 r=12.7
+size     254x254x167   h=289.1 b=265.2 tw=19.2 tf=31.7 r=12.7
+size     305x305x97    h=307.9 b=305.3 tw=9.9  tf=15.4 r=15.2
+size     305x305x118   h=314.5 b=307.4 tw=12   tf=18.7 r=15.2
+size     305x305x137   h=320.5 b=309.2 tw=13.8 tf=21.7 r=15.2
+size     305x305x158   h=327.1 b=311.2 tw=15.8 tf=25   r=15.2
+size     305x305x198   h=339.9 b=314.5 tw=19.1 tf=31.4 r=15.2
+size     305x305x240   h=352.5 b=318.4 tw=23   tf=37.7 r=15.2
+size     305x305x283   h=365.3 b=322.2 tw=26.8 tf=44.1 r=15.2
+size     356x368x129   h=355.6 b=368.6 tw=10.4 tf=17.5 r=15.2
+size     356x368x153   h=362   b=370.5 tw=12.3 tf=20.7 r=15.2
+size     356x368x177   h=368.2 b=372.6 tw=14.4 tf=23.8 r=15.2
+size     356x368x202   h=374.6 b=374.7 tw=16.5 tf=27   r=15.2
+size     356x406x235   h=381   b=394.8 tw=18.4 tf=30.2 r=15.2
+size     356x406x287   h=393.6 b=399   tw=22.6 tf=36.5 r=15.2
+size     356x406x340   h=406.4 b=403   tw=26.6 tf=42.9 r=15.2
+size     356x406x393   h=419   b=407   tw=30.6 tf=49.2 r=15.2
+size     356x406x467   h=436.6 b=412.2 tw=35.8 tf=58   r=15.2
+size     356x406x509   h=446   b=416   tw=39.1 tf=62.7 r=15
+size     356x406x551   h=455.6 b=418.5 tw=42.1 tf=67.5 r=15.2
+size     356x406x592   h=465   b=421   tw=45   tf=72.3 r=15
+size     356x406x634   h=474.6 b=424   tw=47.6 tf=77   r=15.2
+size     356x406x677   h=483   b=428   tw=51.2 tf=81.5 r=15
+size     356x406x744   h=498   b=432   tw=55.6 tf=88.9 r=15
+size     356x406x818   h=514   b=437   tw=60.5 tf=97   r=15
+size     356x406x900   h=531   b=442   tw=65.9 tf=106  r=15
+size     356x406x990   h=550   b=448   tw=71.9 tf=115  r=15
+size     356x406x1086  h=569   b=454   tw=78   tf=125  r=15
+size     356x406x1202  h=580   b=471   tw=95   tf=130  r=15.4
+size     356x406x1299  h=600   b=476   tw=100  tf=140  r=15.4
 
 # Centred on 0,0, anticlockwise from the bottom left corner; each root radius turns into the web.
 move -b/2 -h/2

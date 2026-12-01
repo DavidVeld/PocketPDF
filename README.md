@@ -63,13 +63,13 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     and corner radii, each placed by its centroid: angles are set out from the heel by their published cy and cz, and
     channels from the back of the web by c, both to 0.1 mm. The full UK ranges of
     universal beams in UB (107 sizes, 127x76x13 to 1016x305x584, with the 16 extra UK beams marked + in the tables
-    among them, named UKB), universal columns in UC (34 sizes, 152x152x23 to
-    356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
+    among them, named UKB), universal columns in UC (46 sizes, 152x152x23 to 356x406x1299, with the 5 extra UK
+    columns marked + among them, named UKC), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
     square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to
     500x300x20), corners 1.5t outside and 1.0t inside, circular hollow sections in CHS (158 sizes, 21.3x2.6 to
     508x16), and equal and unequal angles in EA (32 sizes, 90x90x7 to 200x200x24) and UKA (9 sizes, 90x90x12 to
-    200x150x18), heel at the bottom left. The extra UK columns are in UKC (152x152x44 and 152x152x51). European sections: HEA, HEB and HEM (24 sizes each,
-    100 to 1000) and IPE (18 sizes, 80 to 600).
+    200x150x18), heel at the bottom left. European sections: HEA, HEB and HEM (24 sizes each, 100 to 1000) and IPE
+    (18 sizes, 80 to 600).
   - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
     line. They are drawn in mm on paper, so they come out the same size at any scale and need no sheet scale, and
     they are placed as drawn, without centre lines or hatch. Add the section letter or grid name with a text markup.
