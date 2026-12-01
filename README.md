@@ -55,12 +55,13 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one row:
     the small button at its right end lists the folder's symbols, and picking one carries it onto the page and makes it
     the row's symbol (remembered), so clicking the row places it again.
-  - *Placing a symbol*: it comes with a centre line each way through its middle (easy to snap to) and its section
-    hatched, as separate lines and a hatch you can delete. Its lines take the colour and line weight picked (its centre
-    lines are always 0.25 pt, thinner than any weight on offer), its hatch the fill colour and fill type picked, as the
-    Hatch tool's do.
+  - *Placing a symbol*: it comes with a centre line each way through the centroid of its section (easy to snap to;
+    the middle for a symmetric section) and its section hatched, as separate lines and a hatch you can delete. Its
+    lines take the colour and line weight picked (its centre lines are always 0.25 pt, thinner than any weight on
+    offer), its hatch the fill colour and fill type picked, as the Hatch tool's do.
   - *Steel sections*: shipped in Symbols\Steel as one script per family (Steel\UB\UB.script), drawn with their root
-    and corner radii: the full UK ranges of
+    and corner radii, each placed by its centroid: angles are set out from the heel by their published cy and cz, and
+    channels from the back of the web by c, both to 0.1 mm. The full UK ranges of
     universal beams in UB (78 sizes, 127x76x13 to 914x419x388), universal columns in UC (34 sizes, 152x152x23 to
     356x406x634), parallel flange channels in PFC (16 sizes, 100x50x10 to 430x100x64, web on the left), hot-finished
     square and rectangular hollow sections in SHS (151 sizes, 40x40x3 to 400x400x20) and RHS (265 sizes, 50x30x3 to

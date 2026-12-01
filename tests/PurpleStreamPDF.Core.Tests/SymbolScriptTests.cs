@@ -24,14 +24,17 @@ public class SymbolScriptTests
             var drawing = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", family, family + ".script"))
                 .Single(symbol => symbol.Name == name).Drawing;
             Assert.Equal(expected.Polylines.Count, drawing.Polylines.Count);
+            // The built-in shapes are centred on their extents; angles and channels are set out from their centroid instead.
+            var (dx, dy) = expected.Polylines.Count == 0 ? (0, 0)
+                : (drawing.Polylines[0].Points.Min(p => p.X) - expected.Polylines[0].Points.Min(p => p.X), drawing.Polylines[0].Points.Min(p => p.Y) - expected.Polylines[0].Points.Min(p => p.Y));
             Assert.All(expected.Polylines.Zip(drawing.Polylines), pair =>
             {
                 Assert.True(pair.Second.Closed);
                 Assert.Equal(pair.First.Points.Count, pair.Second.Points.Count);
                 Assert.All(pair.First.Points.Zip(pair.Second.Points), point =>
                 {
-                    Assert.Equal(point.First.X, point.Second.X, 9);
-                    Assert.Equal(point.First.Y, point.Second.Y, 9);
+                    Assert.Equal(point.First.X + dx, point.Second.X, 9);
+                    Assert.Equal(point.First.Y + dy, point.Second.Y, 9);
                 });
             });
             Assert.Equal(expected.Circles, drawing.Circles);
@@ -40,6 +43,24 @@ public class SymbolScriptTests
         {
             CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    [Theory]
+    [InlineData("EA", "EA 90x90x7", 24.5, 24.5)] // published c 2.45 cm
+    [InlineData("EA", "EA 200x100x15", 71.6, 22.2)] // cy 7.16 cm, cz 2.22 cm
+    [InlineData("UKA", "UKA 200x150x18", 63.3, 38.5)] // cy 6.33 cm, cz 3.85 cm
+    [InlineData("PFC", "PFC 430x100x64", 215, 26.2)] // c 2.62 cm from the back of the web, half way up
+    public void Angles_and_channels_are_set_out_from_their_centroid(string family, string name, double up, double across)
+    {
+        var symbols = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", family, family + ".script"));
+        Assert.All(symbols, symbol =>
+        {
+            var (x, y) = DxfPlacement.Centroid([symbol.Drawing.Polylines[0].Points]);
+            Assert.True(Math.Abs(x) <= 0.051 && Math.Abs(y) <= 0.051, $"{symbol.Name}: centroid at {x:F3},{y:F3}"); // c rounded to the 0.1 mm of the tables
+        });
+        var outline = symbols.Single(symbol => symbol.Name == name).Drawing.Polylines[0].Points;
+        Assert.Equal(-across, outline.Min(p => p.X), 6); // the heel or the back of the web
+        Assert.Equal(-up, outline.Min(p => p.Y), 6);
     }
 
     [Fact]

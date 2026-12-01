@@ -74,8 +74,6 @@ public static class DxfPlacement
         var symbol = new DxfDrawing();
         symbol.Polylines.AddRange(drawing.Polylines);
         symbol.Circles.AddRange(drawing.Circles);
-        symbol.Polylines.Add(new([new(minX - overrun, midY), new(maxX + overrun, midY)], false, CentreLine: true));
-        symbol.Polylines.Add(new([new(midX, minY - overrun), new(midX, maxY + overrun)], false, CentreLine: true));
 
         static List<PdfPoint> AsPdf(List<DxfPoint> ring) => ring.Select(p => new PdfPoint(p.X, p.Y)).ToList();
         var rings = drawing.Polylines.Where(polyline => polyline.Closed && polyline.Points.Count >= 3).Select(polyline => polyline.Points)
@@ -85,8 +83,32 @@ public static class DxfPlacement
         if (rings.MaxBy(ring => Math.Abs(CadGeometry.SignedArea(AsPdf(ring)))) is { } outline)
         {
             var asPdf = AsPdf(outline);
-            symbol.Hatches.Add([outline, .. rings.Where(ring => ring != outline && CadGeometry.Contains(asPdf, new(ring[0].X, ring[0].Y)))]);
+            List<List<DxfPoint>> hatch = [outline, .. rings.Where(ring => ring != outline && CadGeometry.Contains(asPdf, new(ring[0].X, ring[0].Y)))];
+            symbol.Hatches.Add(hatch);
+            (midX, midY) = Centroid(hatch); // an angle's or a channel's centre lines go through its centroid, not the middle of its extents
         }
+        symbol.Polylines.Add(new([new(minX - overrun, midY), new(maxX + overrun, midY)], false, CentreLine: true));
+        symbol.Polylines.Add(new([new(midX, minY - overrun), new(midX, maxY + overrun)], false, CentreLine: true));
         return symbol;
+    }
+
+    /// <summary>The centroid of a hatched shape: its outline (first) less the holes inside it.</summary>
+    public static (double X, double Y) Centroid(List<List<DxfPoint>> rings)
+    {
+        double area = 0, x = 0, y = 0;
+        foreach (var (ring, i) in rings.Select((ring, i) => (ring, i)))
+        {
+            // The shoelace sums, each ring's sign set so the outline adds and the holes take away.
+            double a = 0, cx = 0, cy = 0;
+            for (int j = 0; j < ring.Count; j++)
+            {
+                var (p, q) = (ring[j], ring[(j + 1) % ring.Count]);
+                double cross = p.X * q.Y - q.X * p.Y;
+                (a, cx, cy) = (a + cross, cx + (p.X + q.X) * cross, cy + (p.Y + q.Y) * cross);
+            }
+            double sign = Math.Sign(a) * (i == 0 ? 1 : -1);
+            (area, x, y) = (area + sign * a / 2, x + sign * cx / 6, y + sign * cy / 6);
+        }
+        return (Math.Round(x / area, 9), Math.Round(y / area, 9)); // a symmetric section's centroid exactly on its middle, not 1e-14 off
     }
 }

@@ -1,22 +1,23 @@
 # UK angles (UKA), the extra sizes, drawn by this script: the outline at the bottom is
-# drawn once for each size, with its numbers in mm. h the leg up, b the leg across, t thickness, r1 root radius, r2 toe radius.
+# drawn once for each size, with its numbers in mm. h the leg up, b the leg across, t thickness, r1 root radius, r2 toe radius,
+# cy and cz the heel to the centroid, up and across.
 # Commands: move x y, line x y, arc cx cy r start sweep (degrees; negative sweeps clockwise), close, circle cx cy r.
 
-size 90x90x12   h=90  b=90  t=12 r1=11 r2=5.5
-size 100x65x7   h=100 b=65  t=7  r1=10 r2=5
-size 100x65x8   h=100 b=65  t=8  r1=10 r2=5
-size 100x65x10  h=100 b=65  t=10 r1=10 r2=5
-size 100x100x15 h=100 b=100 t=15 r1=12 r2=6
-size 120x120x8  h=120 b=120 t=8  r1=13 r2=6.5
-size 120x120x15 h=120 b=120 t=15 r1=13 r2=6.5
-size 150x150x18 h=150 b=150 t=18 r1=16 r2=8
-size 200x150x18 h=200 b=150 t=18 r1=15 r2=7.5
+size 90x90x12   h=90  b=90  t=12 r1=11 r2=5.5  cy=26.6 cz=26.6
+size 100x65x7   h=100 b=65  t=7  r1=10 r2=5  cy=32.3 cz=15.1
+size 100x65x8   h=100 b=65  t=8  r1=10 r2=5  cy=32.7 cz=15.5
+size 100x65x10  h=100 b=65  t=10 r1=10 r2=5  cy=33.6 cz=16.3
+size 100x100x15 h=100 b=100 t=15 r1=12 r2=6  cy=30.2 cz=30.2
+size 120x120x8  h=120 b=120 t=8  r1=13 r2=6.5  cy=32.2 cz=32.2
+size 120x120x15 h=120 b=120 t=15 r1=13 r2=6.5  cy=35.1 cz=35.1
+size 150x150x18 h=150 b=150 t=18 r1=16 r2=8  cy=43.7 cz=43.7
+size 200x150x18 h=200 b=150 t=18 r1=15 r2=7.5  cy=63.3 cz=38.5
 
-# Centred on 0,0, heel at the bottom left, anticlockwise from the heel.
-move -b/2 -h/2
-line  b/2 -h/2
-arc   b/2-r2 -h/2+t-r2 r2 0 90           # the horizontal leg's toe
-arc  -b/2+t+r1 -h/2+t+r1 r1 -90 -90      # the root, turning up the vertical leg
-arc  -b/2+t-r2 h/2-r2 r2 0 90            # the vertical leg's toe
-line -b/2  h/2
+# Set out from the centroid at 0,0 (the y-y and z-z axes): heel at -cz,-cy, anticlockwise from the heel.
+move -cz -cy
+line  b-cz -cy
+arc   b-cz-r2 -cy+t-r2 r2 0 90           # the horizontal leg's toe
+arc  -cz+t+r1 -cy+t+r1 r1 -90 -90        # the root, turning up the vertical leg
+arc  -cz+t-r2 h-cy-r2 r2 0 90            # the vertical leg's toe
+line -cz h-cy
 close
