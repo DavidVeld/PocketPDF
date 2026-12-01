@@ -11,7 +11,7 @@ using Path = System.IO.Path;
 namespace PurpleStreamPDF;
 
 /// <summary>
-/// The tool palette's symbols (work in progress): the DXF files of the program's own Symbols folder, the shared folder
+/// The tool palette's symbols (work in progress): the DXF and .script files (SymbolScript) of the program's own Symbols folder, the shared folder
 /// (only ever read) and the local folder, one palette section per subfolder; a folder inside that is one tile with a menu
 /// of its symbols. Click one to carry it onto the page, or drag it there.
 /// </summary>
@@ -19,9 +19,12 @@ public partial class MainWindow
 {
     const string SymbolDragFormat = "PurpleStreamPDF.Symbol";
     int _symbolsVersion; // a newer read of the folders wins over an older one still running
-    readonly Dictionary<string, DxfDrawing> _symbols = new(StringComparer.OrdinalIgnoreCase); // by file path, for drops
+    readonly Dictionary<string, SymbolFile> _symbols = new(StringComparer.OrdinalIgnoreCase); // by DragKey, for drops
 
-    sealed record SymbolFile(string Path, DxfDrawing? Drawing, string? Error);
+    sealed record SymbolFile(string Path, string Name, DxfDrawing? Drawing, string? Error)
+    {
+        public string DragKey => $"{Path}|{Name}"; // a script draws many symbols from one file
+    }
     sealed record SymbolGroup(string Name, List<SymbolFile> Files);
     sealed record SymbolSection(string Title, List<SymbolFile> Files, List<SymbolGroup> Groups);
 
@@ -78,20 +81,23 @@ public partial class MainWindow
     }
 
     static List<SymbolFile> ReadSymbols(IEnumerable<string> paths) => paths
-        .Where(path => path.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase)) // not "*.dxf": Windows also matches longer extensions with it
+        .Where(path => path.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase) || IsScript(path)) // not "*.dxf": Windows also matches longer extensions with it
         .Order(StringComparer.Create(System.Globalization.CultureInfo.InvariantCulture, System.Globalization.CompareOptions.NumericOrdering | System.Globalization.CompareOptions.IgnoreCase)) // 457x191x67 before 457x191x106
-        .Select(path =>
+        .SelectMany<string, SymbolFile>(path =>
         {
             try
             {
-                return new SymbolFile(path, DxfReader.Read(path), null);
+                return IsScript(path) ? SymbolScript.Read(path).Select(symbol => new SymbolFile(path, symbol.Name, symbol.Drawing, null))
+                    : [new SymbolFile(path, Path.GetFileNameWithoutExtension(path), DxfReader.Read(path), null)];
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                return new SymbolFile(path, null, ex.Message);
+                return [new SymbolFile(path, Path.GetFileNameWithoutExtension(path), null, ex.Message)];
             }
         })
         .ToList();
+
+    static bool IsScript(string path) => path.EndsWith(".script", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// A folder of symbols as one row, like any other: the picked symbol, with a small button at the row's right end
@@ -122,7 +128,7 @@ public partial class MainWindow
         }
         foreach (var file in group.Files)
         {
-            string name = Path.GetFileNameWithoutExtension(file.Path);
+            string name = file.Name;
             var item = new MenuItem { Header = name, Tag = file };
             item.Click += (_, _) =>
             {
@@ -133,14 +139,14 @@ public partial class MainWindow
             };
             menu.Items.Add(item);
         }
-        Show(group.Files.FirstOrDefault(file => Path.GetFileNameWithoutExtension(file.Path) == _settings.SymbolPicks.GetValueOrDefault(key)) ?? group.Files[0]);
+        Show(group.Files.FirstOrDefault(file => file.Name == _settings.SymbolPicks.GetValueOrDefault(key)) ?? group.Files[0]);
         return tile;
     }
 
     /// <summary>A symbol's thumbnail and name. Click carries it onto the page; dragging drops it where it is let go.</summary>
     Button SymbolButton(SymbolFile file)
     {
-        string name = Path.GetFileNameWithoutExtension(file.Path);
+        string name = file.Name;
         FrameworkElement picture;
         if (file.Drawing is { } drawing && Thumbnail(drawing) is { } geometry)
         {
@@ -170,7 +176,7 @@ public partial class MainWindow
             button.Click += (_, _) => MessageBox.Show(this, $"{Path.GetFileName(file.Path)} can't be read: {file.Error}", "Symbol");
             return button;
         }
-        _symbols[file.Path] = symbol;
+        _symbols[file.DragKey] = file;
         button.Click += (_, _) => PlaceSymbol(symbol, name);
         Point? pressedAt = null;
         button.PreviewMouseLeftButtonDown += (_, e) => pressedAt = e.GetPosition(button);
@@ -180,7 +186,7 @@ public partial class MainWindow
             var moved = e.GetPosition(button) - start;
             if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             pressedAt = null;
-            DragDrop.DoDragDrop(button, new DataObject(SymbolDragFormat, file.Path), DragDropEffects.Copy);
+            DragDrop.DoDragDrop(button, new DataObject(SymbolDragFormat, file.DragKey), DragDropEffects.Copy);
         };
         return button;
     }
@@ -223,7 +229,7 @@ public partial class MainWindow
     /// <summary>A symbol dragged from the palette: placed where it was let go on the page, unturned. False if the drop wasn't a symbol.</summary>
     bool DropSymbol(DragEventArgs e)
     {
-        if (e.Data.GetData(SymbolDragFormat) is not string symbolPath || !_symbols.TryGetValue(symbolPath, out var symbol)) return false;
+        if (e.Data.GetData(SymbolDragFormat) is not string key || !_symbols.TryGetValue(key, out var file) || file.Drawing is not { } symbol) return false;
         if (!CanEditMarkups || _doc?.Loaded is not { } loaded) return true;
         if (!HasScale)
         {
@@ -235,7 +241,7 @@ public partial class MainWindow
         if (at.X < 0 || at.Y < 0 || at.X > page.ViewWidth || at.Y > page.ViewHeight) return true; // let go off the page
         PrepareForLineWork();
         MarkupLayer.PlaceLineWork(DxfPlacement.AsSymbol(symbol), new ViewPoint(at.X, at.Y));
-        NoticeStatus.Text = $"Placed {Path.GetFileNameWithoutExtension(symbolPath)}";
+        NoticeStatus.Text = $"Placed {file.Name}";
         return true;
     }
 }

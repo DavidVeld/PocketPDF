@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <!-- The app's starter symbols, so the tests read the files that ship. -->
-    <None Include="..\..\src\PurpleStreamPDF\Symbols\**\*.dxf" LinkBase="Symbols" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PurpleStreamPDF\Symbols\**\*.dxf;..\..\src\PurpleStreamPDF\Symbols\**\*.script" LinkBase="Symbols" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
