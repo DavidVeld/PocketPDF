@@ -65,7 +65,6 @@ public partial class MainWindow : Window
             ShowSelectedMarkupStyle();
             UpdateFontPicker();
             ShowSheetControls();
-            MoveButton.IsEnabled = CopyButton.IsEnabled = RotateButton.IsEnabled = MirrorButton.IsEnabled = MirrorPickButton.IsEnabled = MarkupLayer.Selection.Count > 0;
             ToFrontButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = ToBackButton.IsEnabled = MarkupLayer.Selection.Count > 0;
         };
         LoadShortcuts();
@@ -1093,15 +1092,27 @@ public partial class MainWindow : Window
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
 
-    /// <summary>Move, Copy, Rotate or Mirror (the sender's tag) on the selected markups, with a box in the status bar for a typed distance or angle.</summary>
-    void OnTransform(object sender, RoutedEventArgs e)
+    /// <summary>A Move, Copy, Rotate or Mirror started with nothing selected: it waits for a selection, and Enter starts it on that.</summary>
+    TransformCommand? _transformAfterSelect;
+
+    /// <summary>
+    /// Move, Copy, Rotate or Mirror (the sender's tag) on the selected markups, with a box in the status bar for a typed
+    /// distance or angle. With nothing selected it first asks for a selection (the Select tool), and Enter carries on.
+    /// </summary>
+    void OnTransform(object sender, RoutedEventArgs e) => StartTransform(Enum.Parse<TransformCommand>((string)((FrameworkElement)sender).Tag));
+
+    void StartTransform(TransformCommand command)
     {
-        var command = Enum.Parse<TransformCommand>((string)((FrameworkElement)sender).Tag);
-        if (!MarkupLayer.StartTransform(command))
+        _transformAfterSelect = null;
+        if (!CanEditMarkups) return;
+        if (MarkupLayer.Selection.Count == 0)
         {
-            NoticeStatus.Text = "Select the markups first, with the Select tool";
+            if (MarkupLayer.Tool != MarkupTool.Select) SelectTool.IsChecked = true;
+            _transformAfterSelect = command;
+            NoticeStatus.Text = $"{(command == TransformCommand.MirrorPick ? "Mirror" : command)}: select the markups, then press Enter. Esc cancels";
             return;
         }
+        if (!MarkupLayer.StartTransform(command)) return;
         if (CadInputBar.IsKeyboardFocusWithin) Focus();
         if (command is TransformCommand.Mirror or TransformCommand.MirrorPick)
         {
@@ -1373,6 +1384,14 @@ public partial class MainWindow : Window
             return;
         }
         if (_doc == null || Keyboard.FocusedElement is TextBox) return; // a TextBox has its own Ctrl+Z
+        if (_transformAfterSelect is { } waiting && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Enter or Key.Escape)
+        {
+            if (e.Key == Key.Escape) (_transformAfterSelect, NoticeStatus.Text) = (null, "");
+            else if (MarkupLayer.Selection.Count > 0) StartTransform(waiting);
+            else NoticeStatus.Text = "Nothing selected yet: select the markups, then press Enter. Esc cancels";
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key == Key.F)
         {
             ToggleSearch();
@@ -2482,6 +2501,7 @@ public partial class MainWindow : Window
     {
         if (MarkupLayer == null) return; // fires while the window is still loading
         var tool = Enum.Parse<MarkupTool>((string)((FrameworkElement)sender).Tag);
+        if (tool != MarkupTool.Select) _transformAfterSelect = null; // drawing instead: the waiting command is dropped
         RememberToolStyle(); // the tool being left keeps its own colour and style
         MarkupLayer.CurrentSubject = null; // a plain tool; a template sets its own after this
         if (MarkupCanvas.IsCadTool(tool) && !CadLayerMenuItem.IsChecked)

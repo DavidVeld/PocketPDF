@@ -108,7 +108,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 
 The drawing tools are down the right of the window and under **Tools** and **CAD tools** in the menu. The commands
 on the selected markups (move, copy, rotate, mirror, and bring forward or send back) are in a row of their own under
-the style pickers. Type a tool's letters to pick it (see [Shortcuts](#shortcuts)).
+the style pickers. Move, copy, rotate and mirror started with nothing selected first ask for a selection: select the
+markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pick it (see [Shortcuts](#shortcuts)).
 
 | Tool | Key | What it does |
 | --- | --- | --- |

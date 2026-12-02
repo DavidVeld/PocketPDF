@@ -540,23 +540,23 @@
                     </Style.Triggers>
                 </Style>
             </ToolBar.Resources>
-            <Button x:Name="MoveButton" Tag="Move" Click="OnTransform" IsEnabled="False"
+            <Button x:Name="MoveButton" Tag="Move" Click="OnTransform"
                     ToolTip="Move the selected markups: click a base point, then where it goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: keep the original (copy). Esc cancels">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7C2;" />
             </Button>
-            <Button x:Name="CopyButton" Tag="Copy" Click="OnTransform" IsEnabled="False"
+            <Button x:Name="CopyButton" Tag="Copy" Click="OnTransform"
                     ToolTip="Copy the selected markups: click a base point, then where the copy goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: move instead. Esc cancels">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C8;" />
             </Button>
-            <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform" IsEnabled="False"
+            <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform"
                     ToolTip="Rotate the selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (the way the cursor turns). Points snap. Ctrl: 5° steps. Shift: keep the original (copy). Esc cancels">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
             </Button>
-            <Button x:Name="MirrorButton" Tag="Mirror" Click="OnTransform" IsEnabled="False"
+            <Button x:Name="MirrorButton" Tag="Mirror" Click="OnTransform"
                     ToolTip="Mirror the selected markups in a line you draw: click two points on it. Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Keeps the original (Ctrl: moves instead). Text stays readable. Esc cancels">
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeDashArray="2,1.5" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /><Path Style="{StaticResource IconFill}" Data="M8.5,1.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 M8.5,18.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0" /></Grid>
             </Button>
-            <Button x:Name="MirrorPickButton" Tag="MirrorPick" Click="OnTransform" IsEnabled="False"
+            <Button x:Name="MirrorPickButton" Tag="MirrorPick" Click="OnTransform"
                     ToolTip="Mirror the selected markups in a line already there: click a line of the drawing (a dashed gridline counts whole) or a markup's straight edge. Keeps the original (Ctrl: moves instead). Text stays readable. Esc cancels">
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeThickness="1.6" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /></Grid>
             </Button>
