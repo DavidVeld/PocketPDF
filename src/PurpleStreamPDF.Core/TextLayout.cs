@@ -74,9 +74,32 @@ public static class TextLayout
         return string.Join('\n', wrapped);
     }));
 
-    /// <summary>How far a line of <paramref name="text"/> starts right of the text's left edge: 0, or for right-aligned text, the room the widest line leaves it.</summary>
-    public static double AlignOffset(string text, string line, double fontSize, string? font, TextAlign align) =>
-        align == TextAlign.Right ? Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font) : 0;
+    /// <summary>
+    /// Undoes <see cref="Wrap"/> at <paramref name="width"/>: joins each line to the next where the next one's first word
+    /// would not have fitted (a wrap), and keeps the breaks where it would have (typed with Enter), so the text can be
+    /// wrapped again to another width.
+    /// shortcut: an Enter typed at a line that was full anyway reads as a wrap and is joined; keep the typed text alongside if that bites.
+    /// </summary>
+    public static string Unwrap(string text, double fontSize, double width, string? font = null)
+    {
+        var lines = Lines(text);
+        var joined = new System.Text.StringBuilder(lines[0]);
+        for (int i = 1; i < lines.Length; i++)
+        {
+            string previous = lines[i - 1], firstWord = lines[i].Split(' ')[0];
+            bool wrapped = previous.Length > 0 && lines[i].Length > 0 && LineWidth(previous + " " + firstWord, fontSize, font) > width;
+            joined.Append(wrapped ? ' ' : '\n').Append(lines[i]);
+        }
+        return joined.ToString();
+    }
+
+    /// <summary>How far a line of <paramref name="text"/> starts right of the text's left edge: 0, or all (right-aligned) or half (centred) of the room the widest line leaves it.</summary>
+    public static double AlignOffset(string text, string line, double fontSize, string? font, TextAlign align) => align switch
+    {
+        TextAlign.Right => Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font),
+        TextAlign.Center => (Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font)) / 2,
+        _ => 0,
+    };
 
     public static (double Width, double Height) Measure(string text, double fontSize, string? font = null)
     {

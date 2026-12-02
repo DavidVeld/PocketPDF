@@ -193,10 +193,10 @@
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_Tools">
-                <MenuItem Header="_Select" InputGestureText="V" Tag="SelectTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTool}">
+                <MenuItem Header="_Select" Tag="SelectTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B0;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Select te_xt" InputGestureText="S" Tag="SelectTextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTextTool}">
+                <MenuItem Header="Select te_xt" Tag="SelectTextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8C1;" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="M_ove" Tag="Move" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MoveButton}">
@@ -207,6 +207,12 @@
                 </MenuItem>
                 <MenuItem Header="Rotat_e" Tag="Rotate" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=RotateButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7AD;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Mirror (draw a line)" Tag="Mirror" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MirrorButton}" ToolTip="{Binding ToolTip, ElementName=MirrorButton}">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeDashArray="2,1.5" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Mirror (p_ick a line)" Tag="MirrorPick" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MirrorPickButton}" ToolTip="{Binding ToolTip, ElementName=MirrorPickButton}">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeThickness="1.6" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Bring to _front" Tag="ToFront" Click="OnRestack" IsEnabled="{Binding IsEnabled, ElementName=ToFrontButton}" ToolTip="Bring to front: the selected markups over all the others">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,2.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,18 V9" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,5 L14,10 Z" /></Grid></Viewbox></MenuItem.Icon>
@@ -221,35 +227,35 @@
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,17.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,2 V11" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,15 L14,10 Z" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Text" InputGestureText="T" Tag="TextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TextTool}">
+                <MenuItem Header="_Text" Tag="TextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AC;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Callout" InputGestureText="C" Tag="CalloutTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CalloutTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CalloutTool}">
+                <MenuItem Header="_Callout" Tag="CalloutTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CalloutTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CalloutTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLeader}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconBox}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconArrow}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Ta_g" InputGestureText="G" Tag="TagTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TagTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TagTool}">
+                <MenuItem Header="Ta_g" Tag="TagTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=TagTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=TagTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconTagArrow}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Clou_d" InputGestureText="K" Tag="CloudTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CloudTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CloudTool}">
+                <MenuItem Header="Clou_d" Tag="CloudTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CloudTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CloudTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCloud}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Pen" InputGestureText="P" Tag="PenTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=PenTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=PenTool}">
+                <MenuItem Header="_Pen" Tag="PenTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=PenTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=PenTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xEE56;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Highlight" InputGestureText="H" Tag="HighlightTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=HighlightTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=HighlightTool}">
+                <MenuItem Header="_Highlight" Tag="HighlightTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=HighlightTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=HighlightTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7E6;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Line" InputGestureText="L" Tag="LineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=LineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=LineTool}">
+                <MenuItem Header="_Line" Tag="LineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=LineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=LineTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Rectangle" InputGestureText="R" Tag="RectangleTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=RectangleTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=RectangleTool}">
+                <MenuItem Header="_Rectangle" Tag="RectangleTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=RectangleTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=RectangleTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE739;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Mask" InputGestureText="W" Tag="MaskTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=MaskTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=MaskTool}">
+                <MenuItem Header="_Mask" Tag="MaskTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=MaskTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=MaskTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconFill}" Data="M3,5 H17 V15 H3 Z" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Measure" InputGestureText="M" Tag="MeasureTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=MeasureTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=MeasureTool}">
+                <MenuItem Header="_Measure" Tag="MeasureTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=MeasureTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=MeasureTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Cali_brate…" Click="OnCalibrate" IsEnabled="{Binding IsEnabled, ElementName=CalibrateButton}">
@@ -428,6 +434,10 @@
                          ToolTip="Align left: lines of text start level. Changes the selected text too">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E4;" />
             </RadioButton>
+            <RadioButton x:Name="AlignCenterButton" GroupName="TextAlign" Tag="Center" Checked="OnTextAlignChecked"
+                         ToolTip="Centre: lines of text centred on each other. Changes the selected text too">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E3;" />
+            </RadioButton>
             <RadioButton x:Name="AlignRightButton" GroupName="TextAlign" Tag="Right" Checked="OnTextAlignChecked"
                          ToolTip="Align right: lines of text end level. Changes the selected text too">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E2;" />
@@ -515,6 +525,53 @@
             <StackPanel x:Name="TemplateBar" Orientation="Horizontal" Visibility="Collapsed" />
             <Button Click="OnSaveTemplate" Visibility="Collapsed" ToolTip="Save the tool in use and its style as a template, under a name. Markups drawn with it carry the name as their subject, for whoever (or whatever) reads the file">
                 <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE710;" />
+            </Button>
+        </ToolBar>
+
+        <!-- Modify: the commands on the selected markups, in a row of their own under the style pickers. -->
+        <ToolBar x:Name="ModifyToolBar" DockPanel.Dock="Top" ToolBarTray.IsLocked="True" Padding="4,0,4,2">
+            <ToolBar.Resources>
+                <Style x:Key="{x:Static ToolBar.SeparatorStyleKey}" TargetType="Separator" BasedOn="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}">
+                    <Setter Property="Margin" Value="12,2" />
+                </Style>
+                <Style x:Key="{x:Static ToolBar.ButtonStyleKey}" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
+                    <Style.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3" /></Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ToolBar.Resources>
+            <Button x:Name="MoveButton" Tag="Move" Click="OnTransform" IsEnabled="False"
+                    ToolTip="Move the selected markups: click a base point, then where it goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: keep the original (copy). Esc cancels">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7C2;" />
+            </Button>
+            <Button x:Name="CopyButton" Tag="Copy" Click="OnTransform" IsEnabled="False"
+                    ToolTip="Copy the selected markups: click a base point, then where the copy goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: move instead. Esc cancels">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C8;" />
+            </Button>
+            <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform" IsEnabled="False"
+                    ToolTip="Rotate the selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (the way the cursor turns). Points snap. Ctrl: 5° steps. Shift: keep the original (copy). Esc cancels">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
+            </Button>
+            <Button x:Name="MirrorButton" Tag="Mirror" Click="OnTransform" IsEnabled="False"
+                    ToolTip="Mirror the selected markups in a line you draw: click two points on it. Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Keeps the original (Ctrl: moves instead). Text stays readable. Esc cancels">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeDashArray="2,1.5" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /><Path Style="{StaticResource IconFill}" Data="M8.5,1.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 M8.5,18.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0" /></Grid>
+            </Button>
+            <Button x:Name="MirrorPickButton" Tag="MirrorPick" Click="OnTransform" IsEnabled="False"
+                    ToolTip="Mirror the selected markups in a line already there: click a line of the drawing (a dashed gridline counts whole) or a markup's straight edge. Keeps the original (Ctrl: moves instead). Text stays readable. Esc cancels">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,1.5 V18.5" StrokeThickness="1.6" /><Path Style="{StaticResource IconLine}" Data="M7.5,5 L2.5,15 H7.5 Z" /><Path Style="{StaticResource IconFill}" Data="M12.5,5 L17.5,15 H12.5 Z" /></Grid>
+            </Button>
+            <Separator />
+            <Button x:Name="ToFrontButton" Tag="ToFront" Click="OnRestack" IsEnabled="False" ToolTip="Bring to front: the selected markups over all the others. Placed sheets stay under markups, and hatches under the rest">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,2.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,18 V9" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,5 L14,10 Z" /></Grid>
+            </Button>
+            <Button x:Name="UpButton" Tag="Up" Click="OnRestack" IsEnabled="False" ToolTip="Bring forward: the selected markups one step up, over the next markup. Placed sheets stay under markups, and hatches under the rest">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,17 V7" /><Path Style="{StaticResource IconFill}" Data="M6,8 L10,3 L14,8 Z" /></Grid>
+            </Button>
+            <Button x:Name="DownButton" Tag="Down" Click="OnRestack" IsEnabled="False" ToolTip="Send backward: the selected markups one step down, under the next markup. Placed sheets stay under markups, and hatches under the rest">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,3 V13" /><Path Style="{StaticResource IconFill}" Data="M6,12 L10,17 L14,12 Z" /></Grid>
+            </Button>
+            <Button x:Name="ToBackButton" Tag="ToBack" Click="OnRestack" IsEnabled="False" ToolTip="Send to back: the selected markups under all the others. Placed sheets stay under markups, and hatches under the rest">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,17.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,2 V11" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,15 L14,10 Z" /></Grid>
             </Button>
         </ToolBar>
 
@@ -660,7 +717,7 @@
             <Separator />
             <StatusBarItem>
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource PageButton}" Click="OnFit" ToolTip="Fit the page in the window (Ctrl+0, or double-click the mouse wheel)" Margin="0,0,4,0">
+                    <Button x:Name="FitButton" Style="{StaticResource PageButton}" Click="OnFit" ToolTip="Fit the page in the window (Ctrl+0, or double-click the mouse wheel)" Margin="0,0,4,0">
                         <TextBlock Style="{StaticResource PageIcon}" Text="&#xE9A6;" />
                     </Button>
                     <TextBox x:Name="ZoomBox" Width="56" Padding="4,1" MinHeight="0" HorizontalContentAlignment="Right"
@@ -723,42 +780,18 @@
                     </Style>
                 </ToolBar.Resources>
                 <RadioButton x:Name="SelectTool" Tag="Select" IsChecked="True" Checked="OnToolChecked"
-                             ToolTip="Select (V): click to select, drag a window over empty space to select what it touches, drag to move. Shift+click or Shift+window adds markups or takes selected ones out, double-click or F2 to edit text, Delete to remove. Ctrl+click a cloud edge adds a corner, Ctrl+click a corner removes it">
+                             ToolTip="Select: click to select, drag a window over empty space to select what it touches, drag to move. Shift+click or Shift+window adds markups or takes selected ones out, double-click or F2 to edit text, Delete to remove. Ctrl+click a cloud edge adds a corner, Ctrl+click a corner removes it">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8B0;" />
                 </RadioButton>
                 <RadioButton x:Name="SelectTextTool" Tag="SelectText" Checked="OnToolChecked"
-                             ToolTip="Select text (S): drag over text, double-click a word, Ctrl+A for the whole page. Ctrl+C copies; right-click to copy or highlight it">
+                             ToolTip="Select text: drag over text, double-click a word, Ctrl+A for the whole page. Ctrl+C copies; right-click to copy or highlight it">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C1;" />
                 </RadioButton>
-                <Button x:Name="MoveButton" Tag="Move" Click="OnTransform" IsEnabled="False"
-                        ToolTip="Move the selected markups: click a base point, then where it goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: keep the original (copy). Esc cancels">
-                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7C2;" />
-                </Button>
-                <Button x:Name="CopyButton" Tag="Copy" Click="OnTransform" IsEnabled="False"
-                        ToolTip="Copy the selected markups: click a base point, then where the copy goes, or type a distance and press Enter (towards the cursor). Points snap. Shift: 0, 20, 30, 45, 60, 70, 90°. Ctrl: move instead. Esc cancels">
-                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C8;" />
-                </Button>
-                <Button x:Name="RotateButton" Tag="Rotate" Click="OnTransform" IsEnabled="False"
-                        ToolTip="Rotate the selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (the way the cursor turns). Points snap. Ctrl: 5° steps. Shift: keep the original (copy). Esc cancels">
-                    <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7AD;" />
-                </Button>
-                <Button x:Name="ToFrontButton" Tag="ToFront" Click="OnRestack" IsEnabled="False" ToolTip="Bring to front: the selected markups over all the others. Placed sheets stay under markups, and hatches under the rest">
-                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,2.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,18 V9" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,5 L14,10 Z" /></Grid>
-                </Button>
-                <Button x:Name="UpButton" Tag="Up" Click="OnRestack" IsEnabled="False" ToolTip="Bring forward: the selected markups one step up, over the next markup. Placed sheets stay under markups, and hatches under the rest">
-                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,17 V7" /><Path Style="{StaticResource IconFill}" Data="M6,8 L10,3 L14,8 Z" /></Grid>
-                </Button>
-                <Button x:Name="DownButton" Tag="Down" Click="OnRestack" IsEnabled="False" ToolTip="Send backward: the selected markups one step down, under the next markup. Placed sheets stay under markups, and hatches under the rest">
-                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M10,3 V13" /><Path Style="{StaticResource IconFill}" Data="M6,12 L10,17 L14,12 Z" /></Grid>
-                </Button>
-                <Button x:Name="ToBackButton" Tag="ToBack" Click="OnRestack" IsEnabled="False" ToolTip="Send to back: the selected markups under all the others. Placed sheets stay under markups, and hatches under the rest">
-                    <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,17.5 H17" /><Path Style="{StaticResource IconLine}" Data="M10,2 V11" /><Path Style="{StaticResource IconFill}" Data="M6,10 L10,15 L14,10 Z" /></Grid>
-                </Button>
                 <Separator />
-                <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text (T): click to place it, or drag a box for it to wrap in. Enter starts a new line; Esc or a click away finishes it">
+                <RadioButton x:Name="TextTool" Tag="Text" Checked="OnToolChecked" ToolTip="Text: click to place it, or drag a box for it to wrap in. Enter starts a new line; Esc or a click away finishes it">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8AC;" />
                 </RadioButton>
-                <RadioButton x:Name="CalloutTool" Tag="Callout" Checked="OnToolChecked" ToolTip="Callout (C): mark the area (shape and outline picked at the top), then click where the text goes. Esc cancels">
+                <RadioButton x:Name="CalloutTool" Tag="Callout" Checked="OnToolChecked" ToolTip="Callout: mark the area (shape and outline picked at the top), then click where the text goes. Esc cancels">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" />
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconLeader}" />
@@ -766,7 +799,7 @@
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconArrow}" />
                     </Grid>
                 </RadioButton>
-                <RadioButton x:Name="TagTool" Tag="Tag" Checked="OnToolChecked" ToolTip="Tag (G): click the spot the arrow points at, then where the text goes">
+                <RadioButton x:Name="TagTool" Tag="Tag" Checked="OnToolChecked" ToolTip="Tag: click the spot the arrow points at, then where the text goes">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" />
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" />
@@ -774,33 +807,33 @@
                     </Grid>
                 </RadioButton>
 
-                 <RadioButton x:Name="CloudTool" Tag="Cloud" Checked="OnToolChecked" ToolTip="Cloud (K): mark the area in the shape picked at the top. Esc cancels">
+                 <RadioButton x:Name="CloudTool" Tag="Cloud" Checked="OnToolChecked" ToolTip="Cloud: mark the area in the shape picked at the top. Esc cancels">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCloud}" />
                     </Grid>
                 </RadioButton>               
-                <RadioButton x:Name="PenTool" Tag="Pen" Checked="OnToolChecked" ToolTip="Pen (P): drag to draw freehand, in the line weight">
+                <RadioButton x:Name="PenTool" Tag="Pen" Checked="OnToolChecked" ToolTip="Pen: drag to draw freehand, in the line weight">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xEE56;" />
                 </RadioButton>
-                <RadioButton x:Name="HighlightTool" Tag="Highlight" Checked="OnToolChecked" ToolTip="Highlight (H): drag like a marker pen">
+                <RadioButton x:Name="HighlightTool" Tag="Highlight" Checked="OnToolChecked" ToolTip="Highlight: drag like a marker pen">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7E6;" />
                 </RadioButton>
-                <RadioButton x:Name="LineTool" Tag="Line" Checked="OnToolChecked" ToolTip="Line (L): click the start (where the arrow goes, if on), then the end">
+                <RadioButton x:Name="LineTool" Tag="Line" Checked="OnToolChecked" ToolTip="Line: click the start (where the arrow goes, if on), then the end">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" />
                     </Grid>
                 </RadioButton>
-                <RadioButton x:Name="RectangleTool" Tag="Rectangle" Checked="OnToolChecked" ToolTip="Rectangle (R): click one corner, then the opposite corner">
+                <RadioButton x:Name="RectangleTool" Tag="Rectangle" Checked="OnToolChecked" ToolTip="Rectangle: click one corner, then the opposite corner">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE739;" />
                 </RadioButton>
-                <RadioButton x:Name="MaskTool" Tag="Mask" Checked="OnToolChecked" ToolTip="Mask (W): a white box without outline to blank out part of the drawing. Click one corner, then the opposite corner. Pick another fill at the top">
+                <RadioButton x:Name="MaskTool" Tag="Mask" Checked="OnToolChecked" ToolTip="Mask: a white box without outline to blank out part of the drawing. Click one corner, then the opposite corner. Pick another fill at the top">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconFill}" Data="M3,5 H17 V15 H3 Z" />
                     </Grid>
                 </RadioButton>
                 <Separator />
                 <RadioButton x:Name="MeasureTool" Tag="Measure" Checked="OnToolChecked"
-                             ToolTip="Measure (M): click points on the drawing; they snap to line ends, crossings, circle centres, midpoints, square off the last point and lines (pick which next to Snap in the status bar). Double-click or Enter ends a distance or length; click the first point again for an area. Measurements clear on Esc or another tool (CAD dimensions stay). Shift: straight across or up. Ctrl: no snapping. Set the scale in the status bar; with none set, it takes the 1:### written furthest bottom right on the sheet (shown orange until confirmed)">
+                             ToolTip="Measure: click points on the drawing; they snap to line ends, crossings, circle centres, midpoints, square off the last point and lines (pick which next to Snap in the status bar). Double-click or Enter ends a distance or length; click the first point again for an area. Measurements clear on Esc or another tool (CAD dimensions stay). Shift: straight across or up. Ctrl: no snapping. Set the scale in the status bar; with none set, it takes the 1:### written furthest bottom right on the sheet (shown orange until confirmed)">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xED5E;" />
                 </RadioButton>
                 <Button x:Name="CalibrateButton" Click="OnCalibrate"

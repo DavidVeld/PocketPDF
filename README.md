@@ -103,27 +103,30 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 
 <img src="img/tools-bar.png" alt="The tool bar down the right of the window" align="right" width="44">
 
-The drawing tools are down the right of the window and under **Tools** and **CAD tools** in the menu.
-Press a tool's key to pick it.
+The drawing tools are down the right of the window and under **Tools** and **CAD tools** in the menu. The commands
+on the selected markups (move, copy, rotate, mirror, and bring forward or send back) are in a row of their own under
+the style pickers. Type a tool's letters to pick it (see [Shortcuts](#shortcuts)).
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| Select | V | Click to select, drag a window to select what it touches, drag to move. Double-click or F2 edits text. |
-| Move | | The selected markups: click a base point, then where it goes, or type a distance and press Enter (it goes towards the cursor). Shift: 0, 20, 30, 45, 60, 70 or 90°. Ctrl: copy instead. |
-| Copy | | As Move, but keeps the original. Ctrl: move instead. |
-| Rotate | | The selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (it turns the way the cursor does). Ctrl: 5° steps. Shift: copy. |
-| Select text | S | Select the drawing's own text to copy it, or right-click to highlight it. |
-| Text | T | Click to place text, or drag a box for it to wrap in. |
-| Callout | C | Mark an area (box, circle or polygon), then click where the text goes. |
-| Tag | G | Click the spot the arrow points at, then where the text goes. No box round the text. |
-| Cloud | K | A revision cloud round a box, circle or polygon. |
-| Pen | P | Freehand, in the line weight. |
-| Highlight | H | A see-through marker stroke. |
-| Line | L | A straight line, with an arrow, a dot or a plain end. |
-| Rectangle | R | Click one corner, then the opposite one. |
-| Mask | W | A white box without outline, to blank out part of the drawing. It only covers: what's under it is still in the file until you apply redactions. |
-| Measure | M | Distances, lengths along several points, and areas, to the sheet's scale. They clear on Esc or another tool. |
-| Calibrate | | Click both ends of a known length and type its real length: sets the scale. |
+| Select | MD | Click to select, drag a window to select what it touches, drag to move. Double-click or F2 edits text. |
+| Move | MV | The selected markups: click a base point, then where it goes, or type a distance and press Enter (it goes towards the cursor). Shift: 0, 20, 30, 45, 60, 70 or 90°. Ctrl: copy instead. |
+| Copy | CO | As Move, but keeps the original. Ctrl: move instead. |
+| Rotate | RO | The selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (it turns the way the cursor does). Ctrl: 5° steps. Shift: copy. |
+| Mirror (draw a line) | DM | The selected markups, mirrored in a line you draw: click two points on it (Shift: 0, 20, 30, 45, 60, 70 or 90°). Keeps the original; Ctrl moves instead. Text stays readable, and rectangles and box or round clouds mirror only in lines at steps of 45°. |
+| Mirror (pick a line) | MM | As above, in a line already there: click a line of the drawing (a dashed gridline counts whole) or a markup's straight edge. |
+| Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
+| Text | TX | Click to place text, or drag a box for it to wrap in. |
+| Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
+| Tag | TG | Click the spot the arrow points at, then where the text goes. No box round the text. |
+| Cloud | CL | A revision cloud round a box, circle or polygon. |
+| Pen | PE | Freehand, in the line weight. |
+| Highlight | HL | A see-through marker stroke. |
+| Line | LI | A straight line, with an arrow, a dot or a plain end. |
+| Rectangle | RT | Click one corner, then the opposite one. |
+| Mask | MK | A white box without outline, to blank out part of the drawing. It only covers: what's under it is still in the file until you apply redactions. |
+| Measure | ME | Distances, lengths along several points, and areas, to the sheet's scale. They clear on Esc or another tool. |
+| Calibrate | CB | Click both ends of a known length and type its real length: sets the scale. |
 | Check text overlaps | | Puts a QA box round text that lines, arrows or fills run through. In the Tools menu only. |
 | Check spelling | | Puts a QA box round the words on the page that the Windows spell checker doesn't know, text in capitals included (it uses the dictionary of your Windows language). Words touching a number (150mm, S355) and short abbreviations (TBC, MEP) are skipped. In the Tools menu only. |
 | Clear QA markers | | Removes the boxes the QA checks put on any page of the document, as one undo step. Other markups stay. In the Tools menu only. |
@@ -154,7 +157,7 @@ its tool's.
 | Group | Pickers |
 | --- | --- |
 | Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt) |
-| Text | Font, text size, align left or right (text tool) |
+| Text | Font, text size, align left, centre or right (text tool) |
 | Box | Shape of clouds and callouts (box, circle, polygon), outline (cloud, dashed, solid, none), fill colour, fill type (hatch, crosshatch, solid) |
 
 ### Menus
@@ -207,9 +210,30 @@ At startup PurpleStreamPDF asks GitHub for the latest release and, when it is ne
 
 ## Keyboard and mouse
 
-### Tools
+### Shortcuts
 
-Each tool has a key: see [Tools](#tools).
+Every tool and command on the selected markups has a shortcut of two letters, typed quickly one after the other
+anywhere but in a text box: **MV** move, **CO** copy, **RO** rotate, **MM** / **DM** mirror, **TX** text, **DI**
+dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
+
+| Letters | Does | Letters | Does |
+| --- | --- | --- | --- |
+| FF / FW | Bring to front / forward | BW / BB | Send backward / to back |
+| DL | CAD line | PL | CAD polyline |
+| DR | CAD rectangle | CI | CAD circle |
+| OF | CAD offset | TR | CAD trim |
+| HA | CAD hatch | DI | CAD dimension |
+| JN | Join CAD lines | FR | Search |
+| ZF or ZE | Fit the page in the window | PP | Properties |
+| DE | Delete | SA | Select all |
+| SO | Snap on or off | TL | Line weights on or off |
+
+**Double-press Alt** to see every shortcut on its button (and the ones without a button in a list); any key or click
+hides them. Change them in **File ▸ Settings ▸ Shortcuts**, or in the text file `shortcuts.txt` next to the settings
+(`%AppData%\PurpleStreamPDF`), one command per line: `Copy = CO, CC`. New commands are added to the file as they
+come.
+
+### Drawing
 
 While drawing: **Shift** keeps lines straight across or up (CAD tools: steps of 0, 30, 45, 60, 90°),
 **Ctrl** places the point without snapping (CAD lines: straight across or up), **Esc** cancels, and again goes back to the select arrow. With a CAD tool on, just type a size: it goes into
@@ -244,7 +268,8 @@ the boxes in the status bar, and Enter applies it.
 - **Select tool**: click to select, drag a window over empty space to select what it touches, Shift+click to
   add or remove, drag to move, double-click to edit text. Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
-  adds a corner, Ctrl+click a corner removes it.
+  adds a corner, Ctrl+click a corner removes it. A selected text box shows its box with a grip on the corner:
+  drag it to resize the box, and the text wraps to the new width.
 - **Bring to front, Bring forward, Send backward, Send to back**: change which of the selected markups lie over
   which, one step at a time or all the way. Placed sheets stay under markups, and hatches under the rest. The saved
   file keeps the order, so other viewers stack them the same way.

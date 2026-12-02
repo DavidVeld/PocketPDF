@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,7 +7,10 @@ using PurpleStreamPDF.Core;
 
 namespace PurpleStreamPDF;
 
-/// <summary>The styles the app draws with on its own (QA boxes, compare clouds, new dimensions) and the work-in-progress switches. OK writes them into the settings.</summary>
+/// <summary>
+/// The styles the app draws with on its own (QA boxes, compare clouds, new dimensions), the work-in-progress switches, and the
+/// letter shortcuts. OK writes them into the settings and the shortcut file.
+/// </summary>
 public partial class SettingsWindow : Window
 {
     static readonly double[] LineWidths = [0.25, 0.35, 0.5, 0.7, 1, 1.5, 2, 3];
@@ -31,6 +35,50 @@ public partial class SettingsWindow : Window
         ShowNumbers(DimensionTextSize, TextSizes, settings.Dimension.TextSize);
         ShowToolPalette.IsChecked = settings.ShowToolPalette;
         ShowFolders(settings.SharedSymbolFolder, settings.LocalSymbolFolder);
+        _shortcutsAtStart = ShortcutFile.Load().Format();
+        ShowShortcuts(ShortcutMap.Parse(_shortcutsAtStart, out _));
+        OpenShortcutFile.ToolTip = ShortcutFile.FilePath;
+    }
+
+    /// <summary>One line of the shortcuts list: the command, and its letters as typed in the box.</summary>
+    public sealed class ShortcutRow(string id, string name, string keys)
+    {
+        public string Id { get; } = id;
+        public string Name { get; } = name;
+        public string Keys { get; set; } = keys;
+    }
+
+    string _shortcutsAtStart = "";
+
+    void ShowShortcuts(ShortcutMap map) =>
+        ShortcutRows.ItemsSource = ShortcutMap.Commands.Select(command => new ShortcutRow(command.Id, command.Name, string.Join(", ", map.KeysOf(command.Id)))).ToList();
+
+    void OnDefaultShortcuts(object sender, RoutedEventArgs e) => ShowShortcuts(ShortcutMap.Defaults());
+
+    void OnOpenShortcutFile(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo(ShortcutFile.FilePath) { UseShellExecute = true }); // the window picks up the changes when it is back in front
+
+    /// <summary>The shortcuts as typed in the list, or null after saying what is wrong with them.</summary>
+    ShortcutMap? EditedShortcuts()
+    {
+        var map = ShortcutMap.Defaults();
+        foreach (var row in (List<ShortcutRow>)ShortcutRows.ItemsSource)
+        {
+            if (ShortcutMap.ParseKeys(row.Keys) is not { } keys)
+            {
+                Tabs.SelectedItem = ShortcutsTab;
+                MessageBox.Show(this, $"{row.Name}: use the letters A to Z only, at most three for one shortcut, with a comma between two shortcuts.", "Shortcuts");
+                return null;
+            }
+            map.Set(row.Id, keys);
+        }
+        if (map.Problem() is { } problem)
+        {
+            Tabs.SelectedItem = ShortcutsTab;
+            MessageBox.Show(this, problem, "Shortcuts");
+            return null;
+        }
+        return map;
     }
 
     string? _sharedFolder, _localFolder;
@@ -67,6 +115,8 @@ public partial class SettingsWindow : Window
 
     void OnOk(object sender, RoutedEventArgs e)
     {
+        if (EditedShortcuts() is not { } shortcuts) return;
+        if (shortcuts.Format() != _shortcutsAtStart) ShortcutFile.Save(shortcuts); // untouched, a file edited by hand meanwhile stays as it is
         _settings.QaBox = new() { Color = (string)QaColor.Tag, LineWidth = Number(QaLineWidth), Margin = Number(QaMargin) };
         _settings.DiffCloud = new() { Color = (string)DiffColor.Tag, LineWidth = Number(DiffLineWidth), Outline = (AreaLineStyle)DiffOutline.SelectedItem };
         // The dimension style is changed in place: the markup layer holds this object.

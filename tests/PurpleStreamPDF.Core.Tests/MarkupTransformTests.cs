@@ -90,4 +90,37 @@ public class MarkupTransformTests
         Assert.True(MarkupTransform.Turns(new RectangleMarkup(), 180));
         Assert.False(MarkupTransform.Turns(new PlacedSheetMarkup(), 90));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(90)]
+    public void Reflection_mirrors_in_the_line_as_seen_and_text_stays_readable(int pageRotation)
+    {
+        var page = new PageGeometry(0, 0, 595, 842, pageRotation);
+        ViewPoint a = new(100, 0), b = new(100, 50); // a vertical mirror line at x = 100
+        var line = new CadLineMarkup { Points = [page.ToPdf(new ViewPoint(90, 10)), page.ToPdf(new ViewPoint(80, 30))] };
+        line.Map(MarkupTransform.Reflection(page, a, b));
+        Assert.Equal(new ViewPoint(110, 10), Rounded(page.ToView(line.Points[0])));
+        Assert.Equal(new ViewPoint(120, 30), Rounded(page.ToView(line.Points[1])));
+
+        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(40, 10)), Text = "Wall", BoxWidth = 20, BoxHeight = 10 };
+        text.Map(MarkupTransform.Reflection(page, a, b));
+        MarkupTransform.AfterMirror(text, page, a, b);
+        Assert.Equal(new ViewPoint(140, 10), Rounded(page.ToView(text.TextPosition))); // box 40-60 lands on 140-160, not 120-140
+
+        var dimension = new CadDimensionMarkup { Offset = 5 };
+        MarkupTransform.AfterMirror(dimension, page, a, b);
+        Assert.Equal(-5, dimension.Offset);
+    }
+
+    static ViewPoint Rounded(ViewPoint point) => new(Math.Round(point.X, 6), Math.Round(point.Y, 6));
+
+    [Fact]
+    public void Shapes_kept_square_to_the_page_mirror_only_in_lines_at_45_degree_steps()
+    {
+        Assert.True(MarkupTransform.Mirrors(new RectangleMarkup(), new(0, 0), new(10, 10)));
+        Assert.False(MarkupTransform.Mirrors(new RectangleMarkup(), new(0, 0), new(10, 3)));
+        Assert.True(MarkupTransform.Mirrors(new CadLineMarkup(), new(0, 0), new(10, 3)));
+        Assert.False(MarkupTransform.Mirrors(new PlacedSheetMarkup(), new(0, 0), new(0, 10)));
+    }
 }

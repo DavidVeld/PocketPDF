@@ -95,7 +95,7 @@ static class AnnotationWriter
                 appearance.Text(box.TopLeft, text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
                 drawnArea = box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
-                annotation.Elements["/Q"] = new PdfInteger(text.Align == TextAlign.Right ? 2 : 0); // quadding: how other viewers line the text up
+                annotation.Elements["/Q"] = new PdfInteger(text.Align switch { TextAlign.Center => 1, TextAlign.Right => 2, _ => 0 }); // quadding: how other viewers line the text up
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);

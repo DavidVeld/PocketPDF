@@ -65,9 +65,14 @@ public partial class MainWindow : Window
             ShowSelectedMarkupStyle();
             UpdateFontPicker();
             ShowSheetControls();
-            MoveButton.IsEnabled = CopyButton.IsEnabled = RotateButton.IsEnabled = MarkupLayer.Selection.Count > 0;
+            MoveButton.IsEnabled = CopyButton.IsEnabled = RotateButton.IsEnabled = MirrorButton.IsEnabled = MirrorPickButton.IsEnabled = MarkupLayer.Selection.Count > 0;
             ToFrontButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = ToBackButton.IsEnabled = MarkupLayer.Selection.Count > 0;
         };
+        LoadShortcuts();
+        _keyPause.Tick += OnShortcutPause;
+        Activated += (_, _) => ReloadShortcutsIfChanged(); // the file may have been edited by hand
+        Deactivated += (_, _) => HideShortcutOverlay();
+        PreviewMouseDown += (_, _) => HideShortcutOverlay();
         MarkupLayer.TransformPrompt += prompt => MeasureStatus.Text = prompt;
         MarkupLayer.TransformEnded += note =>
         {
@@ -1004,6 +1009,7 @@ public partial class MainWindow : Window
     /// </summary>
     void OnPreviewKeyUp(object sender, KeyEventArgs e)
     {
+        if (HandleAltKeyUp(e)) return;
         if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl)) return;
         MarkupLayer.RefreshCursor();
         if (e.Key is Key.LeftShift or Key.RightShift && CadInputBar.IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox box) box.SelectAll();
@@ -1082,12 +1088,12 @@ public partial class MainWindow : Window
 
     void OnCadJoin(object sender, RoutedEventArgs e) => MarkupLayer.JoinSelectedCadLines();
 
-    /// <summary>Move, Copy or Rotate (the sender's tag) on the selected markups, with a box in the status bar for a typed distance or angle.</summary>
     void OnRestack(object sender, RoutedEventArgs e) => MarkupLayer.Restack(Enum.Parse<Stacking>((string)((FrameworkElement)sender).Tag));
 
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
 
+    /// <summary>Move, Copy, Rotate or Mirror (the sender's tag) on the selected markups, with a box in the status bar for a typed distance or angle.</summary>
     void OnTransform(object sender, RoutedEventArgs e)
     {
         var command = Enum.Parse<TransformCommand>((string)((FrameworkElement)sender).Tag);
@@ -1097,6 +1103,11 @@ public partial class MainWindow : Window
             return;
         }
         if (CadInputBar.IsKeyboardFocusWithin) Focus();
+        if (command is TransformCommand.Mirror or TransformCommand.MirrorPick)
+        {
+            CadInputBar.Visibility = Visibility.Collapsed; // nothing to type: a mirror takes only points or a line
+            return;
+        }
         CadInputBar.Visibility = Visibility.Visible;
         CadCircleSizeKind.Visibility = CadInputSecondLabel.Visibility = CadInputSecond.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
@@ -1292,25 +1303,9 @@ public partial class MainWindow : Window
         if (text.IsEmpty) NoticeStatus.Text = "No selectable text on this page (the text may be drawn as lines)";
     }
 
-    RadioButton? ToolButtonForKey(Key key) => key switch
-    {
-        Key.V => SelectTool,
-        Key.T => TextTool,
-        Key.C => CalloutTool,
-        Key.G => TagTool,
-        Key.K => CloudTool,
-        Key.P => PenTool,
-        Key.H => HighlightTool,
-        Key.L => LineTool,
-        Key.R => RectangleTool,
-        Key.W => MaskTool,
-        Key.S => SelectTextTool,
-        Key.M => MeasureTool,
-        _ => null,
-    };
-
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HandleAltKey(e)) return;
         if (HandleTricksKey(e.Key))
         {
             e.Handled = true;
@@ -1407,9 +1402,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Keyboard.Modifiers == ModifierKeys.None && ToolButtonForKey(e.Key) is { IsEnabled: true } toolButton)
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key is >= Key.A and <= Key.Z && TypeShortcutLetter(e.Key)) // MV, CO… (MainWindow.Shortcuts)
         {
-            toolButton.IsChecked = true; // OnToolChecked switches the tool
             e.Handled = true;
             return;
         }
@@ -1935,7 +1929,9 @@ public partial class MainWindow : Window
 
     void OnSettings(object sender, RoutedEventArgs e)
     {
-        if (new SettingsWindow(_settings) { Owner = this }.ShowDialog() != true) return;
+        bool ok = new SettingsWindow(_settings) { Owner = this }.ShowDialog() == true;
+        ReloadShortcutsIfChanged(); // also on Cancel: Open file lets the user edit it from there
+        if (!ok) return;
         _settings.Save();
         UpdateToolPalette();
         ShowSymbols(); // the switch or the folders may have changed
@@ -2559,7 +2555,7 @@ public partial class MainWindow : Window
         }
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
-        if (markup is TextMarkup label) (label.Align == TextAlign.Right ? AlignRightButton : AlignLeftButton).IsChecked = true;
+        if (markup is TextMarkup label) (label.Align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
     }
 
     void OnFontChanged(object sender, SelectionChangedEventArgs e)

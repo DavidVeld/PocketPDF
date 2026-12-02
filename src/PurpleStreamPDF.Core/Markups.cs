@@ -114,13 +114,13 @@ public sealed class TextMarkup : Markup
     /// </summary>
     public double? BoxWidth { get; set; }
     public double? BoxHeight { get; set; }
-    /// <summary>Which side its lines line up on: their left ends, or their right ends.</summary>
+    /// <summary>How its lines line up: on their left ends, their right ends or their middles.</summary>
     public TextAlign Align { get; set; }
 
     public override void Map(Func<PdfPoint, PdfPoint> map) => TextPosition = map(TextPosition);
 }
 
-public enum TextAlign { Left, Right }
+public enum TextAlign { Left, Right, Center }
 
 /// <summary>How a leader or line ends: a filled arrow head, a filled dot, plainly, or an oblique drafting tick.</summary>
 public enum LineEnding { Arrow, Dot, None, Tick }

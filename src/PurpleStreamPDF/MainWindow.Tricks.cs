@@ -20,16 +20,19 @@ public partial class MainWindow
         (FrameworkElement Target, string Title, string Text)[] steps =
         [
             (MainMenu, "Menus",
-                "File opens, saves and prints, and New makes a blank sheet. Edit has undo, copy and paste. Tools and CAD tools list every drawing tool with its key; "
+                "File opens, saves and prints, and New makes a blank sheet. Edit has undo, copy and paste. Tools and CAD tools list every drawing tool with its shortcut; "
                 + "Tools also has Compare, to overlay an old revision. Help has this tour and puts Combine PDFs in the Explorer menu."),
             (MainToolBar, "Tool bar",
                 "Undo and redo, then the style of new markups: colour, line end and line weight; font and text size; the shape and outline of clouds and callouts, and the fill colour and type of closed shapes. "
                 + "With a markup selected, these change it."),
+            (ModifyToolBar, "Modify",
+                "Below them, what to do with the selected markups: move, copy, rotate, mirror (in a line you draw, or one you click), and bring them forward or send them back."),
             (TabStrip, "Tabs",
                 "Every open drawing has its own tab, with its own undo, page, zoom, scale and compare. Ctrl+Tab goes to the next one, Ctrl+W closes one. "
                 + "Copy markups in one tab and paste them in another: Ctrl+Shift+V puts them on the same spot of the sheet."),
             (ToolsBar, "Drawing tools",
-                "One at a time, each with a key: V select, S select text, T text, C callout, G tag, K cloud, P pen, H highlight, L line, R rectangle, M measure. "
+                "One at a time. Each command has a shortcut of two letters typed quickly one after the other: MD select, TX text, MV move, CO copy and so on. "
+                + "Double-press Alt to see them all on the buttons; File ▸ Settings ▸ Shortcuts changes them. "
                 + "Shift keeps lines straight; Ctrl places a point without snapping. The CAD tools below come on once the sheet has a scale."),
             (ToolPalette, "Tool palette (work in progress)",
                 "Ready-made tools, one click each. The review tools draw callouts whose colour says delete, edit or add, for review markups a script or AI can act on. "

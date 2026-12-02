@@ -1,7 +1,7 @@
 namespace PurpleStreamPDF.Core;
 
 /// <summary>
-/// The geometry of the Move, Copy and Rotate commands, in view space (the page the way up the user sees it, y down).
+/// The geometry of the Move, Copy, Rotate and Mirror commands, in view space (the page the way up the user sees it, y down).
 /// Angles are in degrees, anticlockwise as seen on screen.
 /// </summary>
 public static class MarkupTransform
@@ -74,6 +74,68 @@ public static class MarkupTransform
     /// </summary>
     public static bool Turns(Markup markup, double degrees) =>
         markup is not PlacedSheetMarkup && (IsQuarterTurn(degrees) || markup is not (RectangleMarkup or CloudMarkup { Shape: not AreaShape.Polygon }));
+
+    /// <summary>Mirrors page points in the line through <paramref name="a"/> and <paramref name="b"/> (view space).</summary>
+    public static Func<PdfPoint, PdfPoint> Reflection(PageGeometry page, ViewPoint a, ViewPoint b)
+    {
+        var (cos, sin) = Doubled(a, b);
+        return point =>
+        {
+            var view = page.ToView(point);
+            double dx = view.X - a.X, dy = view.Y - a.Y;
+            return page.ToPdf(new ViewPoint(a.X + dx * cos + dy * sin, a.Y + dx * sin - dy * cos));
+        };
+    }
+
+    /// <summary>The cosine and sine of twice the mirror line's angle: the reflection's matrix. Exact for lines at steps of 45°, so they keep lines straight.</summary>
+    static (double Cos, double Sin) Doubled(ViewPoint a, ViewPoint b)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y, lengthSquared = Math.Max(dx * dx + dy * dy, 1e-18);
+        double cos = (dx * dx - dy * dy) / lengthSquared, sin = 2 * dx * dy / lengthSquared;
+        return IsQuarterTurn(AxisDegrees(a, b) * 2) ? (Math.Round(cos), Math.Round(sin)) : (cos, sin);
+    }
+
+    static double AxisDegrees(ViewPoint a, ViewPoint b) => Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI;
+
+    /// <summary>
+    /// Whether mirroring the markup in the line through <paramref name="a"/> and <paramref name="b"/> keeps its shape: rectangles
+    /// and box or round clouds stay square to the page, so only on lines at steps of 45°; placed sheets don't mirror.
+    /// </summary>
+    public static bool Mirrors(Markup markup, ViewPoint a, ViewPoint b) =>
+        markup is not PlacedSheetMarkup && (IsQuarterTurn(AxisDegrees(a, b) * 2) || markup is not (RectangleMarkup or CloudMarkup { Shape: not AreaShape.Polygon }));
+
+    /// <summary>
+    /// Puts right what mapping a markup's points with <see cref="Reflection"/> leaves wrong: text stays readable, so its box
+    /// (held by its top-left corner) goes where the mirror takes the box's middle; a dimension line stays on its side.
+    /// </summary>
+    public static void AfterMirror(Markup markup, PageGeometry page, ViewPoint a, ViewPoint b)
+    {
+        var (cos, sin) = Doubled(a, b);
+        PdfPoint Readable(PdfPoint mirroredTopLeft, double width, double height)
+        {
+            var view = page.ToView(mirroredTopLeft); // where the mirror took the old top-left: half the box further, mirrored
+            double halfX = width / 2, halfY = height / 2;
+            return page.ToPdf(new ViewPoint(view.X + halfX * cos + halfY * sin - halfX, view.Y + halfX * sin - halfY * cos - halfY));
+        }
+        switch (markup)
+        {
+            case TextMarkup text:
+                var (width, height) = TextLayout.Measure(text.Text, text.FontSize, text.Font);
+                text.TextPosition = Readable(text.TextPosition, text.BoxWidth ?? width, Math.Max(text.BoxHeight ?? 0, height));
+                break;
+            case CalloutMarkup callout:
+                var box = LabelGeometry.Box(default, callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font);
+                callout.TextPosition = Readable(callout.TextPosition, box.Width, box.Height);
+                break;
+            case CloudMarkup { TextPosition: { } tag } cloud:
+                var label = LabelGeometry.Box(default, cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
+                cloud.TextPosition = Readable(tag, label.Width, label.Height);
+                break;
+            case CadDimensionMarkup dimension:
+                dimension.Offset = -dimension.Offset; // left of start → end turns into right in a mirror
+                break;
+        }
+    }
 
     static bool IsQuarterTurn(double degrees) => Math.Abs(degrees / 90 - Math.Round(degrees / 90)) < 1e-9;
 }

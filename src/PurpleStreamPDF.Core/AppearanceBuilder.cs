@@ -120,7 +120,7 @@ sealed class AppearanceBuilder
 
     /// <summary>
     /// Writes text lines from a top-left corner, in Helvetica, or in <paramref name="font"/> as the outlines of its letters,
-    /// turned <paramref name="angleDegrees"/> clockwise about that corner. Right-aligned lines end where the widest one does.
+    /// turned <paramref name="angleDegrees"/> clockwise about that corner. Right-aligned and centred lines line up with the widest one.
     /// </summary>
     public AppearanceBuilder Text(ViewPoint topLeft, string text, double fontSize, string color, string? font = null, double angleDegrees = 0, TextAlign align = TextAlign.Left)
     {

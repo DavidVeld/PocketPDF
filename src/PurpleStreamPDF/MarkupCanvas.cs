@@ -30,7 +30,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>
     /// A grip on the selected markup: a cloud's vertex (or its tag, after the vertices), a callout's arrow tip (0) or label (1),
-    /// a line's ends or a rectangle's corners (0 and 1).
+    /// a line's ends or a rectangle's corners (0 and 1), a text box's bottom right corner (0).
     /// </summary>
     sealed record Grip(Markup Markup, int Index);
 
@@ -986,6 +986,15 @@ public sealed partial class MarkupCanvas : Canvas
                 sheet.Map(point => new(anchor.X + (point.X - anchor.X) * scale, anchor.Y + (point.Y - anchor.Y) * scale));
                 break;
             }
+            case TextMarkup text when TextFrame(text) is { } frame: // the box's corner: the text wraps again to its new width
+            {
+                var corner = _page!.ToPdf(new ViewPoint(frame.Right, frame.Bottom));
+                var moved = _page.ToView(new PdfPoint(corner.X + deltaX, corner.Y + deltaY));
+                double width = Math.Max(text.FontSize, moved.X - frame.Left);
+                text.Text = TextLayout.Wrap(TextLayout.Unwrap(text.Text, text.FontSize, text.BoxWidth!.Value, text.Font), text.FontSize, width, text.Font);
+                (text.BoxWidth, text.BoxHeight) = (width, Math.Max(text.FontSize * TextLayout.LineHeightPerFontSize, moved.Y - frame.Top));
+                break;
+            }
             case CloudMarkup cloud when grip.Index == cloud.Vertices.Count:
                 cloud.TextPosition = new(cloud.TextPosition!.Value.X + deltaX, cloud.TextPosition.Value.Y + deltaY);
                 break;
@@ -1060,9 +1069,15 @@ public sealed partial class MarkupCanvas : Canvas
         yield return line;
     }
 
-    /// <summary>Where the grips of a markup go, with their index. Text, pen and highlights have none: they only move.</summary>
+    /// <summary>A text's box, as shown dotted: as wide as dragged, and taller once the text runs past its bottom. Null for text placed with a click.</summary>
+    ViewRect? TextFrame(TextMarkup text) => text is { BoxWidth: { } width, BoxHeight: { } height } && _page!.ToView(text.TextPosition) is var topLeft
+        ? new ViewRect(topLeft.X, topLeft.Y, topLeft.X + width, topLeft.Y + Math.Max(height, TextLayout.Measure(text.Text, text.FontSize, text.Font).Height))
+        : null;
+
+    /// <summary>Where the grips of a markup go, with their index. Text placed with a click, pen and highlights have none: they only move.</summary>
     IEnumerable<(ViewPoint Point, int Index)> GripPoints(Markup markup) => markup switch
     {
+        TextMarkup text when TextFrame(text) is { } frame => [(new ViewPoint(frame.Right, frame.Bottom), 0)],
         CloudMarkup cloud => cloud.Vertices.Concat(cloud.TextPosition is { } tag ? [tag] : []).Select((point, index) => (_page!.ToView(point), index)),
         LineMarkup line => [(_page!.ToView(line.Start), 0), (_page.ToView(line.End), 1)],
         RectangleMarkup rectangle => [(_page!.ToView(rectangle.Corner1), 0), (_page.ToView(rectangle.Corner2), 1)],
@@ -2097,15 +2112,10 @@ public sealed partial class MarkupCanvas : Canvas
         {
             // The dragged box, dotted grey: as wide as dragged, and taller once the text runs past its bottom.
             double textHeight = TextLayout.Lines(typing.Text).Length * typing.FontSize * TextLayout.LineHeightPerFontSize;
-            var outline = new Rectangle
-            {
-                Width = frame.Width, Height = Math.Max(frame.Height, textHeight), Stroke = Brushes.Gray,
-                StrokeThickness = 1 / _screenUnitsPerPoint, StrokeDashArray = [4, 4], IsHitTestVisible = false,
-            };
-            SetLeft(outline, frame.Left);
-            SetTop(outline, frame.Top);
-            Children.Add(outline);
+            Children.Add(CreateDottedFrame(frame with { Bottom = Math.Max(frame.Bottom, frame.Top + textHeight) }));
         }
+        if (SelectedMarkup is TextMarkup selectedText && selectedText != _editingMarkup && TextFrame(selectedText) is { } selectedFrame)
+            Children.Add(CreateDottedFrame(selectedFrame)); // the box its grip resizes
         if (SelectedMarkup is { } selected && selected != _editingMarkup)
             foreach (var (point, index) in GripPoints(selected)) Children.Add(CreateGrip(point, new Grip(selected, index)));
         if (_pageText != null && _textSelection is (int start, int end))
@@ -2133,6 +2143,18 @@ public sealed partial class MarkupCanvas : Canvas
         return rect;
     }
 
+    Rectangle CreateDottedFrame(ViewRect frame)
+    {
+        var outline = new Rectangle
+        {
+            Width = frame.Width, Height = frame.Height, Stroke = Brushes.Gray,
+            StrokeThickness = 1 / _screenUnitsPerPoint, StrokeDashArray = [4, 4], IsHitTestVisible = false,
+        };
+        SetLeft(outline, frame.Left);
+        SetTop(outline, frame.Top);
+        return outline;
+    }
+
     Rectangle CreateGrip(ViewPoint center, Grip grip)
     {
         double size = GripSize / _screenUnitsPerPoint;
@@ -2144,12 +2166,17 @@ public sealed partial class MarkupCanvas : Canvas
             // Resize grips show a resize arrow: a sheet's corners (top left, bottom right) and a circle's radius grip on its right.
             Cursor = grip switch
             {
-                { Markup: PlacedSheetMarkup } => Cursors.SizeNWSE,
+                { Markup: PlacedSheetMarkup or TextMarkup } => Cursors.SizeNWSE,
                 { Markup: CadCircleMarkup, Index: 1 } => Cursors.SizeWE,
                 _ => Cursors.SizeAll,
             },
             Tag = grip,
-            ToolTip = grip.Markup is CloudMarkup { Shape: AreaShape.Polygon } ? "Drag to move this corner. Ctrl+click removes it" : null,
+            ToolTip = grip.Markup switch
+            {
+                CloudMarkup { Shape: AreaShape.Polygon } => "Drag to move this corner. Ctrl+click removes it",
+                TextMarkup => "Drag to resize the box: the text wraps to its new width",
+                _ => null,
+            },
         };
         SetLeft(square, center.X - size / 2);
         SetTop(square, center.Y - size / 2);
@@ -2412,7 +2439,7 @@ public sealed partial class MarkupCanvas : Canvas
                     shape.IsHitTestVisible = false;
                     Children.Add(shape);
                 }
-        if (_picks is { Count: > 0 } transformPicks && _transform != null) DrawTransformPreview(transformPicks);
+        if (_picks is { } transformPicks && _transform != null) DrawTransformPreview(transformPicks); // a picked mirror line shows before any click
         else if (_picks is { Count: > 0 } picks)
         {
             var ends = picks.Count == 1 ? [picks[0], _mousePosition] : picks;
@@ -2565,7 +2592,7 @@ public sealed partial class MarkupCanvas : Canvas
             Foreground = brush,
             LineHeight = fontSize * TextLayout.LineHeightPerFontSize,
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-            TextAlignment = align == TextAlign.Right ? TextAlignment.Right : TextAlignment.Left,
+            TextAlignment = align switch { TextAlign.Right => TextAlignment.Right, TextAlign.Center => TextAlignment.Center, _ => TextAlignment.Left },
         }
         : new Path { Data = SystemFontSource.Letters(font, text, fontSize, align), Fill = brush };
 

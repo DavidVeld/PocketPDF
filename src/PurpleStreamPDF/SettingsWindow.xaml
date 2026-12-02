@@ -31,7 +31,10 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="20,12,20,20">
-        <TextBlock Text="QA check boxes" Style="{StaticResource Heading}" />
+        <TabControl x:Name="Tabs">
+        <TabItem Header="General">
+        <StackPanel>
+        <TextBlock Text="QA check boxes" Style="{StaticResource Heading}" Margin="0,6,0,2" />
         <TextBlock Style="{StaticResource Note}"
                    Text="Check text overlaps and Check spelling put these round what they find. Tools ▸ Clear QA markers removes them all." />
         <Grid>
@@ -91,6 +94,34 @@
             <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Click="OnBrowseLocalFolder" Margin="8,4,0,4" />
             <Button Grid.Row="1" Grid.Column="3" Content="Default" Click="OnDefaultLocalFolder" Margin="4,4,0,4" />
         </Grid>
+        </StackPanel>
+        </TabItem>
+
+        <TabItem x:Name="ShortcutsTab" Header="Shortcuts">
+            <DockPanel Margin="0,10,0,0">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}"
+                           Text="Type a command's letters quickly one after the other, anywhere but in a text box. Double-press Alt to see them on the buttons. For two shortcuts, put a comma between them; leave it empty for none." />
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="Back to the defaults" Click="OnDefaultShortcuts" />
+                    <Button x:Name="OpenShortcutFile" Content="Open the text file" Click="OnOpenShortcutFile" Margin="8,0,0,0" />
+                </StackPanel>
+                <ScrollViewer Height="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="ShortcutRows" Margin="0,0,8,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource RowLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding Keys, UpdateSourceTrigger=PropertyChanged}" CharacterCasing="Upper"
+                                             Width="120" HorizontalAlignment="Left" Margin="0,2" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </TabItem>
+        </TabControl>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="OK" IsDefault="True" Click="OnOk" MinWidth="80" Margin="0,0,8,0" Style="{DynamicResource AccentButtonStyle}" />

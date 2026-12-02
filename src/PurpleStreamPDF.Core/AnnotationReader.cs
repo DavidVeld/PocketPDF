@@ -136,7 +136,7 @@ static partial class AnnotationReader
         var label = new TextMarkup
         {
             TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width), FontSize = fontSize, Color = color,
-            Align = annotation.Elements.GetInteger("/Q") == 2 ? TextAlign.Right : TextAlign.Left, // shortcut: centred text (1) reads as left; add Centre if it turns up
+            Align = annotation.Elements.GetInteger("/Q") switch { 1 => TextAlign.Center, 2 => TextAlign.Right, _ => TextAlign.Left },
         };
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));

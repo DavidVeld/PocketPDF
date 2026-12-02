@@ -210,6 +210,17 @@ public class CadTests
     }
 
     [Fact]
+    public void Wrapped_text_unwraps_to_what_was_typed_so_a_resized_box_can_wrap_it_again()
+    {
+        const string typed = "a\none two three four five six seven eight\n\nnine ten"; // Enter after short lines: not where a wrap would be
+        foreach (double width in new[] { 30, 60, 1000 })
+        {
+            string wrapped = TextLayout.Wrap(typed, 10, width);
+            Assert.Equal(typed, TextLayout.Unwrap(wrapped, 10, width));
+        }
+    }
+
+    [Fact]
     public void Cad_entities_load_back_the_same_and_sit_on_the_cad_layer()
     {
         using var source = TestPdf.Create();
