@@ -33,6 +33,8 @@ public sealed class AppSettings
     public string? LocalSymbolFolder { get; set; }
     /// <summary>The symbol last picked from each palette tile with a menu, by "section\folder" (Steel\UB), as its name.</summary>
     public Dictionary<string, string> SymbolPicks { get; set; } = [];
+    /// <summary>The palette's folder tiles switched off in Settings ▸ Tool palette, by "section\folder"; ones added later start shown.</summary>
+    public List<string> HiddenSymbolGroups { get; set; } = [];
     /// <summary>The style each tool was last left in (Highlight, Select…), as the template pickers' tags by picker name.</summary>
     public Dictionary<string, Dictionary<string, string>> ToolStyles { get; set; } = [];
 

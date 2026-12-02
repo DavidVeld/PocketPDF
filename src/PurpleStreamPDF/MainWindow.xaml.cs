@@ -1927,9 +1927,12 @@ public partial class MainWindow : Window
         NoticeStatus.Text = $"Removed {removed} QA marker{(removed == 1 ? "" : "s")} from {pages.Count} page{(pages.Count == 1 ? "" : "s")}";
     }
 
-    void OnSettings(object sender, RoutedEventArgs e)
+    void OnSettings(object sender, RoutedEventArgs e) => ShowSettings(null);
+
+    /// <summary>Settings, opened on the tab with this header (null for the first).</summary>
+    void ShowSettings(string? tab)
     {
-        bool ok = new SettingsWindow(_settings) { Owner = this }.ShowDialog() == true;
+        bool ok = new SettingsWindow(_settings, _symbolGroups, tab) { Owner = this }.ShowDialog() == true;
         ReloadShortcutsIfChanged(); // also on Cancel: Open file lets the user edit it from there
         if (!ok) return;
         _settings.Save();

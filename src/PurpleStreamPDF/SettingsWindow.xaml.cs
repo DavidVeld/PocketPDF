@@ -2,58 +2,106 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using System.Windows.Data;
 using PurpleStreamPDF.Core;
 
 namespace PurpleStreamPDF;
 
 /// <summary>
-/// The styles the app draws with on its own (QA boxes, compare clouds, new dimensions), the work-in-progress switches, and the
-/// letter shortcuts. OK writes them into the settings and the shortcut file.
+/// The settings as lists, one per tab: the styles the app draws with on its own (QA boxes, compare clouds, new dimensions),
+/// the tool palette (its switch, folders and which folder tiles it shows) and the letter shortcuts. Each list is
+/// rows (SettingRows.cs) made here; OK saves every row into the settings and the shortcut file.
 /// </summary>
 public partial class SettingsWindow : Window
 {
+    public const string ToolPaletteTab = "Tool palette";
+
     static readonly double[] LineWidths = [0.25, 0.35, 0.5, 0.7, 1, 1.5, 2, 3];
     static readonly double[] Margins = [0, 0.5, 1, 1.5, 2, 3, 5];
     static readonly double[] TextSizes = [6, 7, 8, 9, 10, 12, 14];
+    const string Points = "{0:0.##} pt";
 
-    readonly AppSettings _settings;
+    readonly List<SettingRow> _rows; // the General and Tool palette lists
+    readonly List<KeysRow> _shortcutRows;
+    readonly string _shortcutsAtStart;
 
-    public SettingsWindow(AppSettings settings)
+    /// <param name="symbolGroups">The palette's folder tiles ("Steel\UB") to list for switching on and off.</param>
+    /// <param name="tab">The header of the tab to open on; null for the first.</param>
+    public SettingsWindow(AppSettings settings, IEnumerable<string> symbolGroups, string? tab = null)
     {
         InitializeComponent();
-        _settings = settings;
-        ShowColor(QaColor, settings.QaBox.Color);
-        ShowNumbers(QaLineWidth, LineWidths, settings.QaBox.LineWidth);
-        ShowNumbers(QaMargin, Margins, settings.QaBox.Margin);
-        ShowColor(DiffColor, settings.DiffCloud.Color);
-        ShowNumbers(DiffLineWidth, LineWidths, settings.DiffCloud.LineWidth);
-        ShowChoices(DiffOutline, [AreaLineStyle.Cloud, AreaLineStyle.Dashed, AreaLineStyle.Solid], settings.DiffCloud.Outline);
-        ShowColor(DimensionColor, settings.Dimension.Color);
-        ShowNumbers(DimensionLineWidth, LineWidths, settings.Dimension.LineWidth);
-        ShowChoices(DimensionEnding, [LineEnding.Tick, LineEnding.Arrow, LineEnding.Dot, LineEnding.None], settings.Dimension.Ending);
-        ShowNumbers(DimensionTextSize, TextSizes, settings.Dimension.TextSize);
-        ShowToolPalette.IsChecked = settings.ShowToolPalette;
-        ShowFolders(settings.SharedSymbolFolder, settings.LocalSymbolFolder);
+        var (qa, diff, dimension) = (settings.QaBox, settings.DiffCloud, settings.Dimension); // changed in place: the markup layer holds the dimension style
+        const string QaNote = "Check text overlaps and Check spelling put these round what they find. Tools ▸ Clear QA markers removes them all.";
+        const string DiffNote = "Put round each change found when comparing with an old revision.";
+        const string DimensionNote = "How new CAD dimensions look. Ones already drawn keep their look; select them to restyle them from the bar along the top.";
+        List<SettingRow> general =
+        [
+            new ColorRow("QA check boxes", "Colour", qa.Color, value => qa.Color = value) { Note = QaNote },
+            Numbers("QA check boxes", "Line weight", LineWidths, qa.LineWidth, value => qa.LineWidth = value, QaNote),
+            Numbers("QA check boxes", "Room round the text", Margins, qa.Margin, value => qa.Margin = value, QaNote),
+            new ColorRow("Compare clouds", "Colour", diff.Color, value => diff.Color = value) { Note = DiffNote },
+            Numbers("Compare clouds", "Line weight", LineWidths, diff.LineWidth, value => diff.LineWidth = value, DiffNote),
+            Choice("Compare clouds", "Outline", [AreaLineStyle.Cloud, AreaLineStyle.Dashed, AreaLineStyle.Solid], diff.Outline, value => diff.Outline = value, DiffNote),
+            new ColorRow("Dimensions", "Colour", dimension.Color, value => dimension.Color = value) { Note = DimensionNote },
+            Numbers("Dimensions", "Line weight", LineWidths, dimension.LineWidth, value => dimension.LineWidth = value, DimensionNote),
+            Choice("Dimensions", "Line ends", [LineEnding.Tick, LineEnding.Arrow, LineEnding.Dot, LineEnding.None], dimension.Ending, value => dimension.Ending = value, DimensionNote),
+            Numbers("Dimensions", "Text size", TextSizes, dimension.TextSize, value => dimension.TextSize = value, DimensionNote),
+        ];
+        List<SettingRow> palette =
+        [
+            new CheckRow("Tool palette", "Show tool palette (WIP)", settings.ShowToolPalette, value => settings.ShowToolPalette = value)
+                { Note = "A side panel of ready-made tools, still being built. View ▸ Tool palette shows and hides it" },
+            new FolderRow("Tool palette", "Shared symbol folder", settings.SharedSymbolFolder, "None", "Clear", value => settings.SharedSymbolFolder = value)
+                { Note = "A folder of symbols on a shared drive. It is only read, never written to" },
+            new FolderRow("Tool palette", "Local symbol folder", settings.LocalSymbolFolder, AppSettings.DefaultLocalSymbolFolder, "Default", value => settings.LocalSymbolFolder = value)
+                { Note = "Your own folder of symbols" },
+            .. symbolGroups.Select(key => new CheckRow("Shown in the palette", key, !settings.HiddenSymbolGroups.Contains(key, StringComparer.OrdinalIgnoreCase), on =>
+            {
+                settings.HiddenSymbolGroups.RemoveAll(hidden => hidden.Equals(key, StringComparison.OrdinalIgnoreCase));
+                if (!on) settings.HiddenSymbolGroups.Add(key);
+            })),
+        ];
+        _rows = [.. general, .. palette];
+        Show(GeneralList, general);
+        Show(PaletteList, palette);
+
         _shortcutsAtStart = ShortcutFile.Load().Format();
-        ShowShortcuts(ShortcutMap.Parse(_shortcutsAtStart, out _));
+        var map = ShortcutMap.Parse(_shortcutsAtStart, out _);
+        _shortcutRows = [.. ShortcutMap.Commands.Select(command => new KeysRow(command.Id, command.Name, string.Join(", ", map.KeysOf(command.Id))))];
+        Show(ShortcutList, _shortcutRows);
         OpenShortcutFile.ToolTip = ShortcutFile.FilePath;
+
+        if (Tabs.Items.Cast<TabItem>().FirstOrDefault(item => (string)item.Header == tab) is { } open) Tabs.SelectedItem = open;
     }
 
-    /// <summary>One line of the shortcuts list: the command, and its letters as typed in the box.</summary>
-    public sealed class ShortcutRow(string id, string name, string keys)
+    /// <summary>Fills a list with rows, under their headings if they have any.</summary>
+    void Show(ListView list, IEnumerable<SettingRow> rows)
     {
-        public string Id { get; } = id;
-        public string Name { get; } = name;
-        public string Keys { get; set; } = keys;
+        list.ItemsSource = rows;
+        if (rows.All(row => row.Group == null)) return;
+        CollectionViewSource.GetDefaultView(rows).GroupDescriptions.Add(new PropertyGroupDescription(nameof(SettingRow.Group)));
+        list.GroupStyle.Add((GroupStyle)FindResource("Headings"));
     }
 
-    string _shortcutsAtStart = "";
+    /// <summary>Sizes in points to pick from, in order, the current one among them even if it isn't a usual size.</summary>
+    static ChoiceRow Numbers(string group, string name, double[] values, double current, Action<double> save, string note) =>
+        new(group, name, values.Append(current).Distinct().Order().Cast<object>(), current, value => save((double)value), Points) { Note = note };
 
-    void ShowShortcuts(ShortcutMap map) =>
-        ShortcutRows.ItemsSource = ShortcutMap.Commands.Select(command => new ShortcutRow(command.Id, command.Name, string.Join(", ", map.KeysOf(command.Id)))).ToList();
+    static ChoiceRow Choice<T>(string group, string name, T[] choices, T current, Action<T> save, string note) where T : struct, Enum =>
+        new(group, name, choices.Cast<object>(), current, value => save((T)value)) { Note = note };
 
-    void OnDefaultShortcuts(object sender, RoutedEventArgs e) => ShowShortcuts(ShortcutMap.Defaults());
+    void OnSearchShortcuts(object sender, TextChangedEventArgs e)
+    {
+        string text = ShortcutSearch.Text.Trim();
+        CollectionViewSource.GetDefaultView(_shortcutRows).Filter = text.Length == 0 ? null
+            : row => ((KeysRow)row).Name.Contains(text, StringComparison.OrdinalIgnoreCase) || (((KeysRow)row).Value as string ?? "").Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    void OnDefaultShortcuts(object sender, RoutedEventArgs e)
+    {
+        var defaults = ShortcutMap.Defaults();
+        foreach (var row in _shortcutRows) row.Value = string.Join(", ", defaults.KeysOf(row.Id));
+    }
 
     void OnOpenShortcutFile(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(ShortcutFile.FilePath) { UseShellExecute = true }); // the window picks up the changes when it is back in front
@@ -62,11 +110,11 @@ public partial class SettingsWindow : Window
     ShortcutMap? EditedShortcuts()
     {
         var map = ShortcutMap.Defaults();
-        foreach (var row in (List<ShortcutRow>)ShortcutRows.ItemsSource)
+        foreach (var row in _shortcutRows)
         {
-            if (ShortcutMap.ParseKeys(row.Keys) is not { } keys)
+            if (ShortcutMap.ParseKeys(row.Value as string ?? "") is not { } keys)
             {
-                Tabs.SelectedItem = ShortcutsTab;
+                ShowShortcut(row);
                 MessageBox.Show(this, $"{row.Name}: use the letters A to Z only, at most three for one shortcut, with a comma between two shortcuts.", "Shortcuts");
                 return null;
             }
@@ -74,96 +122,45 @@ public partial class SettingsWindow : Window
         }
         if (map.Problem() is { } problem)
         {
-            Tabs.SelectedItem = ShortcutsTab;
+            ShowShortcut(null);
             MessageBox.Show(this, problem, "Shortcuts");
             return null;
         }
         return map;
     }
 
-    string? _sharedFolder, _localFolder;
-
-    void ShowFolders(string? shared, string? local)
+    /// <summary>The Shortcuts tab, unfiltered, with this row in view.</summary>
+    void ShowShortcut(KeysRow? row)
     {
-        (_sharedFolder, _localFolder) = (shared, local);
-        SharedFolderText.Text = shared ?? "None";
-        SharedFolderText.ToolTip = shared;
-        LocalFolderText.Text = local ?? AppSettings.DefaultLocalSymbolFolder;
-        LocalFolderText.ToolTip = LocalFolderText.Text;
+        Tabs.SelectedIndex = Tabs.Items.Count - 1;
+        ShortcutSearch.Text = "";
+        if (row == null) return;
+        ShortcutList.SelectedItem = row;
+        ShortcutList.ScrollIntoView(row);
     }
-
-    string? PickFolder(string title, string? current)
-    {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
-        if (current != null && Directory.Exists(current)) dialog.InitialDirectory = current;
-        return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
-    }
-
-    void OnBrowseSharedFolder(object sender, RoutedEventArgs e)
-    {
-        if (PickFolder("Shared symbol folder (read only)", _sharedFolder) is { } folder) ShowFolders(folder, _localFolder);
-    }
-
-    void OnClearSharedFolder(object sender, RoutedEventArgs e) => ShowFolders(null, _localFolder);
-
-    void OnBrowseLocalFolder(object sender, RoutedEventArgs e)
-    {
-        if (PickFolder("Local symbol folder", _localFolder ?? AppSettings.DefaultLocalSymbolFolder) is { } folder) ShowFolders(_sharedFolder, folder);
-    }
-
-    void OnDefaultLocalFolder(object sender, RoutedEventArgs e) => ShowFolders(_sharedFolder, null);
 
     void OnOk(object sender, RoutedEventArgs e)
     {
         if (EditedShortcuts() is not { } shortcuts) return;
         if (shortcuts.Format() != _shortcutsAtStart) ShortcutFile.Save(shortcuts); // untouched, a file edited by hand meanwhile stays as it is
-        _settings.QaBox = new() { Color = (string)QaColor.Tag, LineWidth = Number(QaLineWidth), Margin = Number(QaMargin) };
-        _settings.DiffCloud = new() { Color = (string)DiffColor.Tag, LineWidth = Number(DiffLineWidth), Outline = (AreaLineStyle)DiffOutline.SelectedItem };
-        // The dimension style is changed in place: the markup layer holds this object.
-        _settings.Dimension.Color = (string)DimensionColor.Tag;
-        _settings.Dimension.LineWidth = Number(DimensionLineWidth);
-        _settings.Dimension.Ending = (LineEnding)DimensionEnding.SelectedItem;
-        _settings.Dimension.TextSize = Number(DimensionTextSize);
-        _settings.ShowToolPalette = ShowToolPalette.IsChecked == true;
-        (_settings.SharedSymbolFolder, _settings.LocalSymbolFolder) = (_sharedFolder, _localFolder);
+        foreach (var row in _rows) row.Save();
         DialogResult = true;
     }
 
     void OnPickColor(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
-        using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.ColorTranslator.FromHtml((string)button.Tag) };
-        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) ShowColor(button, $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}");
+        var row = (ColorRow)((FrameworkElement)sender).DataContext;
+        using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.ColorTranslator.FromHtml((string)row.Value!) };
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) row.Value = $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
     }
 
-    /// <summary>A swatch and the colour's code on the button; the code is kept in its Tag.</summary>
-    static void ShowColor(Button button, string hex)
+    void OnBrowseFolder(object sender, RoutedEventArgs e)
     {
-        button.Tag = hex;
-        button.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                new Border { Width = 28, Height = 14, Margin = new Thickness(0, 0, 8, 0), Background = (Brush)new BrushConverter().ConvertFromString(hex)!, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) },
-                new TextBlock { Text = hex, VerticalAlignment = VerticalAlignment.Center },
-            },
-        };
+        var row = (FolderRow)((FrameworkElement)sender).DataContext;
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = row.Name };
+        if (Directory.Exists(row.Shown)) dialog.InitialDirectory = row.Shown;
+        if (dialog.ShowDialog(this) == true) row.Value = dialog.FolderName;
     }
 
-    /// <summary>Sizes in points to pick from, the current one among them even if it isn't a usual size.</summary>
-    static void ShowNumbers(ComboBox box, double[] values, double current)
-    {
-        foreach (double value in values.Append(current).Distinct().Order())
-            box.Items.Add(new ComboBoxItem { Content = $"{value:0.##} pt", Tag = value });
-        box.SelectedItem = box.Items.Cast<ComboBoxItem>().First(item => (double)item.Tag == current);
-    }
-
-    static double Number(ComboBox box) => (double)((ComboBoxItem)box.SelectedItem).Tag;
-
-    static void ShowChoices<T>(ComboBox box, T[] choices, T current) where T : struct, Enum
-    {
-        box.ItemsSource = choices.Contains(current) ? choices : [.. choices, current];
-        box.SelectedItem = current;
-    }
+    void OnResetFolder(object sender, RoutedEventArgs e) => ((FolderRow)((FrameworkElement)sender).DataContext).Value = null;
 }

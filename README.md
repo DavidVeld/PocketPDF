@@ -38,10 +38,13 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
-- **Settings** (File ▸ Settings): the colour, line weight and other looks of QA boxes, compare clouds and new
-  CAD dimensions, and the switches for work-in-progress features.
+- **Settings** (File ▸ Settings): a list per tab, one row per setting, edited in place. *General*: the colour, line
+  weight and other looks of QA boxes, compare clouds and new CAD dimensions. *Tool palette*: the work-in-progress
+  switch, the symbol folders, and a tick for each folder row (Steel\UB) to show or leave out of the palette.
+  *Shortcuts*: every command's letters, with a search box.
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
   palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
+  The gear button at its top opens Settings ▸ Tool palette, to pick which steel families and other folder rows it shows.
 
   ![The tool palette beside a 1:20 sheet of steel sections placed from it, each with its centre lines and hatch](img/tool-palette.png)
 
@@ -56,9 +59,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     the small button at its right end lists the folder's symbols, and picking one carries it onto the page and makes it
     the row's symbol (remembered), so clicking the row places it again.
   - *Placing a symbol*: it comes with a centre line each way through the centroid of its section (easy to snap to;
-    the middle for a symmetric section) and its section hatched, as separate lines and a hatch you can delete. Its
-    lines take the colour and line weight picked (its centre lines are always 0.25 pt, thinner than any weight on
-    offer), its hatch the fill colour and fill type picked, as the Hatch tool's do.
+    the middle for a symmetric section) and its section hatched, as separate lines and a hatch you can delete. It is
+    drawn in black, whatever colour is picked, in the line weight picked (its centre lines are always 0.25 pt, thinner
+    than any weight on offer), its hatch in the fill type picked.
   - *Steel sections*: shipped in Symbols\Steel as one script per family (Steel\UB\UB.script), drawn with their root
     and corner radii, each placed by its centroid: angles are set out from the heel by their published cy and cz, and
     channels from the back of the web by c, both to 0.1 mm. The full UK ranges of

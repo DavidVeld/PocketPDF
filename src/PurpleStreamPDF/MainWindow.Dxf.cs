@@ -45,11 +45,11 @@ public partial class MainWindow
         StartPlacing(drawing, $"Click to place {Path.GetFileNameWithoutExtension(dialog.FileName)}: R or Space turns it 90°, Esc cancels.{skipped}");
     }
 
-    /// <summary>Carries line work under the cursor to place with a click, as CAD markups. Needs a sheet scale.</summary>
-    void StartPlacing(DxfDrawing drawing, string hint)
+    /// <summary>Carries line work under the cursor to place with a click, as CAD markups, in <paramref name="color"/> or the current colours. Needs a sheet scale.</summary>
+    void StartPlacing(DxfDrawing drawing, string hint, string? color = null)
     {
         PrepareForLineWork();
-        MarkupLayer.StartPlacing(drawing);
+        MarkupLayer.StartPlacing(drawing, color);
         NoticeStatus.Text = hint;
         LoadLineWork(); // the insertion point snaps to the drawing
     }

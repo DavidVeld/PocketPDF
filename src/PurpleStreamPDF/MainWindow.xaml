@@ -925,6 +925,10 @@
                             ToolTip="Hide the tool palette. View ▸ Tool palette shows it again">
                         <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
                     </Button>
+                    <Button DockPanel.Dock="Right" Click="OnToolPaletteSettings" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                            ToolTip="Pick what the tool palette shows (Settings ▸ Tool palette)">
+                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" FontSize="11" />
+                    </Button>
                     <Button DockPanel.Dock="Right" Click="OnRefreshSymbols" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
                             ToolTip="Read the symbol folders again">
                         <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="11" />

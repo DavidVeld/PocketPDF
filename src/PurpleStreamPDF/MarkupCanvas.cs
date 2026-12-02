@@ -81,6 +81,7 @@ public sealed partial class MarkupCanvas : Canvas
     SnapIndex? _pickSnaps; // snap to these instead of the drawing and markups (a placed sheet's own lines)
     DxfDrawing? _placing; // line work following the cursor until a click places it (Import DXF), while picking
     int _placingTurns; // its quarter turns anticlockwise: R or Space adds one
+    string? _placingColor; // all of it in this colour (a palette symbol); null for the current colours
     double _screenUnitsPerPoint = 1;
     readonly List<ViewPoint> _cadPoints = []; // a CAD line's start, a polyline's points so far, or a circle's centre
     CadMarkup? _offsetSource; // the entity the Offset tool copies, once picked
@@ -1290,22 +1291,22 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>
     /// Carries DXF line work under the cursor at the sheet's scale, its 0,0 on the (snapped) cursor. R or Space turns it 90°
-    /// anticlockwise; a click places it as CAD lines and circles in the current colour and line weight, selected, in one
-    /// undo step; Esc cancels.
+    /// anticlockwise; a click places it as CAD lines and circles in the current line weight and in <paramref name="color"/>
+    /// (null: the current colours), selected, in one undo step; Esc cancels.
     /// </summary>
-    public void StartPlacing(DxfDrawing drawing)
+    public void StartPlacing(DxfDrawing drawing, string? color = null)
     {
-        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(drawing, points[0], _placingTurns)));
-        (_placing, _placingTurns) = (drawing, 0); // after StartPicking, which drops whatever was being drawn
+        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(drawing, points[0], _placingTurns, color)));
+        (_placing, _placingTurns, _placingColor) = (drawing, 0, color); // after StartPicking, which drops whatever was being drawn
         RedrawOverlay();
     }
 
     /// <summary>Places DXF line work with its 0,0 at <paramref name="at"/>, unturned (a symbol dropped on the page): selected, one undo step.</summary>
-    public void PlaceLineWork(DxfDrawing drawing, ViewPoint at)
+    public void PlaceLineWork(DxfDrawing drawing, ViewPoint at, string? color = null)
     {
         if (_page == null) return;
         CancelDrawing();
-        AddLineWork(LineWorkAt(drawing, at, 0));
+        AddLineWork(LineWorkAt(drawing, at, 0, color));
     }
 
     void AddLineWork(List<CadMarkup> placed)
@@ -1328,11 +1329,11 @@ public sealed partial class MarkupCanvas : Canvas
         return true;
     }
 
-    List<CadMarkup> LineWorkAt(DxfDrawing drawing, ViewPoint at, int quarterTurns)
+    List<CadMarkup> LineWorkAt(DxfDrawing drawing, ViewPoint at, int quarterTurns, string? color)
     {
-        var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, CurrentColor, CurrentLineWidth);
-        // A symbol's hatch as the Hatch tool makes one: the fill colour and type picked, the line colour while "No fill" is picked.
-        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern) = (CurrentFill ?? CurrentColor, CurrentHatchPattern);
+        var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, color ?? CurrentColor, CurrentLineWidth);
+        // A symbol's hatch as the Hatch tool makes one: the hatch type picked, in the fill colour (the line colour while "No fill" is picked) unless a colour was given.
+        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern);
         return placed;
     }
 
@@ -2433,7 +2434,7 @@ public sealed partial class MarkupCanvas : Canvas
             Children.Add(path);
         }
         if (_placing != null && _picks != null)
-            foreach (var markup in LineWorkAt(_placing, _mousePosition, _placingTurns))
+            foreach (var markup in LineWorkAt(_placing, _mousePosition, _placingTurns, _placingColor))
                 foreach (var shape in CreateShapes(markup))
                 {
                     shape.IsHitTestVisible = false;

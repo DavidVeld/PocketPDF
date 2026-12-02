@@ -18,6 +18,9 @@ namespace PurpleStreamPDF;
 public partial class MainWindow
 {
     const string SymbolDragFormat = "PurpleStreamPDF.Symbol";
+    const string SymbolColor = "#000000"; // symbols and steel sections are drawn in black, whatever colour is picked
+    /// <summary>Every folder tile read (Steel\UB), shown or not, for Settings ▸ Tool palette to list.</summary>
+    List<string> _symbolGroups = [];
     int _symbolsVersion; // a newer read of the folders wins over an older one still running
     readonly Dictionary<string, SymbolFile> _symbols = new(StringComparer.OrdinalIgnoreCase); // by DragKey, for drops
 
@@ -46,10 +49,14 @@ public partial class MainWindow
         // In the background: a shared drive that is offline can take many seconds to say so.
         var sections = await Task.Run(() => places.SelectMany(place => ReadSymbolFolder(place.Root, place.Name, place.Suffix)).ToList());
         if (version != _symbolsVersion) return;
+        _symbolGroups = [.. sections.SelectMany(section => section.Groups.Select(group => GroupKey(section.Title, group)))];
+        var hidden = _settings.HiddenSymbolGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var section in sections)
         {
+            var shown = section.Groups.Where(group => !hidden.Contains(GroupKey(section.Title, group))).ToList();
+            if (shown.Count == 0 && section.Files.Count == 0) continue; // every tile in it switched off in Settings
             var items = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-            foreach (var group in section.Groups) items.Children.Add(SymbolGroupTile(section.Title, group));
+            foreach (var group in shown) items.Children.Add(SymbolGroupTile(section.Title, group));
             foreach (var file in section.Files) items.Children.Add(SymbolButton(file));
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
         }
@@ -97,6 +104,11 @@ public partial class MainWindow
         })
         .ToList();
 
+    /// <summary>A folder tile's name in the settings, "section\folder": not the path, as the program's folder moves with every version.</summary>
+    static string GroupKey(string section, SymbolGroup group) => $@"{section}\{group.Name}";
+
+    void OnToolPaletteSettings(object sender, RoutedEventArgs e) => ShowSettings(SettingsWindow.ToolPaletteTab);
+
     static bool IsScript(string path) => path.EndsWith(".script", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -106,7 +118,7 @@ public partial class MainWindow
     /// </summary>
     Grid SymbolGroupTile(string section, SymbolGroup group)
     {
-        string key = $@"{section}\{group.Name}"; // not the path: the program's folder moves with every version
+        string key = GroupKey(section, group);
         var tile = new Grid();
         var menu = new ContextMenu();
         var more = new Button
@@ -223,7 +235,7 @@ public partial class MainWindow
             MessageBox.Show(this, NoScaleMessage, "Place symbol");
             return;
         }
-        StartPlacing(DxfPlacement.AsSymbol(symbol), $"Click to place {name}: R or Space turns it 90°, Esc cancels.");
+        StartPlacing(DxfPlacement.AsSymbol(symbol), $"Click to place {name}: R or Space turns it 90°, Esc cancels.", SymbolColor);
     }
 
     /// <summary>A symbol dragged from the palette: placed where it was let go on the page, unturned. False if the drop wasn't a symbol.</summary>
@@ -240,7 +252,7 @@ public partial class MainWindow
         var page = loaded.Pages[CurrentPageIndex];
         if (at.X < 0 || at.Y < 0 || at.X > page.ViewWidth || at.Y > page.ViewHeight) return true; // let go off the page
         PrepareForLineWork();
-        MarkupLayer.PlaceLineWork(DxfPlacement.AsSymbol(symbol), new ViewPoint(at.X, at.Y));
+        MarkupLayer.PlaceLineWork(DxfPlacement.AsSymbol(symbol), new ViewPoint(at.X, at.Y), SymbolColor);
         NoticeStatus.Text = $"Placed {file.Name}";
         return true;
     }
