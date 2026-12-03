@@ -45,6 +45,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
   palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
   The gear button at its top opens Settings ▸ Tool palette, to pick which steel families and other folder rows it shows.
+  Drag its left edge to make it wider or narrower; the width is kept for next time.
 
   ![The tool palette beside a 1:20 sheet of steel sections placed from it, each with its centre lines and hatch](img/tool-palette.png)
 
@@ -174,6 +175,8 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too. The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. The file changes when you save. In the Tools menu only. |
 
 **CAD tools** (experimental, on once the sheet has a scale). Type sizes in real millimetres in the status bar.
+Or click the picker beside a size box and click two points on the sheet: what is being drawn or placed waits, the
+line between the points goes in the box as its length, and the command carries on (Enter or a click uses it). Esc drops the pick.
 
 | Tool | What it does |
 | --- | --- |

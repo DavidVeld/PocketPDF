@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         // Focus the window rather than Keyboard.ClearFocus(): with nothing focused, keys (Delete, tool letters) reach no handler.
         MarkupLayer.PreviewMouseDown += (_, _) =>
         {
-            if (!CadInputBar.IsKeyboardFocusWithin) return;
+            if (!CadInputBar.IsKeyboardFocusWithin || MarkupLayer.IsPickingLength) return; // picking a length: the clicks are its points
             if (_sizingSymbol != null) ApplySymbolSize(); // a size typed, Enter not pressed: the click places it at that size
             Focus();
             _offsetBeforeTyping = null; // a click uses the distance typed: it stays
@@ -915,6 +915,7 @@ public partial class MainWindow : Window
         CadCircleSizeKind.Visibility = circle ? Visibility.Visible : Visibility.Collapsed;
         CadInputLabel.Visibility = circle ? Visibility.Collapsed : Visibility.Visible;
         CadInputLabel.Text = line ? "Length" : rectangle ? "Width" : "Offset";
+        CadPickFirst.Visibility = Visibility.Visible;
         CadInputSecondLabel.Visibility = CadInputSecond.Visibility = rectangle ? Visibility.Visible : Visibility.Collapsed;
         CadInputSecondLabel.Text = "× length"; // a symbol's Depth while placing (ShowSymbolSize)
         CadInputFirst.Text = offset ? FormatMm(MarkupLayer.OffsetDistanceMm) : "";
@@ -1023,6 +1024,27 @@ public partial class MainWindow : Window
         if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl)) return;
         MarkupLayer.RefreshCursor();
         if (e.Key is Key.LeftShift or Key.RightShift && CadInputBar.IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox box) box.SelectAll();
+    }
+
+    /// <summary>
+    /// The picker beside a size box: what is being drawn waits while two points are clicked on the sheet, then their
+    /// distance goes in the box as if typed, and the command carries on (Enter or a click uses it). Esc drops the pick.
+    /// </summary>
+    void OnPickCadLength(object sender, RoutedEventArgs e)
+    {
+        var box = sender == CadPickFirst ? CadInputFirst : CadInputSecond;
+        if (CadInputBar.IsKeyboardFocusWithin) Focus(); // Esc goes to the pick, not the box
+        string hint = MeasureStatus.Text;
+        MeasureStatus.Text = "Pick a length: click the first point, Esc cancels";
+        MarkupLayer.StartLengthPick(mm =>
+        {
+            MeasureStatus.Text = hint;
+            if (mm is not { } length) return;
+            box.Focus();
+            box.Text = FormatMm(length); // focused: taken as typed (OnCadInputTextChanged)
+            box.Tag = null;
+            box.SelectAll();
+        });
     }
 
     /// <summary>Enter applies the typed size (in a rectangle's width, Enter or Tab moves on to an empty height first); Esc drops it.</summary>
@@ -1148,6 +1170,7 @@ public partial class MainWindow : Window
         CadCircleSizeKind.Visibility = CadInputSecondLabel.Visibility = CadInputSecond.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
         CadInputLabel.Text = command == TransformCommand.Rotate ? "Angle °" : "Distance";
+        CadPickFirst.Visibility = command == TransformCommand.Rotate ? Visibility.Collapsed : Visibility.Visible; // an angle isn't picked as a length
         CadInputFirst.Text = "";
         CadInputFirst.Tag = true;
     }

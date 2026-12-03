@@ -504,6 +504,11 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>Handles Escape, Delete and F2, and Ctrl+A and Ctrl+C for page text. Returns true if the key was used.</summary>
     public bool HandleKey(Key key)
     {
+        if (_lengthPicks != null)
+        {
+            if (key == Key.Escape) EndLengthPick(null);
+            return key == Key.Escape; // other keys: as usual
+        }
         if (Tool == MarkupTool.SelectText && Keyboard.Modifiers == ModifierKeys.Control && _pageText is { IsEmpty: false } text)
         {
             if (key == Key.A)
@@ -567,6 +572,13 @@ public sealed partial class MarkupCanvas : Canvas
         }
 
         var clickPosition = ToViewPoint(e.GetPosition(this));
+        if (_lengthPicks is { } lengthPicks)
+        {
+            lengthPicks.Add(Snapped(clickPosition, lengthPicks.Count > 0 ? lengthPicks[0] : null));
+            if (lengthPicks.Count == 2) EndLengthPick(CloudGeometry.Distance(lengthPicks[0], lengthPicks[1]) * MmPerPoint);
+            else RedrawOverlay();
+            return;
+        }
         var snapped = UsesSnapping ? Snapped(clickPosition, LastDrawnPoint) : clickPosition;
         if (_cadPoints.Count > 0 && (_typedFirstMm ?? _typedSecondMm) != null)
         {
@@ -768,6 +780,12 @@ public sealed partial class MarkupCanvas : Canvas
         _mousePosition = rawPosition;
         ShowSelectionCursor();
         var previousMarker = _snapMarker;
+        if (_lengthPicks is { } lengthPicks)
+        {
+            _mousePosition = Snapped(_mousePosition, lengthPicks.Count > 0 ? lengthPicks[0] : null);
+            RedrawOverlay(); // the command under it waits: nothing else follows the mouse
+            return;
+        }
         if (UsesSnapping && _dragPreviousPosition == null) _mousePosition = Snapped(_mousePosition, LastDrawnPoint);
         else _snapMarker = null;
         bool markerMoved = _snapMarker != previousMarker;
@@ -1225,6 +1243,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     void CancelDrawing()
     {
+        if (_lengthPicks != null) EndLengthPick(null); // its points belong to the drawing being dropped (another tool, another page)
         CommitTextEditor(); // keep text the user already typed
         _cloudVertices.Clear();
         _areaAwaitingTag = null;
@@ -1332,6 +1351,30 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>Placing has ended: placed, cancelled, or dropped for another tool.</summary>
     public event Action? PlacingEnded;
+
+    List<ViewPoint>? _lengthPicks; // two points picked for a length, over whatever command is on (it waits meanwhile)
+    Action<double?>? _onLengthPicked;
+
+    /// <summary>
+    /// Pauses what is being drawn or placed to pick two points (snapped, a line between them); <paramref name="onPicked"/> gets
+    /// the real length between them in mm, or null if Esc cancelled. The command then carries on as it was.
+    /// </summary>
+    public void StartLengthPick(Action<double?> onPicked)
+    {
+        _onLengthPicked?.Invoke(null);
+        (_lengthPicks, _onLengthPicked) = ([], onPicked);
+        RedrawOverlay();
+    }
+
+    public bool IsPickingLength => _lengthPicks != null;
+
+    void EndLengthPick(double? mm)
+    {
+        var onPicked = _onLengthPicked;
+        (_lengthPicks, _onLengthPicked) = (null, null);
+        RedrawOverlay();
+        onPicked?.Invoke(mm);
+    }
 
     /// <summary>Places DXF line work with its 0,0 at <paramref name="at"/>, unturned (a symbol dropped on the page): selected, one undo step.</summary>
     public void PlaceLineWork(DxfDrawing drawing, ViewPoint at, string? color = null)
@@ -2154,8 +2197,18 @@ public sealed partial class MarkupCanvas : Canvas
         if (_pageText != null && _textSelection is (int start, int end))
             foreach (var line in _pageText.LineRects(start, end)) Children.Add(CreateTextSelectionRect(line));
         int firstPreview = Children.Count;
-        DrawInProgress();
+        if (_lengthPicks is { } lengthPicks) DrawLengthPick(lengthPicks); // instead of the paused command's preview
+        else DrawInProgress();
         for (int i = firstPreview; i < Children.Count; i++) Children[i].IsHitTestVisible = false; // clicks go to the canvas, not the preview
+    }
+
+    void DrawLengthPick(List<ViewPoint> picks)
+    {
+        if (_snapMarker is { } marker) Children.Add(CreateSnapMarker(marker));
+        if (picks.Count == 0) return;
+        Children.Add(new Line { X1 = picks[0].X, Y1 = picks[0].Y, X2 = _mousePosition.X, Y2 = _mousePosition.Y, Stroke = Brushes.DodgerBlue, StrokeThickness = 1.5 / _screenUnitsPerPoint, StrokeDashArray = [4, 3] });
+        Children.Add(CreateSnapMarker(new SnapPoint(picks[0], SnapKind.Intersection)));
+        MeasureReadout?.Invoke($"Length: {DrawingScale.FormatLength(CloudGeometry.Distance(picks[0], _mousePosition) * MmPerPoint)}: click the second point, Esc cancels");
     }
 
     static readonly Brush TextSelectionBrush = CreateFrozenBrush(Color.FromArgb(90, 0x1E, 0x88, 0xE5));

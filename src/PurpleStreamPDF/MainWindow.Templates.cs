@@ -124,6 +124,17 @@ public partial class MainWindow
             _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
         ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
         ToolPalette.Visibility = _settings is { ShowToolPalette: true, ToolPaletteOpen: true } ? Visibility.Visible : Visibility.Collapsed;
+        ToolPalette.Width = _settings.ToolPaletteWidth;
+    }
+
+    /// <summary>The palette's left edge dragged: wider or narrower, kept for next time once let go.</summary>
+    void OnToolPaletteResize(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e) =>
+        ToolPalette.Width = Math.Clamp(ToolPalette.Width - e.HorizontalChange, ToolPalette.MinWidth, Math.Max(ToolPalette.MinWidth, ActualWidth / 2));
+
+    void OnToolPaletteResized(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        _settings.ToolPaletteWidth = ToolPalette.Width;
+        _settings.Save();
     }
 
     void OnToolPaletteToggled(object sender, RoutedEventArgs e)

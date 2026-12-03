@@ -791,10 +791,19 @@
                         <TextBox x:Name="CadInputFirst" Width="80" Padding="4,1" MinHeight="0" HorizontalContentAlignment="Right" KeyDown="OnCadInputKeyDown" TextChanged="OnCadInputTextChanged"
                                  PreviewMouseLeftButtonDown="OnSelectAllMouseDown" GotKeyboardFocus="OnSelectAllGotFocus"
                                  PreviewTextInput="OnCadInputPreviewTextInput" PreviewKeyDown="OnCadInputPreviewKeyDown" />
+                        <Button x:Name="CadPickFirst" Click="OnPickCadLength" Focusable="False" Padding="5,1" MinWidth="0" MinHeight="0" Margin="2,0,0,0"
+                                Background="Transparent" BorderThickness="0" ToolTip="Pick the length on the sheet: click two points">
+                            <TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" FontSize="12" />
+                        </Button>
                         <TextBlock x:Name="CadInputSecondLabel" Text="× length" VerticalAlignment="Center" Margin="6,0,6,0" />
                         <TextBox x:Name="CadInputSecond" Width="80" Padding="4,1" MinHeight="0" HorizontalContentAlignment="Right" KeyDown="OnCadInputKeyDown" TextChanged="OnCadInputTextChanged"
                                  PreviewMouseLeftButtonDown="OnSelectAllMouseDown" GotKeyboardFocus="OnSelectAllGotFocus"
                                  PreviewTextInput="OnCadInputPreviewTextInput" PreviewKeyDown="OnCadInputPreviewKeyDown" />
+                        <Button Click="OnPickCadLength" Focusable="False" Padding="5,1" MinWidth="0" MinHeight="0" Margin="2,0,0,0"
+                                Background="Transparent" BorderThickness="0" ToolTip="Pick the length on the sheet: click two points"
+                                Visibility="{Binding Visibility, ElementName=CadInputSecond}">
+                            <TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" FontSize="12" />
+                        </Button>
                         <TextBlock Text="mm" VerticalAlignment="Center" Margin="4,0,0,0" />
                     </StackPanel>
                 </Border>
@@ -969,9 +978,16 @@
         </ToolBarTray>
 
         <!-- The tool palette, work in progress: only with File ▸ Settings ▸ Show tool palette (WIP) ticked. -->
-        <Border x:Name="ToolPalette" DockPanel.Dock="Right" Width="220" Visibility="Collapsed"
+        <Border x:Name="ToolPalette" DockPanel.Dock="Right" Width="220" MinWidth="160" Visibility="Collapsed"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
             <DockPanel>
+                <!-- Its left edge: drag to make the palette wider or narrower. -->
+                <Thumb DockPanel.Dock="Left" Width="5" Cursor="SizeWE" DragDelta="OnToolPaletteResize" DragCompleted="OnToolPaletteResized"
+                       ToolTip="Drag to make the tool palette wider or narrower">
+                    <Thumb.Template>
+                        <ControlTemplate><Border Background="Transparent" /></ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
                 <DockPanel DockPanel.Dock="Top" Margin="10,6,4,4">
                     <Button DockPanel.Dock="Right" Click="OnCloseToolPalette" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
                             ToolTip="Hide the tool palette. View ▸ Tool palette shows it again">

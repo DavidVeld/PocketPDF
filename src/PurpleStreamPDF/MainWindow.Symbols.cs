@@ -274,6 +274,7 @@ public partial class MainWindow
         CadCircleSizeKind.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
         CadInputLabel.Text = drawing.Length != null ? "Length" : "Depth";
+        CadPickFirst.Visibility = Visibility.Visible;
         CadInputFirst.Text = FormatMm(drawing.Length is { } length ? _settings.SymbolLengths.GetValueOrDefault(key, length) : _settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value));
         bool both = drawing is { Length: not null, Depth: not null };
         CadInputSecondLabel.Visibility = CadInputSecond.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
