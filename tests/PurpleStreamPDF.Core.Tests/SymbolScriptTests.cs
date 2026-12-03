@@ -157,7 +157,7 @@ public class SymbolScriptTests
     [Theory]
     [InlineData(null, 100)]
     [InlineData(160.0, 160)]
-    public void A_bolt_from_the_side_is_its_length_under_the_head_placed_as_drawn(double? length, double expected)
+    public void A_bolts_length_from_the_side_is_the_gap_between_its_washers_placed_as_drawn(double? length, double expected)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", "Bolt side", "Bolt side.script");
         var bolts = SymbolScript.Read(path, length);
@@ -165,7 +165,8 @@ public class SymbolScriptTests
         var m16 = bolts.Single(bolt => bolt.Name == "Bolt side M16").Drawing;
         var points = m16.Polylines.SelectMany(polyline => polyline.Points).ToList();
         Assert.Equal(3 + 10, points.Max(p => p.Y), 9); // washer 3 and head 10 above the joint's face at 0
-        Assert.Equal(3 - expected, points.Min(p => p.Y), 9); // the end, L under the head
+        Assert.Equal(-expected, points.Where(p => Math.Abs(p.X) == 15 && p.Y < 0).Max(p => p.Y), 9); // the nut's washer (30 across), L below the head's at 0
+        Assert.Equal(-expected - 3 - 14.8 - 3 * 2, points.Min(p => p.Y), 9); // the end: washer 3, nut 14.8 and three threads of pitch 2 past it
         Assert.Equal(15, points.Max(p => p.X), 9); // the washers, 30 across, are the widest part
         Assert.Equal(expected, m16.Length);
         Assert.Same(m16, DxfPlacement.AsSymbol(m16));

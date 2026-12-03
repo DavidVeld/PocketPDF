@@ -281,8 +281,13 @@ public partial class MainWindow
         CadInputSecondLabel.Text = "Depth";
         CadInputSecond.Text = both ? FormatMm(_settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value)) : "";
         CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
-        MeasureStatus.Text = "Type a size and press Enter: the symbol is redrawn at it";
+        _symbolSizeApplied = SymbolSizeTyped;
+        MeasureStatus.Text = "Type a size, then press Enter or move the mouse: the symbol is redrawn at it";
     }
+
+    /// <summary>The symbol size boxes as they read now, and as the symbol under the cursor was last drawn at.</summary>
+    string SymbolSizeTyped => $"{CadInputFirst.Text}|{CadInputSecond.Text}";
+    string? _symbolSizeApplied;
 
     /// <summary>The sizes typed for the symbol being placed: kept for next time, and the symbol under the cursor redrawn at them. False if one isn't a size.</summary>
     bool ApplySymbolSize()
@@ -296,6 +301,7 @@ public partial class MainWindow
         if (both) _settings.SymbolDepths[key] = second!.Value;
         _settings.Save();
         if (AtSize(file, drawing) is { } symbol) MarkupLayer.ReplacePlacing(DxfPlacement.AsSymbol(symbol));
+        _symbolSizeApplied = SymbolSizeTyped;
         return true;
     }
 

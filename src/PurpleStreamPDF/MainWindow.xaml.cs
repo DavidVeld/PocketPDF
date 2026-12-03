@@ -87,10 +87,18 @@ public partial class MainWindow : Window
         // Focus the window rather than Keyboard.ClearFocus(): with nothing focused, keys (Delete, tool letters) reach no handler.
         MarkupLayer.PreviewMouseDown += (_, _) =>
         {
+            // Out of a box in the tool bar (line weight, text size…) too, so Esc and the tool letters work on the sheet again; not out of the sheet's own text editor.
+            if (Keyboard.FocusedElement is TextBox box && !CadInputBar.IsKeyboardFocusWithin && !MarkupLayer.IsAncestorOf(box)) Focus();
             if (!CadInputBar.IsKeyboardFocusWithin || MarkupLayer.IsPickingLength) return; // picking a length: the clicks are its points
             if (_sizingSymbol != null) ApplySymbolSize(); // a size typed, Enter not pressed: the click places it at that size
             Focus();
             _offsetBeforeTyping = null; // a click uses the distance typed: it stays
+        };
+        // A symbol's size typed, then the mouse moved on the sheet: as good as Enter.
+        MarkupLayer.PreviewMouseMove += (_, _) =>
+        {
+            if (_sizingSymbol == null || !CadInputBar.IsKeyboardFocusWithin || MarkupLayer.IsPickingLength || SymbolSizeTyped == _symbolSizeApplied) return;
+            if (ApplySymbolSize()) Focus();
         };
         MarkupLayer.PlacingEnded += () =>
         {
@@ -1053,13 +1061,13 @@ public partial class MainWindow : Window
         if (_sizingSymbol is { } sizing && e.Key is Key.Escape or Key.Enter)
         {
             e.Handled = true;
-            if (e.Key == Key.Escape) ShowSymbolSize(sizing, sizing.Drawing!); // the sizes as they were
-            else if (!ApplySymbolSize())
+            if (e.Key == Key.Enter && !ApplySymbolSize())
             {
                 MeasureStatus.Text = "Type a size, for example 100, 10 cm or 0.1 m";
                 return;
             }
             Focus();
+            if (e.Key == Key.Escape) EscapeCommand(); // the typed size and the placing both dropped
             return;
         }
         if (e.Key == Key.Escape)
@@ -1072,6 +1080,7 @@ public partial class MainWindow : Window
             (MarkupLayer.TypedFirstMm, MarkupLayer.TypedSecondMm) = (null, null);
             MarkupLayer.TypedTransform = null;
             Focus();
+            EscapeCommand(); // Esc ends the command, typing or not
             e.Handled = true;
             return;
         }
@@ -1362,6 +1371,23 @@ public partial class MainWindow : Window
         if (text.IsEmpty) NoticeStatus.Text = "No selectable text on this page (the text may be drawn as lines)";
     }
 
+    /// <summary>
+    /// Esc, as in CAD: drops whatever command is on (what is being drawn or placed, Move, Copy…, one waiting for a selection)
+    /// and goes back to the select arrow; with nothing on, it clears the selection. While a length is picked for a size box
+    /// it drops only the pick, and the command carries on.
+    /// </summary>
+    void EscapeCommand()
+    {
+        if (MarkupLayer.IsPickingLength)
+        {
+            MarkupLayer.HandleKey(Key.Escape);
+            return;
+        }
+        if (_transformAfterSelect != null) (_transformAfterSelect, NoticeStatus.Text) = (null, "");
+        MarkupLayer.HandleKey(Key.Escape); // the drawing in progress, or else the selection
+        if (MarkupLayer.Tool != MarkupTool.Select && SelectTool.IsEnabled) SelectTool.IsChecked = true; // OnToolChecked switches the tool
+    }
+
     void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (HandleAltKey(e)) return;
@@ -1431,11 +1457,16 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (_doc == null || Keyboard.FocusedElement is TextBox) return; // a TextBox has its own Ctrl+Z
-        if (_transformAfterSelect is { } waiting && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Enter or Key.Escape)
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None && _doc != null && Keyboard.FocusedElement is not (TextBox or ComboBoxItem or MenuItem))
         {
-            if (e.Key == Key.Escape) (_transformAfterSelect, NoticeStatus.Text) = (null, "");
-            else if (MarkupLayer.Selection.Count > 0) StartTransform(waiting);
+            EscapeCommand();
+            e.Handled = true;
+            return;
+        }
+        if (_doc == null || Keyboard.FocusedElement is TextBox) return; // a TextBox has its own Ctrl+Z
+        if (_transformAfterSelect is { } waiting && Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Enter)
+        {
+            if (MarkupLayer.Selection.Count > 0) StartTransform(waiting);
             else NoticeStatus.Text = "Nothing selected yet: select the markups, then press Enter. Esc cancels";
             e.Handled = true;
             return;
@@ -1490,13 +1521,6 @@ public partial class MainWindow : Window
         }
         if (MarkupLayer.HandleKey(e.Key)) // first: with the Select text tool, Ctrl+A and Ctrl+C are for the page text
         {
-            e.Handled = true;
-            return;
-        }
-        // As in CAD: Esc first drops what is being drawn (above), then goes back to the select arrow.
-        if (e.Key == Key.Escape && MarkupLayer.Tool != MarkupTool.Select && SelectTool.IsEnabled)
-        {
-            SelectTool.IsChecked = true; // OnToolChecked switches the tool
             e.Handled = true;
             return;
         }

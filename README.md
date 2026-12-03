@@ -83,8 +83,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *Bolts*: the Fixings section has hex bolts M8 to M39 (M8, M10, M12, M16, M20, M24, M27, M30, M33, M36, M39), sized
     to the standard hex bolt, nut and washer tables. *Bolt side* shows a bolt from the side, through a joint: washer and head
     above the joint's face (its insertion point, on the axis), the shank, then a washer, nut and three threads past it, the
-    head and nut seen across their corners. While it follows the cursor, its length under the head is typed in the Length box in the
-    status bar and Enter redraws it (100 to start with, remembered), so an M16x160 is the M16 with 160 typed. *Bolt top* shows the head from
+    head and nut seen across their corners. While it follows the cursor, its length is the gap between its two washers (the joint it clamps), typed in
+    the Length box in the status bar (100 to start with, remembered): Enter, or moving the mouse, redraws it. *Bolt top* shows the head from
     above with its chamfer circle and washer, placed with centre lines and no hatch.
   - *Screws*: also in Fixings, seen from the side with their thread drawn to the point, each with a length typed in the
     status bar while placing, like the bolts. *Screw*: general screws ø3.5 to ø12, a flat head 2d across, threaded from under the head
@@ -281,7 +281,7 @@ come.
 ### Drawing
 
 While drawing: **Shift** keeps lines straight across or up (CAD tools: steps of 0, 30, 45, 60, 90°),
-**Ctrl** places the point without snapping (CAD lines: straight across or up), **Esc** cancels, and again goes back to the select arrow. With a CAD tool on, just type a size: it goes into
+**Ctrl** places the point without snapping (CAD lines: straight across or up), **Esc** ends the command, whatever it is, and goes back to the select arrow. With a CAD tool on, just type a size: it goes into
 the boxes in the status bar, and Enter applies it.
 
 ### Commands
