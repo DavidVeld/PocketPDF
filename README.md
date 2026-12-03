@@ -19,7 +19,10 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Markups**: text, callouts, tags, clouds, pen, highlight, lines, rectangles and masks, in a choice of colour,
   line weight, line end and text size. Select, move, edit, copy and paste them, also between open documents.
 - **Fills**: any closed shape (rectangle, cloud or area, closed CAD polyline or circle) can be filled with a colour
-  as hatch, crosshatch or solid.
+  as hatch, crosshatch or solid. *Company colours* in the fill picker swaps its colours for the company's material
+  colours (existing structure, concrete, steel, timber…), read from `company-colours.txt` in
+  `%AppData%\PurpleStreamPDF` (written with the defaults the first time; one `#RRGGBB name` per line, edit it to change
+  them). *Standard colours* swaps back. No fill and Custom… are always there.
 - **Measuring**: set the sheet's scale (pick 1:50, 1:100… or calibrate on a known length), or take it from the
   sheet: a page with no scale set uses the "1:###" written furthest bottom right (NTS is skipped). The scale in the status
   bar is green once set, orange while only read off the sheet (confirm it from its menu), and red when there is none. Then measure

@@ -27,6 +27,8 @@ public sealed class AppSettings
     public bool ShowToolPalette { get; set; }
     /// <summary>With the palette switched on, whether its panel is open (View ▸ Tool palette).</summary>
     public bool ToolPaletteOpen { get; set; } = true;
+    /// <summary>The fill picker lists the company's colours (company-colours.txt) instead of its own.</summary>
+    public bool ShowCompanyFills { get; set; }
     /// <summary>The tool palette's width, as dragged at its left edge.</summary>
     public double ToolPaletteWidth { get; set; } = 220;
     /// <summary>A folder of DXF symbols on a shared drive, read only: the app never writes there. Null for none.</summary>

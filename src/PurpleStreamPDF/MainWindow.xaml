@@ -519,6 +519,9 @@
             <ComboBox x:Name="FillPicker" Width="136" SelectedIndex="0" SelectionChanged="OnFillChanged" Margin="4,0,0,0"
                       ToolTip="Fill colour of rectangles and masks. Changes the selected closed shapes too: rectangles, clouds and areas, closed CAD polylines and circles">
                 <ComboBoxItem Content="No fill" Tag="None" />
+                <!-- Swaps the colours below for the company's (company-colours.txt, next to the settings) and back. -->
+                <ComboBoxItem x:Name="FillSetItem" Content="Company colours" Tag="Company"
+                              ToolTip="List the company's fill colours, from company-colours.txt next to the settings (edit it to change them)" />
                 <ComboBoxItem Content="White fill" Tag="#FFFFFF" />
                 <ComboBoxItem Content="Yellow fill" Tag="#FFFF00" />
                 <ComboBoxItem Content="Red fill" Tag="#E53935" />

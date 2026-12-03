@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -43,6 +43,8 @@ public partial class MainWindow : Window
         FontPicker.SelectedItem = TextLayout.ScreenFontFamily;
         foreach (var item in ColorPicker.Items.OfType<ComboBoxItem>().Concat(FillPicker.Items.OfType<ComboBoxItem>()).Where(item => item.Tag is string tag && tag.StartsWith('#')))
             item.Content = ColorSwatch((string)item.Tag, (string)item.Content);
+        _standardFills = [.. FillColorItems];
+        if (_settings.ShowCompanyFills) ShowFillSet(company: true);
         RestoreWindowSettings();
         ShowRecentFiles();
         UpdateTitle(); // with the version
@@ -2588,7 +2590,7 @@ public partial class MainWindow : Window
             ColorPicker.SelectedItem = ColorPicker.Items.Cast<FrameworkElement>().First(item => (string)item.Tag == HighlightMarkup.DefaultColor);
         // A rectangle starts as an outline, a mask as a white box; the fill picker changes either.
         if (MarkupLayer.Tool is MarkupTool.Rectangle or MarkupTool.Mask)
-            SelectByTag(FillPicker, tag => tag == (MarkupLayer.Tool == MarkupTool.Mask ? RectangleMarkup.MaskFill : "None"));
+            PickFill(MarkupLayer.Tool == MarkupTool.Mask ? RectangleMarkup.MaskFill : null);
         RestoreToolStyle(); // the style it was last left in, over those starting ones
         // A tag points at a spot, so it has no area; a cloud is always clouded. The outline picked is the callout's.
         ShapePicker.IsEnabled = MarkupLayer.Tool != MarkupTool.Tag;
@@ -2628,7 +2630,7 @@ public partial class MainWindow : Window
     void ShowSelectedMarkupStyle()
     {
         if (MarkupLayer.SelectedMarkup is not { } markup) return;
-        if (markup is CadHatchMarkup filledHatch) SelectByTag(FillPicker, tag => string.Equals(tag, filledHatch.Color, StringComparison.OrdinalIgnoreCase));
+        if (markup is CadHatchMarkup filledHatch) PickFill(filledHatch.Color);
         else SelectByTag(ColorPicker, tag => string.Equals(tag, markup.Color, StringComparison.OrdinalIgnoreCase));
         SelectPoints(LineWidthPicker, markup.LineWidth);
         double? fontSize = markup switch
@@ -2645,7 +2647,7 @@ public partial class MainWindow : Window
         if (markup is CadHatchMarkup hatch) SelectByTag(HatchPicker, tag => tag == hatch.Pattern.ToString());
         if (markup is IFillable { CanFill: true } shape)
         {
-            SelectByTag(FillPicker, tag => string.Equals(tag, shape.FillColor ?? "None", StringComparison.OrdinalIgnoreCase));
+            PickFill(shape.FillColor);
             if (shape.FillColor != null) SelectByTag(HatchPicker, tag => tag == shape.FillPattern.ToString());
         }
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
@@ -2715,9 +2717,70 @@ public partial class MainWindow : Window
         FontPicker.IsEnabled = MarkupLayer.Tool is MarkupTool.Text or MarkupTool.Callout or MarkupTool.Tag or MarkupTool.Measure
             || MarkupLayer.Selection.Any(MarkupCanvas.TakesFont);
 
+    /// <summary>The fill picker's colours: between Company / Standard colours and Custom….</summary>
+    List<ComboBoxItem> FillColorItems => [.. FillPicker.Items.OfType<ComboBoxItem>().Skip(FillPicker.Items.IndexOf(FillSetItem) + 1).TakeWhile(item => item != CustomFillItem)];
+
+    List<ComboBoxItem> _standardFills = []; // the picker's own colours, kept while the company's are listed
+    bool _switchingFills; // the fill picker's colours are being swapped: what it selects meanwhile changes nothing
+
+    static readonly string CompanyColoursPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PurpleStreamPDF", "company-colours.txt");
+
+    /// <summary>
+    /// Lists the company's colours in the fill picker, read afresh from company-colours.txt (written with the material key's
+    /// colours if missing), or the picker's own again. No fill and Custom… stay; the fill in use stays picked.
+    /// </summary>
+    void ShowFillSet(bool company)
+    {
+        List<ComboBoxItem> colors = _standardFills;
+        if (company)
+        {
+            try
+            {
+                if (!File.Exists(CompanyColoursPath))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(CompanyColoursPath)!);
+                    File.WriteAllText(CompanyColoursPath, CompanyColours.DefaultText);
+                }
+                colors = [.. CompanyColours.Parse(File.ReadAllText(CompanyColoursPath)).Select(color => new ComboBoxItem { Tag = color.Hex, Content = ColorSwatch(color.Hex, color.Name) })];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                NoticeStatus.Text = $"Company colours can't be read: {ex.Message}";
+                PickCurrentFill(); // the colours listed stay
+                return;
+            }
+            if (colors.Count == 0) NoticeStatus.Text = $"No colours in {CompanyColoursPath}: one per line, #RRGGBB then its name";
+        }
+        _switchingFills = true;
+        foreach (var item in FillColorItems) FillPicker.Items.Remove(item);
+        foreach (var item in colors) FillPicker.Items.Insert(FillPicker.Items.IndexOf(CustomFillItem), item);
+        _switchingFills = false;
+        (FillSetItem.Content, FillSetItem.Tag) = company ? ("Standard colours", "Standard") : ("Company colours", "Company");
+        FillSetItem.ToolTip = company ? $"Back to the standard fill colours. The company's are in {CompanyColoursPath}" : $"List the company's fill colours, from {CompanyColoursPath} (edit it to change them)";
+        PickCurrentFill();
+        _settings.ShowCompanyFills = company;
+        _settings.Save();
+
+        void PickCurrentFill()
+        {
+            _switchingFills = true;
+            FillPicker.SelectedItem = MarkupLayer.CurrentFill is { } fill ? ColorItem(FillPicker, CustomFillItem, fill) : FillPicker.Items[0];
+            _switchingFills = false;
+        }
+    }
+
     void OnFillChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MarkupLayer == null) return; // fires while the window is still loading
+        if (MarkupLayer == null || _switchingFills) return; // fires while the window is still loading
+        if (FillPicker.SelectedItem == FillSetItem)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                ShowFillSet(company: (string)FillSetItem.Tag == "Company");
+                FillPicker.IsDropDownOpen = true; // open on the colours just listed
+            });
+            return;
+        }
         if (FillPicker.SelectedItem == CustomFillItem)
         {
             var previous = e.RemovedItems.Count > 0 ? e.RemovedItems[0]! : FillPicker.Items[0];
@@ -2774,6 +2837,9 @@ public partial class MainWindow : Window
             new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center },
         },
     };
+
+    /// <summary>Shows <paramref name="hex"/> (null: No fill) in the fill picker, added if the colours listed don't have it.</summary>
+    void PickFill(string? hex) => FillPicker.SelectedItem = hex is null or "None" ? FillPicker.Items[0] : ColorItem(FillPicker, CustomFillItem, hex);
 
     static void SelectByTag(ComboBox picker, Func<string, bool> matches)
     {
