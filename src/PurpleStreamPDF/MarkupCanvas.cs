@@ -1302,8 +1302,10 @@ public sealed partial class MarkupCanvas : Canvas
         _picks = null;
         _onPicked = null;
         _pickSnaps = null;
+        bool placing = _placing != null;
         _placing = null;
         EndTransform();
+        if (placing) PlacingEnded?.Invoke();
     }
 
     enum PickPreview { Dimension, Rectangle, Line, LineWork }
@@ -1315,10 +1317,21 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     public void StartPlacing(DxfDrawing drawing, string? color = null)
     {
-        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(drawing, points[0], _placingTurns, color)));
+        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(_placing ?? drawing, points[0], _placingTurns, color)));
         (_placing, _placingTurns, _placingColor) = (drawing, 0, color); // after StartPicking, which drops whatever was being drawn
         RedrawOverlay();
     }
+
+    /// <summary>The line work being placed redrawn (a symbol at a new length): it keeps following the cursor, turned as it was.</summary>
+    public void ReplacePlacing(DxfDrawing drawing)
+    {
+        if (_placing == null) return;
+        _placing = drawing;
+        RedrawOverlay();
+    }
+
+    /// <summary>Placing has ended: placed, cancelled, or dropped for another tool.</summary>
+    public event Action? PlacingEnded;
 
     /// <summary>Places DXF line work with its 0,0 at <paramref name="at"/>, unturned (a symbol dropped on the page): selected, one undo step.</summary>
     public void PlaceLineWork(DxfDrawing drawing, ViewPoint at, string? color = null)

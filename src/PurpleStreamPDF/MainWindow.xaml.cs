@@ -88,8 +88,15 @@ public partial class MainWindow : Window
         MarkupLayer.PreviewMouseDown += (_, _) =>
         {
             if (!CadInputBar.IsKeyboardFocusWithin) return;
+            if (_sizingSymbol != null) ApplySymbolSize(); // a size typed, Enter not pressed: the click places it at that size
             Focus();
             _offsetBeforeTyping = null; // a click uses the distance typed: it stays
+        };
+        MarkupLayer.PlacingEnded += () =>
+        {
+            if (_sizingSymbol == null) return;
+            _sizingSymbol = null;
+            ShowCadInput(MarkupLayer.Tool); // the status bar as the tool has it
         };
         Loaded += (_, _) =>
         {
@@ -909,6 +916,7 @@ public partial class MainWindow : Window
         CadInputLabel.Visibility = circle ? Visibility.Collapsed : Visibility.Visible;
         CadInputLabel.Text = line ? "Length" : rectangle ? "Width" : "Offset";
         CadInputSecondLabel.Visibility = CadInputSecond.Visibility = rectangle ? Visibility.Visible : Visibility.Collapsed;
+        CadInputSecondLabel.Text = "× length"; // a symbol's Depth while placing (ShowSymbolSize)
         CadInputFirst.Text = offset ? FormatMm(MarkupLayer.OffsetDistanceMm) : "";
         CadInputSecond.Text = "";
         CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
@@ -1020,6 +1028,18 @@ public partial class MainWindow : Window
     /// <summary>Enter applies the typed size (in a rectangle's width, Enter or Tab moves on to an empty height first); Esc drops it.</summary>
     void OnCadInputKeyDown(object sender, KeyEventArgs e)
     {
+        if (_sizingSymbol is { } sizing && e.Key is Key.Escape or Key.Enter)
+        {
+            e.Handled = true;
+            if (e.Key == Key.Escape) ShowSymbolSize(sizing, sizing.Drawing!); // the sizes as they were
+            else if (!ApplySymbolSize())
+            {
+                MeasureStatus.Text = "Type a size, for example 100, 10 cm or 0.1 m";
+                return;
+            }
+            Focus();
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             if (MarkupLayer.Tool == MarkupTool.CadOffset)
@@ -1421,7 +1441,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.R or Key.Space && MarkupLayer.TurnPlacing()) // before R picks the rectangle tool
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.R or Key.Space && !CadInputBar.IsKeyboardFocusWithin && MarkupLayer.TurnPlacing()) // before R picks the rectangle tool; not while typing a size ("10 cm")
         {
             e.Handled = true;
             return;

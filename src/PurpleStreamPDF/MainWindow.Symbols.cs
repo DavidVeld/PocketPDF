@@ -116,7 +116,7 @@ public partial class MainWindow
     /// <summary>
     /// A folder of symbols as one row, like any other: the picked symbol, with a small button at the row's right end
     /// that lists them all. Picking one carries it onto the page and makes it the tile's symbol, remembered for next time,
-    /// so a click on the tile places it again. Symbols with a length (bolts) or depth (an opaque break line) get a box for each under the row.
+    /// so a click on the tile places it again. A length (bolts) or depth (an opaque break line) is typed in the status bar while placing.
     /// </summary>
     FrameworkElement SymbolGroupTile(string section, SymbolGroup group)
     {
@@ -154,25 +154,9 @@ public partial class MainWindow
             menu.Items.Add(item);
         }
         Show(group.Files.FirstOrDefault(file => file.Name == _settings.SymbolPicks.GetValueOrDefault(key)) ?? group.Files[0]);
-        if (group.Files.Select(file => file.Drawing).FirstOrDefault(drawing => drawing?.Length != null || drawing?.Depth != null) is not { } sized) return tile;
-        foreach (var file in group.Files) _symbolLengthKeys[file.Path] = key;
-        var panel = new StackPanel { Children = { tile } };
-        if (sized.Length is { } length) panel.Children.Add(SizeBox("Length", length, _settings.SymbolLengths));
-        if (sized.Depth is { } depth) panel.Children.Add(SizeBox("Depth", depth, _settings.SymbolDepths));
-        return panel;
-
-        // A box for a length or depth under the row, kept in the settings for next time.
-        StackPanel SizeBox(string what, double start, Dictionary<string, double> kept)
-        {
-            var box = new TextBox { Width = 70, Text = kept.GetValueOrDefault(key, start).ToString(), ToolTip = $"The {what.ToLowerInvariant()} of each {group.Name} placed from this row, in mm" };
-            box.LostFocus += (_, _) =>
-            {
-                if (double.TryParse(box.Text, out var typed) && typed > 0) { kept[key] = typed; _settings.Save(); }
-                else box.Text = kept.GetValueOrDefault(key, start).ToString(); // not a size: back to the one in use
-            };
-            var label = new TextBlock { Text = $"{what} (mm)", Width = 80, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 0, 0) }; // in line with the row's name
-            return new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4), Children = { label, box } };
-        }
+        if (group.Files.Any(file => file.Drawing is { Length: not null } or { Depth: not null }))
+            foreach (var file in group.Files) _symbolLengthKeys[file.Path] = key; // its sizes are typed in the status bar while placing (ShowSymbolSize)
+        return tile;
     }
 
     /// <summary>The symbol as it is placed: a script's symbol with a length or depth redrawn at the ones set under its tile. Null if the script can't be read now.</summary>
@@ -275,6 +259,43 @@ public partial class MainWindow
             return;
         }
         StartPlacing(DxfPlacement.AsSymbol(symbol), $"Click to place {name}: R or Space turns it 90°, Esc cancels.", SymbolColor);
+        ShowSymbolSize(file, drawn);
+    }
+
+    /// <summary>The symbol being placed, while its length or depth can be typed in the status bar. Null otherwise.</summary>
+    SymbolFile? _sizingSymbol;
+
+    /// <summary>A symbol with a length or depth: boxes for them in the status bar while it follows the cursor, with the sizes last used.</summary>
+    void ShowSymbolSize(SymbolFile file, DxfDrawing drawing)
+    {
+        if (!_symbolLengthKeys.TryGetValue(file.Path, out var key) || (drawing.Length, drawing.Depth) is (null, null)) return;
+        _sizingSymbol = file;
+        CadInputBar.Visibility = Visibility.Visible;
+        CadCircleSizeKind.Visibility = Visibility.Collapsed;
+        CadInputLabel.Visibility = Visibility.Visible;
+        CadInputLabel.Text = drawing.Length != null ? "Length" : "Depth";
+        CadInputFirst.Text = FormatMm(drawing.Length is { } length ? _settings.SymbolLengths.GetValueOrDefault(key, length) : _settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value));
+        bool both = drawing is { Length: not null, Depth: not null };
+        CadInputSecondLabel.Visibility = CadInputSecond.Visibility = both ? Visibility.Visible : Visibility.Collapsed;
+        CadInputSecondLabel.Text = "Depth";
+        CadInputSecond.Text = both ? FormatMm(_settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value)) : "";
+        CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
+        MeasureStatus.Text = "Type a size and press Enter: the symbol is redrawn at it";
+    }
+
+    /// <summary>The sizes typed for the symbol being placed: kept for next time, and the symbol under the cursor redrawn at them. False if one isn't a size.</summary>
+    bool ApplySymbolSize()
+    {
+        if (_sizingSymbol is not { Drawing: { } drawing } file || !_symbolLengthKeys.TryGetValue(file.Path, out var key)) return false;
+        double? first = DrawingScale.ParseLengthMm(CadInputFirst.Text), second = DrawingScale.ParseLengthMm(CadInputSecond.Text);
+        bool both = drawing is { Length: not null, Depth: not null };
+        if (first is not > 0 || (both && second is not > 0)) return false;
+        if (drawing.Length != null) _settings.SymbolLengths[key] = first.Value;
+        else _settings.SymbolDepths[key] = first.Value;
+        if (both) _settings.SymbolDepths[key] = second!.Value;
+        _settings.Save();
+        if (AtSize(file, drawing) is { } symbol) MarkupLayer.ReplacePlacing(DxfPlacement.AsSymbol(symbol));
+        return true;
     }
 
     /// <summary>A symbol dragged from the palette: placed where it was let go on the page, unturned. False if the drop wasn't a symbol.</summary>

@@ -82,24 +82,24 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *Bolts*: the Fixings section has hex bolts M8 to M39 (M8, M10, M12, M16, M20, M24, M27, M30, M33, M36, M39), sized
     to the standard hex bolt, nut and washer tables. *Bolt side* shows a bolt from the side, through a joint: washer and head
     above the joint's face (its insertion point, on the axis), the shank, then a washer, nut and three threads past it, the
-    head and nut seen across their corners. Its length under the head is set in the Length (mm) box under the row (100 to
-    start with, remembered) before placing, so an M16x160 is the M16 with 160 in the box. *Bolt top* shows the head from
+    head and nut seen across their corners. While it follows the cursor, its length under the head is typed in the Length box in the
+    status bar and Enter redraws it (100 to start with, remembered), so an M16x160 is the M16 with 160 typed. *Bolt top* shows the head from
     above with its chamfer circle and washer, placed with centre lines and no hatch.
-  - *Screws*: also in Fixings, seen from the side with their thread drawn to the point, each with a Length (mm) box under
-    its row like the bolts. *Screw*: general screws ø3.5 to ø12, a flat head 2d across, threaded from under the head
+  - *Screws*: also in Fixings, seen from the side with their thread drawn to the point, each with a length typed in the
+    status bar while placing, like the bolts. *Screw*: general screws ø3.5 to ø12, a flat head 2d across, threaded from under the head
     (60 mm to start with). *Coach screw*: ø6 to ø20, hex head on a washer, plain shank, then the thread over the lower
     60% (100 mm to start with). Both are inserted at the face of the timber under the head (or washer), on the axis.
   - *Shear studs*: also in Fixings, headed studs ø16, ø19, ø22 and ø25 seen from the side, sized to the standard
-    headed stud tables, inserted at the base on the axis (the top of the flange). The Length (mm) box under the row is
-    the height after welding (100 to start with), so a 19x125 stud is the ø19 with 125 in the box.
+    headed stud tables, inserted at the base on the axis (the top of the flange). The length typed while placing is
+    the height after welding (100 to start with), so a 19x125 stud is the ø19 with 125 typed.
   - *Resin anchors*: also in Fixings, M8 to M30 (M8, M10, M12, M16, M20, M24, M30) seen from the side: the threaded rod
     set into the concrete down to its chisel point, a washer and nut on the surface and the rod's end standing above
-    the nut, inserted on the axis at the concrete surface. The Length (mm) box under the row is the embedment depth,
+    the nut, inserted on the axis at the concrete surface. The length typed while placing is the embedment depth,
     point included (125 to start with).
   - *Opaque break line*: the Masks section has a break line over a white mask that blanks out the drawing beyond the
-    break, the mask following the zigzag along its top. It is drawn in real mm at the sheet's scale: the Length (mm) box
-    under the row is the break line's length (600 to start with; the zigzag grows with it and the line runs a twentieth
-    of it past each side of the mask) and the Depth (mm) box how far the mask reaches below it (300). The insertion
+    break, the mask following the zigzag along its top. It is drawn in real mm at the sheet's scale: the Length typed in the
+    status bar while placing is the break line's length (600 to start with; the zigzag grows with it and the line runs a twentieth
+    of it past each side of the mask) and the Depth beside it how far the mask reaches below it (300). The insertion
     point is the middle of the zigzag; R turns it to blank out another side. Like the Mask tool, it only covers: what's
     under it is still in the file.
   - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
@@ -112,7 +112,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     run once per size. Any number can be a sum of the size's numbers, without spaces (`b/2-tw`); `#` starts a comment.
     A `paper` line makes the numbers mm on paper instead of real mm, an `asdrawn` line places the symbol without
     the hatch and centre lines a section gets, and `nohatch` without just the hatch. A `length 100` line gives the
-    symbol a length `L` (100 unless the Length box under its row says otherwise) to draw with, as the bolts do, a
+    symbol a length `L` (100 unless another length was typed while placing it) to draw with, as the bolts do, a
     `depth 300` line a depth `D` the same way, `mask` closes the line and fills and outlines it white, and
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
     this way.
