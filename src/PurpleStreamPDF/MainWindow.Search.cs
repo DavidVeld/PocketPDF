@@ -86,7 +86,6 @@ public partial class MainWindow
                 string text = markup switch
                 {
                     TextMarkup textMarkup => textMarkup.Text,
-                    CalloutMarkup callout => callout.Text,
                     CloudMarkup cloud => cloud.Text,
                     _ => "",
                 };

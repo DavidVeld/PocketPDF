@@ -160,6 +160,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Align left, centre, right | AL, AC, AR | Two or more selected markups: their left edges, middles or right edges line up on those of all of them together. One undo step. |
 | Align top, middle, bottom | AT, AM, AB | The same, up and down. |
 | Distribute horizontally, vertically | DH, DV | Three or more selected markups: equal gaps between them, side to side or top to bottom. The outermost two stay put. |
+| Remove leader | RL | The selected text loses its leader and keeps its box. |
 | Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | TX | Click to place text, or drag a box for it to wrap in. |
 | Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
@@ -214,7 +215,7 @@ its tool's.
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
-| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically |
+| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Remove leader |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
@@ -317,8 +318,15 @@ the boxes in the status bar, and Enter applies it.
 - **Select tool**: click to select, drag a window over empty space to select what it touches, Shift+click to
   add or remove, drag to move, double-click to edit text. Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
-  adds a corner, Ctrl+click a corner removes it. A selected text box shows its box with a grip on the corner:
-  drag it to resize the box, and the text wraps to the new width.
+  adds a corner, Ctrl+click a corner removes it.
+- **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles
+  of its sides. Selected, the box shows dotted with those points. Drag one out to give the text a leader to wherever
+  you drop it (text with a leader is a tag). A leader starts at one of the eight points (drag its start to
+  another), and has a break point in its middle: it is straight until you drag the break point, which bends it
+  there (Ctrl+click it to straighten the leader again). Dragging the text, or lining it up with Align, moves only the
+  box: the break point and the end stay on what the leader points at. Move, Copy, Rotate and Mirror take the leader
+  along. Remove leader (RL) takes it off again. The small grip just off the box's bottom-right corner resizes it,
+  and the text wraps to the new width.
 - **Bring to front, Bring forward, Send backward, Send to back**: change which of the selected markups lie over
   which, one step at a time or all the way. Placed sheets stay under markups, and hatches under the rest. The saved
   file keeps the order, so other viewers stack them the same way.

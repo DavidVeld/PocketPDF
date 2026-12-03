@@ -102,46 +102,47 @@ public abstract class Markup
     protected virtual void CopyLists() { }
 }
 
+/// <summary>
+/// Text in a box, its border shown or not. Any text can have a leader: from one of the box's eight points (its corners
+/// and the middles of its sides) through a break point to what it points at. Text with a leader and no border is a tag.
+/// </summary>
 public sealed class TextMarkup : Markup
 {
-    /// <summary>Top-left corner of the text as the user sees it.</summary>
+    /// <summary>Top-left corner of the box as the user sees it.</summary>
     public PdfPoint TextPosition { get; set; }
     public string Text { get; set; } = "";
     public double FontSize { get; set; } = 12;
     /// <summary>
-    /// The box the text was typed into, dragged with the Text tool, in points; null for text placed with a click. The text
-    /// wraps to its width (as line breaks), and the box shows, dotted, while the text is typed or edited.
+    /// The box's size, dragged with the Text tool or its resize grip, in points; null for a box that fits the text. The text
+    /// wraps to its width (as line breaks).
     /// </summary>
     public double? BoxWidth { get; set; }
     public double? BoxHeight { get; set; }
     /// <summary>How its lines line up: on their left ends, their right ends or their middles.</summary>
     public TextAlign Align { get; set; }
+    /// <summary>A border round the box, padded off the text.</summary>
+    public bool HasBorder { get; set; }
 
-    public override void Map(Func<PdfPoint, PdfPoint> map) => TextPosition = map(TextPosition);
+    /// <summary>Where the leader points; null for text without a leader.</summary>
+    public PdfPoint? ArrowTip { get; set; }
+    /// <summary>The leader's break point, which stays put when the text moves; null for a straight leader.</summary>
+    public PdfPoint? Knee { get; set; }
+    /// <summary>Which of the box's points the leader starts at, see <see cref="LabelGeometry.BoxPoints"/>.</summary>
+    public int LeaderStart { get; set; }
+    public LineEnding Ending { get; set; } = LineEnding.Arrow;
+
+    public override void Map(Func<PdfPoint, PdfPoint> map)
+    {
+        TextPosition = map(TextPosition);
+        if (ArrowTip is { } tip) ArrowTip = map(tip);
+        if (Knee is { } knee) Knee = map(knee);
+    }
 }
 
 public enum TextAlign { Left, Right, Center }
 
 /// <summary>How a leader or line ends: a filled arrow head, a filled dot, plainly, or an oblique drafting tick.</summary>
 public enum LineEnding { Arrow, Dot, None, Tick }
-
-/// <summary>A label with a leader line, ending in an arrow, a dot or nothing. A callout has a box round the text; a tag has none.</summary>
-public sealed class CalloutMarkup : Markup
-{
-    public PdfPoint ArrowTip { get; set; }
-    /// <summary>Top-left corner of the label box as the user sees it.</summary>
-    public PdfPoint TextPosition { get; set; }
-    public string Text { get; set; } = "";
-    public double FontSize { get; set; } = 12;
-    public bool HasBorder { get; set; } = true;
-    public LineEnding Ending { get; set; } = LineEnding.Arrow;
-
-    public override void Map(Func<PdfPoint, PdfPoint> map)
-    {
-        ArrowTip = map(ArrowTip);
-        TextPosition = map(TextPosition);
-    }
-}
 
 /// <summary>A freehand highlighter stroke, see-through so the drawing underneath stays readable.</summary>
 public sealed class HighlightMarkup : Markup

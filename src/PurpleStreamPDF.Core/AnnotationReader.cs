@@ -120,26 +120,27 @@ static partial class AnnotationReader
         string color = FillColorIn(defaultAppearance) ?? ColorOf(annotation) ?? "#E53935";
         var textBox = page.ToView(TextBox(annotation));
 
-        if (annotation.Elements.GetName("/IT") == "/FreeTextCallout" && annotation.Elements.GetObject("/CL") is PdfArray calloutLine)
-        {
-            bool hasBorder = !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey);
-            double lineWidth = LineWidthOf(annotation);
-            return new CalloutMarkup
-            {
-                ArrowTip = new PdfPoint(calloutLine.Elements.GetReal(0), calloutLine.Elements.GetReal(1)),
-                TextPosition = page.ToPdf(textBox.TopLeft),
-                Text = WrappedToBox(annotation, text, fontSize, textBox.Width - 2 * LabelGeometry.TextInset(hasBorder, lineWidth)),
-                FontSize = fontSize, Color = color, LineWidth = lineWidth, HasBorder = hasBorder,
-                Ending = annotation.Elements.GetName("/LE") is "" ? LineEnding.Arrow : EndingOf(annotation.Elements.GetName("/LE")), // as before: no /LE read as an arrow
-            };
-        }
+        var calloutLine = annotation.Elements.GetName("/IT") == "/FreeTextCallout" && annotation.Elements.GetObject("/CL") is PdfArray { Elements.Count: 4 or 6 } line
+            ? Enumerable.Range(0, line.Elements.Count / 2).Select(i => new PdfPoint(line.Elements.GetReal(2 * i), line.Elements.GetReal(2 * i + 1))).ToList()
+            : null;
+        // A callout another viewer wrote has a box unless marked otherwise; text without a leader has one only when marked.
+        bool hasBorder = annotation.Elements.ContainsKey(AnnotationWriter.BorderKey) || (calloutLine != null && !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey));
+        double lineWidth = LineWidthOf(annotation);
         var label = new TextMarkup
         {
-            TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width), FontSize = fontSize, Color = color,
+            TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width - 2 * LabelGeometry.TextInset(hasBorder, lineWidth)),
+            FontSize = fontSize, Color = color, LineWidth = lineWidth, HasBorder = hasBorder,
             Align = annotation.Elements.GetInteger("/Q") switch { 1 => TextAlign.Center, 2 => TextAlign.Right, _ => TextAlign.Left },
         };
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
+        if (calloutLine != null)
+        {
+            label.ArrowTip = calloutLine[0];
+            if (calloutLine.Count == 3) label.Knee = calloutLine[1];
+            label.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(label, page), page.ToView(calloutLine[^1])); // where it left the box
+            label.Ending = annotation.Elements.GetName("/LE") is "" ? LineEnding.Arrow : EndingOf(annotation.Elements.GetName("/LE")); // as before: no /LE read as an arrow
+        }
         return label;
     }
 

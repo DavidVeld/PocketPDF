@@ -103,10 +103,10 @@ public class MarkupTransformTests
         Assert.Equal(new ViewPoint(110, 10), Rounded(page.ToView(line.Points[0])));
         Assert.Equal(new ViewPoint(120, 30), Rounded(page.ToView(line.Points[1])));
 
-        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(40, 10)), Text = "Wall", BoxWidth = 20, BoxHeight = 10 };
+        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(40, 10)), Text = "Wall", BoxWidth = 30, BoxHeight = 10 };
         text.Map(MarkupTransform.Reflection(page, a, b));
         MarkupTransform.AfterMirror(text, page, a, b);
-        Assert.Equal(new ViewPoint(140, 10), Rounded(page.ToView(text.TextPosition))); // box 40-60 lands on 140-160, not 120-140
+        Assert.Equal(new ViewPoint(130, 10), Rounded(page.ToView(text.TextPosition))); // box 40-70 lands on 130-160, not 110-140
 
         var dimension = new CadDimensionMarkup { Offset = 5 };
         MarkupTransform.AfterMirror(dimension, page, a, b);

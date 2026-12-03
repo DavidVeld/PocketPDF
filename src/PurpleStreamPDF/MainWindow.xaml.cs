@@ -71,6 +71,7 @@ public partial class MainWindow : Window
             AlignToLeftButton.IsEnabled = AlignToCentreButton.IsEnabled = AlignToRightButton.IsEnabled = AlignToTopButton.IsEnabled
                 = AlignToMiddleButton.IsEnabled = AlignToBottomButton.IsEnabled = MarkupLayer.Selection.Count > 1;
             SpreadAcrossButton.IsEnabled = SpreadDownButton.IsEnabled = MarkupLayer.Selection.Count > 2;
+            RemoveLeaderButton.IsEnabled = MarkupLayer.Selection.Any(markup => markup is TextMarkup); // a leader may be dragged out while selected
         };
         LoadShortcuts();
         _keyPause.Tick += OnShortcutPause;
@@ -1147,6 +1148,8 @@ public partial class MainWindow : Window
 
     void OnAlignMarkups(object sender, RoutedEventArgs e) => MarkupLayer.Align(Enum.Parse<Alignment>((string)((FrameworkElement)sender).Tag));
 
+    void OnRemoveLeaders(object sender, RoutedEventArgs e) => MarkupLayer.RemoveLeaders();
+
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
 
@@ -2131,7 +2134,8 @@ public partial class MainWindow : Window
         }
         string kind = markup.GetType().Name.Replace("Markup", "") switch
         {
-            "Callout" when markup is CalloutMarkup { HasBorder: false } => "Tag",
+            "Text" when markup is TextMarkup { ArrowTip: not null, HasBorder: false } => "Tag",
+            "Text" when markup is TextMarkup { ArrowTip: not null } => "Text with leader",
             "Cloud" when markup is CloudMarkup { TextPosition: not null } => "Callout",
             var name when name.StartsWith("Cad") => $"CAD {name[3..].ToLowerInvariant()}",
             var name => name,
@@ -2635,12 +2639,12 @@ public partial class MainWindow : Window
         SelectPoints(LineWidthPicker, markup.LineWidth);
         double? fontSize = markup switch
         {
-            TextMarkup text => text.FontSize, CalloutMarkup callout => callout.FontSize, CloudMarkup { TextPosition: not null } cloud => cloud.FontSize, _ => null,
+            TextMarkup text => text.FontSize, CloudMarkup { TextPosition: not null } cloud => cloud.FontSize, _ => null,
         };
         if (fontSize is { } size) SelectPoints(FontSizePicker, size);
         LineEnding? ending = markup switch
         {
-            CalloutMarkup callout => callout.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
+            TextMarkup { ArrowTip: not null } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
             CadDimensionMarkup dimension => dimension.Ending, _ => null,
         };
         if (markup is CloudMarkup area) SelectByTag(LineStylePicker, tag => tag == area.Style.ToString());

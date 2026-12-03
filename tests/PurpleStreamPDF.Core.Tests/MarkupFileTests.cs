@@ -9,7 +9,7 @@ public class MarkupFileTests
         [RotatedPage] =
         [
             new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Center },
-            new CalloutMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas" },
+            new TextMarkup { ArrowTip = new(300, 200), Knee = new(350, 260), LeaderStart = 6, TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
         ],
@@ -31,6 +31,25 @@ public class MarkupFileTests
             Assert.Equal(original[pageIndex].Count, reloaded[pageIndex].Count);
             for (int i = 0; i < original[pageIndex].Count; i++) AssertSameMarkup(original[pageIndex][i], reloaded[pageIndex][i]);
         }
+    }
+
+    [Fact]
+    public void Text_keeps_its_border_with_or_without_a_leader()
+    {
+        using var source = TestPdf.Create();
+        using var saved = new TestPdf();
+        List<Markup> original =
+        [
+            new TextMarkup { TextPosition = new(100, 500), Text = "Boxed note", HasBorder = true, BoxWidth = 90, BoxHeight = 30 },
+            new TextMarkup { TextPosition = new(100, 400), Text = "Plain note" },
+            new TextMarkup { TextPosition = new(300, 400), Text = "Tag", ArrowTip = new(250, 300), LeaderStart = 5 },
+        ];
+        var loaded = MarkupFile.Load(source.FilePath);
+        loaded.MarkupsByPage[PlainPage].AddRange(original);
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, saved.FilePath);
+
+        var reloaded = MarkupFile.Load(saved.FilePath).MarkupsByPage[PlainPage].TakeLast(3).ToList();
+        for (int i = 0; i < original.Count; i++) AssertSameMarkup(original[i], reloaded[i]);
     }
 
     [Fact]
@@ -128,7 +147,7 @@ public class MarkupFileTests
 
         Assert.Equal(["/Square", "/Ink", "/Ink", "/Polygon", "/FreeText", "/FreeText", "/Line"], TestPdf.AnnotationSubtypes(File.ReadAllBytes(second.FilePath), RotatedPage));
         var reloaded = MarkupFile.Load(second.FilePath).MarkupsByPage[RotatedPage];
-        Assert.Equal([typeof(HighlightMarkup), typeof(CloudMarkup), typeof(CalloutMarkup), typeof(TextMarkup), typeof(LineMarkup)], reloaded.Select(markup => markup.GetType()).TakeLast(5));
+        Assert.Equal([typeof(HighlightMarkup), typeof(CloudMarkup), typeof(TextMarkup), typeof(TextMarkup), typeof(LineMarkup)], reloaded.Select(markup => markup.GetType()).TakeLast(5));
     }
 
     [Fact]
@@ -145,7 +164,7 @@ public class MarkupFileTests
 
         // Move the text, delete the cloud: both are now drawn by the markup layer, so the page hides the file's versions.
         var rotatedPageMarkups = loaded.MarkupsByPage[RotatedPage];
-        rotatedPageMarkups.OfType<TextMarkup>().Single().MoveBy(5, 5);
+        rotatedPageMarkups.OfType<TextMarkup>().Single(text => text.ArrowTip == null).MoveBy(5, 5);
         rotatedPageMarkups.Remove(rotatedPageMarkups.OfType<CloudMarkup>().Single());
         var renderBytes = MarkupFile.RenderBytes(loaded, MarkupFile.AnnotationsToHide(loaded));
 
@@ -161,7 +180,7 @@ public class MarkupFileTests
         using var saved = new TestPdf();
         List<Markup> original =
         [
-            new CalloutMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Tag", HasBorder = false, Ending = LineEnding.None },
+            new TextMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Tag", Ending = LineEnding.None, LeaderStart = 7 },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180)], TextPosition = new(300, 120), Text = "Cloud tag", FontSize = 10, Ending = LineEnding.Dot },
             new PenMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#000000", LineWidth = 2 },
             new LineMarkup { Start = new(140, 260), End = new(240, 280), Ending = LineEnding.Arrow, LineWidth = 3 },
@@ -265,17 +284,16 @@ public class MarkupFileTests
                 Assert.Equal(text.FontSize, actualText.FontSize);
                 Assert.Equal((text.BoxWidth, text.BoxHeight), (actualText.BoxWidth, actualText.BoxHeight));
                 Assert.Equal(text.Align, actualText.Align);
+                Assert.Equal(text.LineWidth, actualText.LineWidth);
+                Assert.Equal(text.HasBorder, actualText.HasBorder);
                 AssertClose(text.TextPosition, actualText.TextPosition);
-                break;
-            case CalloutMarkup callout:
-                var actualCallout = (CalloutMarkup)actual;
-                Assert.Equal(callout.Text, actualCallout.Text);
-                Assert.Equal(callout.FontSize, actualCallout.FontSize);
-                Assert.Equal(callout.LineWidth, actualCallout.LineWidth);
-                Assert.Equal(callout.HasBorder, actualCallout.HasBorder);
-                Assert.Equal(callout.Ending, actualCallout.Ending);
-                AssertClose(callout.ArrowTip, actualCallout.ArrowTip);
-                AssertClose(callout.TextPosition, actualCallout.TextPosition);
+                Assert.Equal((text.ArrowTip.HasValue, text.Knee.HasValue), (actualText.ArrowTip.HasValue, actualText.Knee.HasValue));
+                if (text.ArrowTip is { } tip)
+                {
+                    AssertClose(tip, actualText.ArrowTip!.Value);
+                    Assert.Equal((text.LeaderStart, text.Ending), (actualText.LeaderStart, actualText.Ending));
+                }
+                if (text.Knee is { } knee) AssertClose(knee, actualText.Knee!.Value);
                 break;
             case HighlightMarkup highlight:
                 var actualHighlight = (HighlightMarkup)actual;

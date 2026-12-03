@@ -10,6 +10,9 @@ static class AnnotationWriter
     /// <summary>Marks a callout drawn without a box round its text (a tag).</summary>
     internal const string NoBorderKey = "/PocketPDFNoBorder";
 
+    /// <summary>Marks text without a leader drawn with a box round it; text written before leaders were optional has neither key.</summary>
+    internal const string BorderKey = "/PocketPDFBorder";
+
     /// <summary>A cloud's tag: where its text goes (/At), its font size (/Size) and how its leader ends (/End, a line ending name). The text is /Contents.</summary>
     internal const string CloudTagKey = "/PocketPDFTag";
 
@@ -91,36 +94,33 @@ static class AnnotationWriter
         {
             case TextMarkup text:
             {
-                var box = LabelGeometry.Box(page.ToView(text.TextPosition), text.Text, text.FontSize, hasBorder: false, text.LineWidth, text.Font);
-                appearance.Text(box.TopLeft, text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
-                drawnArea = box;
+                var box = LabelGeometry.Frame(text, page);
+                double inset = LabelGeometry.TextInset(text.HasBorder, text.LineWidth);
+                var leader = LabelGeometry.Leader(text, page);
+                ViewPoint[] ending = leader.Length > 0
+                    ? appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)
+                    : [];
+                if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
+                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
+
+                drawnArea = leader.Length > 0 ? ViewRect.Around([.. box.Corners(), .. leader, .. ending]).Inflate(text.LineWidth) : box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
                 annotation.Elements["/Q"] = new PdfInteger(text.Align switch { TextAlign.Center => 1, TextAlign.Right => 2, _ => 0 }); // quadding: how other viewers line the text up
+                annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(box));
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);
-                break;
-            }
-            case CalloutMarkup callout:
-            {
-                var box = LabelGeometry.Box(page.ToView(callout.TextPosition), callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font);
-                var arrowTip = page.ToView(callout.ArrowTip);
-                var leaderStart = LabelGeometry.LeaderStart(box, arrowTip);
-                var arrowHead = appearance.Leader(leaderStart, arrowTip, callout.Ending, callout.Color, callout.LineWidth);
-                double inset = LabelGeometry.TextInset(callout.HasBorder, callout.LineWidth);
-                if (callout.HasBorder) appearance.BorderInside(box, callout.LineWidth);
-                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), callout.Text, callout.FontSize, callout.Color, callout.Font);
-
-                drawnArea = ViewRect.Around([.. box.Corners(), arrowTip, .. arrowHead]).Inflate(callout.LineWidth);
-                SetFreeTextEntries(annotation, callout.Text, callout.FontSize, callout.Color, callout.Font, page);
-                annotation.Elements["/IT"] = new PdfName("/FreeTextCallout");
-                annotation.Elements["/CL"] = Numbers(document, [callout.ArrowTip, page.ToPdf(leaderStart)]);
-                annotation.Elements["/LE"] = new PdfName(EndingName(callout.Ending));
-                annotation.Elements["/C"] = ColorArray(document, callout.Color); // line and border colour
-                annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(box));
-                // /BS sets both the leader and the border width, so a tag (no border) is marked with a key of our own.
-                if (callout.HasBorder) annotation.Elements.Remove(NoBorderKey);
-                else annotation.Elements[NoBorderKey] = new PdfBoolean(true);
+                if (leader.Length > 0)
+                {
+                    annotation.Elements["/IT"] = new PdfName("/FreeTextCallout");
+                    annotation.Elements["/CL"] = Numbers(document, leader.Reverse().Select(page.ToPdf)); // the standard order: tip, break point, start
+                    annotation.Elements["/LE"] = new PdfName(EndingName(text.Ending));
+                    annotation.Elements["/C"] = ColorArray(document, text.Color); // line and border colour
+                }
+                else foreach (var key in new[] { "/IT", "/CL", "/LE" }) annotation.Elements.Remove(key); // its leader taken off
+                // /BS sets both the leader and the border width, so whether the box is drawn is marked with keys of our own.
+                annotation.Elements.Remove(text.HasBorder ? NoBorderKey : BorderKey);
+                annotation.Elements[text.HasBorder ? BorderKey : NoBorderKey] = new PdfBoolean(true);
                 break;
             }
             case CloudMarkup cloud:

@@ -17,15 +17,36 @@ public static class LabelGeometry
         return new(topLeft.X, topLeft.Y, topLeft.X + textWidth + 2 * inset, topLeft.Y + textHeight + 2 * inset);
     }
 
-    /// <summary>The point on the box closest to the arrow tip, where the leader line starts.</summary>
-    public static ViewPoint LeaderStart(ViewRect box, ViewPoint arrowTip) =>
-        new(Math.Clamp(arrowTip.X, box.Left, box.Right), Math.Clamp(arrowTip.Y, box.Top, box.Bottom));
+    /// <summary>A text's box as seen: its dragged size, grown to fit the text and its padding if that is bigger.</summary>
+    public static ViewRect Frame(TextMarkup text, PageGeometry page)
+    {
+        var topLeft = page.ToView(text.TextPosition);
+        var fit = Box(topLeft, text.Text, text.FontSize, text.HasBorder, text.LineWidth, text.Font);
+        return fit with { Right = Math.Max(fit.Right, topLeft.X + (text.BoxWidth ?? 0)), Bottom = Math.Max(fit.Bottom, topLeft.Y + (text.BoxHeight ?? 0)) };
+    }
 
-    /// <summary>A cloud tag's leader: from the text box to the nearest point on the cloud's outline.</summary>
+    /// <summary>The eight points a leader can start at: the corners and side middles, clockwise from the top left.</summary>
+    public static ViewPoint[] BoxPoints(ViewRect box)
+    {
+        double midX = (box.Left + box.Right) / 2, midY = (box.Top + box.Bottom) / 2;
+        return [new(box.Left, box.Top), new(midX, box.Top), new(box.Right, box.Top), new(box.Right, midY),
+            new(box.Right, box.Bottom), new(midX, box.Bottom), new(box.Left, box.Bottom), new(box.Left, midY)];
+    }
+
+    /// <summary>Which of <see cref="BoxPoints"/> is closest to <paramref name="point"/>.</summary>
+    public static int NearestBoxPoint(ViewRect box, ViewPoint point) =>
+        BoxPoints(box).Select((corner, index) => (CloudGeometry.Distance(corner, point), index)).Min().index;
+
+    /// <summary>A text's leader, from its box point through its break point (if bent) to its tip; empty without a leader.</summary>
+    public static ViewPoint[] Leader(TextMarkup text, PageGeometry page) => text.ArrowTip is { } tip
+        ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
+        : [];
+
+    /// <summary>A cloud tag's leader: from the nearest of the text box's points to the nearest point on the cloud's outline.</summary>
     public static (ViewPoint From, ViewPoint To) CloudLeader(IReadOnlyList<ViewPoint> vertices, ViewRect box)
     {
         var (_, onCloud) = CloudGeometry.NearestPointOnEdges(vertices, new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
-        return (LeaderStart(box, onCloud), onCloud);
+        return (BoxPoints(box)[NearestBoxPoint(box, onCloud)], onCloud);
     }
 
     /// <summary>Radius of the filled dot a leader can end in: about as big as an arrow head is wide.</summary>

@@ -152,8 +152,8 @@ public partial class MainWindow
     /// <summary>The tool button that draws markups like this one, or null for kinds no tool draws in a style of its own.</summary>
     static string? ToolThatDraws(Markup markup) => markup switch
     {
+        TextMarkup { ArrowTip: not null } => "TagTool",
         TextMarkup => "TextTool",
-        CalloutMarkup => "TagTool",
         CloudMarkup { TextPosition: not null } => "CalloutTool",
         CloudMarkup => "CloudTool",
         PenMarkup => "PenTool",

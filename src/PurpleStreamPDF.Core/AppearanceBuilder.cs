@@ -42,10 +42,21 @@ sealed class AppearanceBuilder
         return Append("S");
     }
 
-    /// <summary>A line from <paramref name="from"/> to <paramref name="to"/>, ending at <paramref name="to"/> as asked. Returns the points the ending reaches.</summary>
-    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth)
+    /// <summary>
+    /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
+    /// <paramref name="to"/> as asked. Returns the points the ending reaches.
+    /// </summary>
+    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth, ViewPoint? knee = null)
     {
-        Stroke(color, lineWidth).Line(from, ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to);
+        Stroke(color, lineWidth);
+        if (knee is { } bend)
+        {
+            Append($"{Number(from.X)} {Number(from.Y)} m");
+            from = bend; // the ending points along the last stretch
+        }
+        var end = ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to;
+        Append(knee == null ? $"{Number(from.X)} {Number(from.Y)} m" : $"{Number(from.X)} {Number(from.Y)} l");
+        Append($"{Number(end.X)} {Number(end.Y)} l S");
         switch (ending)
         {
             case LineEnding.Arrow:

@@ -3,12 +3,30 @@ namespace PurpleStreamPDF.Core.Tests;
 public class MarkupTests
 {
     [Fact]
-    public void Moving_a_callout_moves_arrow_and_label_together()
+    public void Moving_a_tag_moves_its_tip_break_point_and_box_together()
     {
-        var callout = new CalloutMarkup { ArrowTip = new(10, 20), TextPosition = new(50, 60) };
-        callout.MoveBy(5, -5);
-        Assert.Equal(new PdfPoint(15, 15), callout.ArrowTip);
-        Assert.Equal(new PdfPoint(55, 55), callout.TextPosition);
+        var tag = new TextMarkup { ArrowTip = new(10, 20), Knee = new(30, 20), TextPosition = new(50, 60) };
+        tag.MoveBy(5, -5);
+        Assert.Equal(new PdfPoint(15, 15), tag.ArrowTip);
+        Assert.Equal(new PdfPoint(35, 15), tag.Knee);
+        Assert.Equal(new PdfPoint(55, 55), tag.TextPosition);
+    }
+
+    [Fact]
+    public void A_leader_starts_at_one_of_the_eight_points_of_its_box_and_bends_at_its_break_point()
+    {
+        var page = new PageGeometry(0, 0, 600, 800, 0);
+        var tag = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(100, 100)), Text = "Ribdeck", ArrowTip = page.ToPdf(new ViewPoint(300, 200)), LeaderStart = 4 };
+        var box = LabelGeometry.Frame(tag, page);
+        Assert.Equal([new(box.Right, box.Bottom), new(300, 200)], LabelGeometry.Leader(tag, page)); // straight: box corner to tip
+        Assert.Equal(4, LabelGeometry.NearestBoxPoint(box, new(300, 200)));
+        Assert.Equal(7, LabelGeometry.NearestBoxPoint(box, new(0, (box.Top + box.Bottom) / 2)));
+
+        tag.Knee = page.ToPdf(new ViewPoint(250, 120));
+        var leader = LabelGeometry.Leader(tag, page);
+        Assert.Equal(3, leader.Length);
+        Assert.Equal(250, leader[1].X, 6);
+        Assert.Equal(120, leader[1].Y, 6);
     }
 
     [Fact]

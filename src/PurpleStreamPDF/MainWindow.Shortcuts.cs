@@ -96,6 +96,7 @@ public partial class MainWindow
                 ["AlignBottom"] = Press(AlignToBottomButton, selectTwo),
                 ["SpreadAcross"] = Press(SpreadAcrossButton, selectThree),
                 ["SpreadDown"] = Press(SpreadDownButton, selectThree),
+                ["RemoveLeader"] = Press(RemoveLeaderButton, "Select text with a leader first, with the Select tool"),
                 ["Text"] = Pick(TextTool),
                 ["Callout"] = Pick(CalloutTool),
                 ["Tag"] = Pick(TagTool),

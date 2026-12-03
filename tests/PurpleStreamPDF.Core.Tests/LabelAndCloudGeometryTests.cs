@@ -20,12 +20,13 @@ public class LabelAndCloudGeometryTests
     }
 
     [Theory]
-    [InlineData(50, 0, 50, 100)]     // tip straight above the box: leader starts on the top edge
-    [InlineData(500, 500, 110, 140)] // tip below-right: leader starts at the bottom-right corner
-    public void Leader_starts_at_the_nearest_point_of_the_box(double tipX, double tipY, double expectedX, double expectedY)
+    [InlineData(60, 0, 1)]     // straight above the box: the middle of its top
+    [InlineData(500, 500, 4)]  // below-right: its bottom-right corner
+    [InlineData(-50, 120, 7)]  // level, to its left: the middle of its left side
+    public void The_nearest_of_the_eight_box_points(double x, double y, int expected)
     {
         var box = new ViewRect(10, 100, 110, 140);
-        Assert.Equal(new ViewPoint(expectedX, expectedY), LabelGeometry.LeaderStart(box, new ViewPoint(tipX, tipY)));
+        Assert.Equal(expected, LabelGeometry.NearestBoxPoint(box, new ViewPoint(x, y)));
     }
 
     [Theory]

@@ -239,7 +239,7 @@ public sealed partial class MarkupCanvas : Canvas
     public string? CurrentSubject { get; set; }
 
     /// <summary>Markups whose font can change: text, callouts, tags (also a cloud's), measurements and dimensions.</summary>
-    public static bool TakesFont(Markup markup) => markup is TextMarkup or CalloutMarkup or MeasureMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
+    public static bool TakesFont(Markup markup) => markup is TextMarkup or MeasureMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
 
     /// <summary>Cloud and callout mark an area; the callout then asks where its text goes. A tag points at a spot instead.</summary>
     bool IsAreaTool => Tool is MarkupTool.Cloud or MarkupTool.Callout;
@@ -408,13 +408,24 @@ public sealed partial class MarkupCanvas : Canvas
         {
             var (x, y) = steps[i];
             if (Math.Abs(x) < 1e-9 && Math.Abs(y) < 1e-9) continue;
-            markups[i].Map(MarkupTransform.Translation(_page, new(0, 0), new(x, y)));
+            MoveLabel(markups[i], MarkupTransform.Translation(_page, new(0, 0), new(x, y)));
             moved = true;
         }
         if (!moved) return;
         MarkupsChanged?.Invoke();
         Redraw();
     }
+
+    /// <summary>Moves a markup; text with a leader moves its box only, so the leader stays on what it points at.</summary>
+    static void MoveLabel(Markup markup, Func<PdfPoint, PdfPoint> map)
+    {
+        if (markup is TextMarkup { ArrowTip: not null } text) text.TextPosition = map(text.TextPosition);
+        else markup.Map(map);
+    }
+
+    /// <summary>Takes the leaders off the selected text, leaving their text boxes.</summary>
+    public void RemoveLeaders() =>
+        ChangeSelected(markup => markup is TextMarkup { ArrowTip: not null } text && Do(() => (text.ArrowTip, text.Knee) = (null, null)));
 
     /// <summary>Sets the line weight for new markups, and for the selected ones.</summary>
     public void ApplyLineWidth(double lineWidth)
@@ -430,7 +441,6 @@ public sealed partial class MarkupCanvas : Canvas
         ChangeSelected(markup => markup switch
         {
             TextMarkup text => text.FontSize != fontSize && Do(() => text.FontSize = fontSize),
-            CalloutMarkup callout => callout.FontSize != fontSize && Do(() => callout.FontSize = fontSize),
             CloudMarkup { TextPosition: not null } cloud => cloud.FontSize != fontSize && Do(() => cloud.FontSize = fontSize),
             _ => false,
         });
@@ -442,7 +452,7 @@ public sealed partial class MarkupCanvas : Canvas
         CurrentEnding = ending;
         ChangeSelected(markup => markup switch
         {
-            CalloutMarkup callout => callout.Ending != ending && Do(() => callout.Ending = ending),
+            TextMarkup { ArrowTip: not null } text => text.Ending != ending && Do(() => text.Ending = ending),
             LineMarkup line => line.Ending != ending && Do(() => line.Ending = ending),
             CloudMarkup { TextPosition: not null } cloud => cloud.Ending != ending && Do(() => cloud.Ending = ending),
             CadDimensionMarkup dimension => dimension.Ending != ending && Do(() => dimension.Ending = ending),
@@ -483,7 +493,7 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>Markups whose text F2 or a double-click edits; a dimension's is its length.</summary>
-    static bool HasText(Markup? markup) => markup is TextMarkup or CalloutMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
+    static bool HasText(Markup? markup) => markup is TextMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
 
     /// <summary>Runs <paramref name="change"/> on each selected markup; it returns whether it changed that one. All of them are one undo step.</summary>
     void ChangeSelected(Func<Markup, bool> change)
@@ -698,16 +708,19 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case MarkupTool.Tag:
-                var tag = new CalloutMarkup
+                var tag = new TextMarkup
                 {
                     ArrowTip = _page.ToPdf(_firstPoint!.Value), TextPosition = _page.ToPdf(clickPosition), FontSize = CurrentFontSize,
-                    HasBorder = false, Ending = CurrentEnding, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
+                    Ending = CurrentEnding, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
                 };
+                var tagTip = _firstPoint.Value;
+                tag.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip);
                 _firstPoint = null;
                 OpenTextEditor(clickPosition, tag.FontSize, tag.Color, tag.Font, "", text =>
                 {
                     if (text.Length == 0) return; // a leader without text: nothing to keep
                     tag.Text = text;
+                    tag.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip); // the box's point nearest what it points at
                     AddMarkup(tag);
                 }, preview: tag);
                 break;
@@ -840,7 +853,9 @@ public sealed partial class MarkupCanvas : Canvas
                 var from = _page.ToPdf(new ViewPoint(_dragStart.X + _dragOffset.X, _dragStart.Y + _dragOffset.Y));
                 var to = _page.ToPdf(new ViewPoint(_dragStart.X + dx, _dragStart.Y + dy));
                 if (_draggedGrip is { } grip) MoveGrip(grip, to.X - from.X, to.Y - from.Y);
-                else foreach (var markup in _selection) markup.MoveBy(to.X - from.X, to.Y - from.Y);
+                else foreach (var markup in _selection) // copies move whole; dragged text leaves its leader on what it points at
+                    if (_dragCopies) markup.MoveBy(to.X - from.X, to.Y - from.Y);
+                    else MoveLabel(markup, point => new(point.X + to.X - from.X, point.Y + to.Y - from.Y));
                 _dragOffset = (dx, dy);
                 _dragMovedMarkup = true;
                 _deselectIfClicked = null;
@@ -937,6 +952,11 @@ public sealed partial class MarkupCanvas : Canvas
                 cloudToTrim.Vertices.RemoveAt(grip.Index);
                 MarkupsChanged?.Invoke();
             }
+            else if (ctrl && grip is { Markup: TextMarkup { Knee: not null } bent, Index: BreakGrip })
+            {
+                bent.Knee = null; // straight again
+                MarkupsChanged?.Invoke();
+            }
             else StartDrag(clickPosition, grip);
             return;
         }
@@ -1024,15 +1044,9 @@ public sealed partial class MarkupCanvas : Canvas
                 sheet.Map(point => new(anchor.X + (point.X - anchor.X) * scale, anchor.Y + (point.Y - anchor.Y) * scale));
                 break;
             }
-            case TextMarkup text when TextFrame(text) is { } frame: // the box's corner: the text wraps again to its new width
-            {
-                var corner = _page!.ToPdf(new ViewPoint(frame.Right, frame.Bottom));
-                var moved = _page.ToView(new PdfPoint(corner.X + deltaX, corner.Y + deltaY));
-                double width = Math.Max(text.FontSize, moved.X - frame.Left);
-                text.Text = TextLayout.Wrap(TextLayout.Unwrap(text.Text, text.FontSize, text.BoxWidth!.Value, text.Font), text.FontSize, width, text.Font);
-                (text.BoxWidth, text.BoxHeight) = (width, Math.Max(text.FontSize * TextLayout.LineHeightPerFontSize, moved.Y - frame.Top));
+            case TextMarkup text:
+                MoveTextGrip(grip, text, deltaX, deltaY);
                 break;
-            }
             case CloudMarkup cloud when grip.Index == cloud.Vertices.Count:
                 cloud.TextPosition = new(cloud.TextPosition!.Value.X + deltaX, cloud.TextPosition.Value.Y + deltaY);
                 break;
@@ -1054,12 +1068,6 @@ public sealed partial class MarkupCanvas : Canvas
             case MeasureMarkup measure:
                 measure.Points[grip.Index] = new(measure.Points[grip.Index].X + deltaX, measure.Points[grip.Index].Y + deltaY);
                 break;
-            case CalloutMarkup callout when grip.Index == 0:
-                callout.ArrowTip = new(callout.ArrowTip.X + deltaX, callout.ArrowTip.Y + deltaY);
-                break;
-            case CalloutMarkup callout:
-                callout.TextPosition = new(callout.TextPosition.X + deltaX, callout.TextPosition.Y + deltaY);
-                break;
             case CadLineMarkup line:
                 line.Points[grip.Index] = new(line.Points[grip.Index].X + deltaX, line.Points[grip.Index].Y + deltaY);
                 break;
@@ -1079,6 +1087,48 @@ public sealed partial class MarkupCanvas : Canvas
                 var middle = dimension.LineMiddle();
                 dimension.Offset = dimension.OffsetTo(new(middle.X + deltaX, middle.Y + deltaY));
                 break;
+        }
+    }
+
+    // A text's grips past its eight box points (0-7, clockwise from the top left): its leader's break point and tip, and its box's resize grip.
+    const int BreakGrip = 8, TipGrip = 9, ResizeGrip = 10;
+
+    /// <summary>
+    /// A box point starts the leader there: dragged out of text without one it draws a leader to wherever it is dropped,
+    /// and with one it moves the leader's start to the box point nearest the mouse. The break point bends the leader.
+    /// </summary>
+    void MoveTextGrip(Grip grip, TextMarkup text, double deltaX, double deltaY)
+    {
+        var frame = LabelGeometry.Frame(text, _page!);
+        switch (grip.Index)
+        {
+            case < BreakGrip when text.ArrowTip == null:
+                var from = _page!.ToPdf(LabelGeometry.BoxPoints(frame)[grip.Index]);
+                (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (new PdfPoint(from.X + deltaX, from.Y + deltaY), null, grip.Index, CurrentEnding);
+                _draggedGrip = grip with { Index = TipGrip }; // the rest of the drag moves its tip
+                break;
+            case < BreakGrip:
+                text.LeaderStart = LabelGeometry.NearestBoxPoint(frame, _mousePosition);
+                break;
+            case BreakGrip:
+                var leader = LabelGeometry.Leader(text, _page!);
+                var knee = _page!.ToPdf(leader.Length == 3 ? leader[1] : new ViewPoint((leader[0].X + leader[1].X) / 2, (leader[0].Y + leader[1].Y) / 2));
+                text.Knee = new(knee.X + deltaX, knee.Y + deltaY);
+                break;
+            case TipGrip:
+                text.ArrowTip = new(text.ArrowTip!.Value.X + deltaX, text.ArrowTip.Value.Y + deltaY);
+                break;
+            case ResizeGrip: // the box's corner: the text wraps again to its new width
+            {
+                var corner = _page!.ToPdf(new ViewPoint(frame.Right, frame.Bottom));
+                var moved = _page.ToView(new PdfPoint(corner.X + deltaX, corner.Y + deltaY));
+                double inset = LabelGeometry.TextInset(text.HasBorder, text.LineWidth);
+                double width = Math.Max(text.FontSize + 2 * inset, moved.X - frame.Left);
+                string unwrapped = text.BoxWidth is { } oldWidth ? TextLayout.Unwrap(text.Text, text.FontSize, oldWidth - 2 * inset, text.Font) : text.Text;
+                text.Text = TextLayout.Wrap(unwrapped, text.FontSize, width - 2 * inset, text.Font);
+                (text.BoxWidth, text.BoxHeight) = (width, Math.Max(text.FontSize * TextLayout.LineHeightPerFontSize + 2 * inset, moved.Y - frame.Top));
+                break;
+            }
         }
     }
 
@@ -1107,20 +1157,28 @@ public sealed partial class MarkupCanvas : Canvas
         yield return line;
     }
 
-    /// <summary>A text's box, as shown dotted: as wide as dragged, and taller once the text runs past its bottom. Null for text placed with a click.</summary>
-    ViewRect? TextFrame(TextMarkup text) => text is { BoxWidth: { } width, BoxHeight: { } height } && _page!.ToView(text.TextPosition) is var topLeft
-        ? new ViewRect(topLeft.X, topLeft.Y, topLeft.X + width, topLeft.Y + Math.Max(height, TextLayout.Measure(text.Text, text.FontSize, text.Font).Height))
-        : null;
+    /// <summary>A text's grips: its box's eight points, its leader's break point and tip, and the resize grip just off the box's corner.</summary>
+    IEnumerable<(ViewPoint Point, int Index)> TextGrips(TextMarkup text)
+    {
+        var frame = LabelGeometry.Frame(text, _page!);
+        foreach (var (point, index) in LabelGeometry.BoxPoints(frame).Select((point, index) => (point, index))) yield return (point, index);
+        if (LabelGeometry.Leader(text, _page!) is { Length: > 0 } leader)
+        {
+            yield return (leader.Length == 3 ? leader[1] : new ViewPoint((leader[0].X + leader[1].X) / 2, (leader[0].Y + leader[1].Y) / 2), BreakGrip);
+            yield return (leader[^1], TipGrip);
+        }
+        double off = 1.5 * GripSize / _screenUnitsPerPoint;
+        yield return (new ViewPoint(frame.Right + off, frame.Bottom + off), ResizeGrip);
+    }
 
-    /// <summary>Where the grips of a markup go, with their index. Text placed with a click, pen and highlights have none: they only move.</summary>
+    /// <summary>Where the grips of a markup go, with their index. Pen and highlights have none: they only move.</summary>
     IEnumerable<(ViewPoint Point, int Index)> GripPoints(Markup markup) => markup switch
     {
-        TextMarkup text when TextFrame(text) is { } frame => [(new ViewPoint(frame.Right, frame.Bottom), 0)],
+        TextMarkup text => TextGrips(text),
         CloudMarkup cloud => cloud.Vertices.Concat(cloud.TextPosition is { } tag ? [tag] : []).Select((point, index) => (_page!.ToView(point), index)),
         LineMarkup line => [(_page!.ToView(line.Start), 0), (_page.ToView(line.End), 1)],
         RectangleMarkup rectangle => [(_page!.ToView(rectangle.Corner1), 0), (_page.ToView(rectangle.Corner2), 1)],
         MeasureMarkup measure => measure.Points.Select((point, index) => (_page!.ToView(point), index)),
-        CalloutMarkup callout => [(_page!.ToView(callout.ArrowTip), 0), (_page.ToView(callout.TextPosition), 1)],
         CadLineMarkup line => line.Points.Select((point, index) => (_page!.ToView(point), index)),
         CadCircleMarkup circle => [(_page!.ToView(circle.Center), 0), (_page.ToView(new PdfPoint(circle.Center.X + circle.Radius, circle.Center.Y)), 1)],
         CadDimensionMarkup dimension => [(_page!.ToView(dimension.Start), 0), (_page.ToView(dimension.End), 1), (_page.ToView(dimension.LineMiddle()), 2)],
@@ -1147,15 +1205,14 @@ public sealed partial class MarkupCanvas : Canvas
         var (position, oldText, fontSize) = markup switch
         {
             TextMarkup text => (text.TextPosition, text.Text, text.FontSize),
-            CalloutMarkup callout => (callout.TextPosition, callout.Text, callout.FontSize),
             CloudMarkup { TextPosition: { } tagPosition } cloud => (tagPosition, cloud.Text, cloud.FontSize),
             _ => throw new ArgumentException("Only text, callouts and cloud tags have text.", nameof(markup)),
         };
         Select([markup]);
         _editingMarkup = markup;
-        double inset = markup is CalloutMarkup boxed ? LabelGeometry.TextInset(boxed.HasBorder, boxed.LineWidth) : 0;
+        double inset = markup is TextMarkup boxed ? LabelGeometry.TextInset(boxed.HasBorder, boxed.LineWidth) : 0;
         var textStart = _page!.ToView(position);
-        double? wrapWidth = markup is TextMarkup { BoxWidth: { } boxWidth } ? boxWidth : null;
+        double? wrapWidth = markup is TextMarkup { BoxWidth: { } boxWidth } ? boxWidth - 2 * inset : null;
         if (markup is TextMarkup { BoxWidth: { } frameWidth, BoxHeight: { } frameHeight }) // its box, dotted, as when it was typed
             _textFrame = new ViewRect(textStart.X, textStart.Y, textStart.X + frameWidth, textStart.Y + frameHeight);
         OpenTextEditor(new ViewPoint(textStart.X + inset, textStart.Y + inset), fontSize, markup.Color, markup.Font, oldText, newText =>
@@ -1172,7 +1229,6 @@ public sealed partial class MarkupCanvas : Canvas
                 Select([]);
             }
             else if (markup is TextMarkup text) text.Text = wrapWidth is { } width ? TextLayout.Wrap(newText, text.FontSize, width, text.Font) : newText;
-            else if (markup is CalloutMarkup callout) callout.Text = newText;
             MarkupsChanged?.Invoke();
         }, wrapWidth, preview: markup.Clone()); // the original stays hidden and untouched until the text is done
         Redraw();
@@ -2072,7 +2128,6 @@ public sealed partial class MarkupCanvas : Canvas
         switch (markup)
         {
             case TextMarkup label: label.Text = text; break;
-            case CalloutMarkup callout: callout.Text = text; break;
             case CloudMarkup cloud: cloud.Text = text; break;
         }
     }
@@ -2190,8 +2245,8 @@ public sealed partial class MarkupCanvas : Canvas
             double textHeight = TextLayout.Lines(typing.Text).Length * typing.FontSize * TextLayout.LineHeightPerFontSize;
             Children.Add(CreateDottedFrame(frame with { Bottom = Math.Max(frame.Bottom, frame.Top + textHeight) }));
         }
-        if (SelectedMarkup is TextMarkup selectedText && selectedText != _editingMarkup && TextFrame(selectedText) is { } selectedFrame)
-            Children.Add(CreateDottedFrame(selectedFrame)); // the box its grip resizes
+        if (SelectedMarkup is TextMarkup selectedText && selectedText != _editingMarkup)
+            Children.Add(CreateDottedFrame(LabelGeometry.Frame(selectedText, _page!))); // its box, shown or not
         if (SelectedMarkup is { } selected && selected != _editingMarkup)
             foreach (var (point, index) in GripPoints(selected)) Children.Add(CreateGrip(point, new Grip(selected, index)));
         if (_pageText != null && _textSelection is (int start, int end))
@@ -2244,15 +2299,19 @@ public sealed partial class MarkupCanvas : Canvas
     Rectangle CreateGrip(ViewPoint center, Grip grip)
     {
         double size = GripSize / _screenUnitsPerPoint;
+        // A text box's points a leader could start at but doesn't are hollow; the one it starts at is filled like any grip.
+        bool freePoint = grip is { Markup: TextMarkup boxPoints, Index: < BreakGrip } && (boxPoints.ArrowTip == null || boxPoints.LeaderStart != grip.Index);
         var square = new Rectangle
         {
             Width = size,
             Height = size,
-            Fill = Brushes.DodgerBlue,
-            // Resize grips show a resize arrow: a sheet's corners (top left, bottom right) and a circle's radius grip on its right.
+            Fill = freePoint ? Brushes.White : Brushes.DodgerBlue,
+            Stroke = Brushes.DodgerBlue,
+            StrokeThickness = 1 / _screenUnitsPerPoint,
+            // Resize grips show a resize arrow: a sheet's corners (top left, bottom right), a text box's and a circle's radius grip on its right.
             Cursor = grip switch
             {
-                { Markup: PlacedSheetMarkup or TextMarkup } => Cursors.SizeNWSE,
+                { Markup: PlacedSheetMarkup } or { Markup: TextMarkup, Index: ResizeGrip } => Cursors.SizeNWSE,
                 { Markup: CadCircleMarkup, Index: 1 } => Cursors.SizeWE,
                 _ => Cursors.SizeAll,
             },
@@ -2260,7 +2319,14 @@ public sealed partial class MarkupCanvas : Canvas
             ToolTip = grip.Markup switch
             {
                 CloudMarkup { Shape: AreaShape.Polygon } => "Drag to move this corner. Ctrl+click removes it",
-                TextMarkup => "Drag to resize the box: the text wraps to its new width",
+                TextMarkup text => grip.Index switch
+                {
+                    ResizeGrip => "Drag to resize the box: the text wraps to its new width",
+                    TipGrip => "Drag to move the end of the leader",
+                    BreakGrip => "Drag to bend the leader here. Ctrl+click straightens it",
+                    _ when text.ArrowTip == null => "Drag out to add a leader from this point",
+                    _ => "Drag to start the leader from another point of the box",
+                },
                 _ => null,
             },
         };
@@ -2310,15 +2376,10 @@ public sealed partial class MarkupCanvas : Canvas
         switch (markup)
         {
             case TextMarkup text:
-                yield return CreateLabel(text.Text, text.FontSize, _page!.ToView(text.TextPosition), brush, hasBorder: false, text.LineWidth, text.Font, text.Align);
-                break;
-
-            case CalloutMarkup callout:
-                var labelTopLeft = _page!.ToView(callout.TextPosition);
-                var box = LabelGeometry.Box(labelTopLeft, callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font);
-                var arrowTip = _page.ToView(callout.ArrowTip);
-                foreach (var shape in CreateLeader(LabelGeometry.LeaderStart(box, arrowTip), arrowTip, callout.Ending, brush, callout.LineWidth)) yield return shape;
-                yield return CreateLabel(callout.Text, callout.FontSize, labelTopLeft, brush, callout.HasBorder, callout.LineWidth, callout.Font);
+                var frame = LabelGeometry.Frame(text, _page!);
+                if (LabelGeometry.Leader(text, _page!) is { Length: > 0 } leader)
+                    foreach (var shape in CreateLeader(leader[0], leader[^1], text.Ending, brush, text.LineWidth, leader.Length == 3 ? leader[1] : null)) yield return shape;
+                yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame);
                 break;
 
             case CloudMarkup cloud:
@@ -2645,9 +2706,13 @@ public sealed partial class MarkupCanvas : Canvas
         return symbol;
     }
 
-    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left)
+    /// <summary>A label: its text in a box that fits it, or in <paramref name="frame"/> if given (the text stays at its top left).</summary>
+    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left, ViewRect? frame = null)
     {
-        var box = LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
+        var box = frame ?? LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
+        var content = LabelText(text, fontSize, brush, font, align);
+        content.HorizontalAlignment = HorizontalAlignment.Left; // lines up on its widest line, as in the file, not on a wider box
+        content.VerticalAlignment = VerticalAlignment.Top;
         double borderWidth = hasBorder ? lineWidth : 0;
         var label = new Border
         {
@@ -2658,7 +2723,7 @@ public sealed partial class MarkupCanvas : Canvas
             BorderThickness = new Thickness(borderWidth),
             Padding = new Thickness(hasBorder ? LabelGeometry.CalloutPadding : 0),
             Background = Brushes.Transparent, // clickable inside, not just on the letters
-            Child = LabelText(text, fontSize, brush, font, align),
+            Child = content,
         };
         SetLeft(label, box.Left);
         SetTop(label, box.Top);
@@ -2682,11 +2747,18 @@ public sealed partial class MarkupCanvas : Canvas
         }
         : new Path { Data = SystemFontSource.Letters(font, text, fontSize, align), Fill = brush };
 
-    /// <summary>A line from <paramref name="from"/> to <paramref name="to"/>, ending at <paramref name="to"/> in a filled arrow, dot or tick if asked.</summary>
-    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth)
+    /// <summary>
+    /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
+    /// <paramref name="to"/> in a filled arrow, dot or tick if asked.
+    /// </summary>
+    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth, ViewPoint? knee = null)
     {
+        var start = from;
+        if (knee is { } bend) from = bend; // the ending points along the last stretch
         var lineEnd = ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to; // the line's square end stays inside the head
-        yield return new Line { X1 = from.X, Y1 = from.Y, X2 = lineEnd.X, Y2 = lineEnd.Y, Stroke = brush, StrokeThickness = lineWidth };
+        var line = new Polyline { Stroke = brush, StrokeThickness = lineWidth };
+        foreach (var point in knee == null ? new[] { start, lineEnd } : new[] { start, from, lineEnd }) line.Points.Add(ToWpfPoint(point));
+        yield return line;
         if (ending == LineEnding.Arrow)
         {
             var arrowHead = new Polygon { Fill = brush };

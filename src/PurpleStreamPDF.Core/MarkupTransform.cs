@@ -120,12 +120,12 @@ public static class MarkupTransform
         switch (markup)
         {
             case TextMarkup text:
-                var (width, height) = TextLayout.Measure(text.Text, text.FontSize, text.Font);
-                text.TextPosition = Readable(text.TextPosition, text.BoxWidth ?? width, Math.Max(text.BoxHeight ?? 0, height));
-                break;
-            case CalloutMarkup callout:
-                var box = LabelGeometry.Box(default, callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font);
-                callout.TextPosition = Readable(callout.TextPosition, box.Width, box.Height);
+                var box = LabelGeometry.Frame(text, page);
+                text.TextPosition = Readable(text.TextPosition, box.Width, box.Height);
+                // The box isn't mirrored, so the leader starts at the box point where the mirror takes the old one.
+                var centred = new ViewRect(-box.Width / 2, -box.Height / 2, box.Width / 2, box.Height / 2);
+                var start = LabelGeometry.BoxPoints(centred)[text.LeaderStart];
+                text.LeaderStart = LabelGeometry.NearestBoxPoint(centred, new(start.X * cos + start.Y * sin, start.X * sin - start.Y * cos));
                 break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 var label = LabelGeometry.Box(default, cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
@@ -154,18 +154,11 @@ public static class MarkupTransform
             case PlacedSheetMarkup sheet:
                 return sheet.Visible(page);
         }
+        if (markup is TextMarkup text) return LabelGeometry.Frame(text, page); // its box only: lined up, the text moves and its leader stays on what it points at
         var points = new List<ViewPoint>();
         markup.Map(point => { points.Add(page.ToView(point)); return point; }); // every point the markup has, left where it is
         switch (markup)
         {
-            case TextMarkup text:
-                var (width, height) = TextLayout.Measure(text.Text, text.FontSize, text.Font);
-                var topLeft = page.ToView(text.TextPosition);
-                points.Add(new(topLeft.X + (text.BoxWidth ?? width), topLeft.Y + Math.Max(text.BoxHeight ?? 0, height)));
-                break;
-            case CalloutMarkup callout:
-                points.AddRange(LabelGeometry.Box(page.ToView(callout.TextPosition), callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font).Corners());
-                break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 points.AddRange(LabelGeometry.Box(page.ToView(tag), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font).Corners());
                 break;
