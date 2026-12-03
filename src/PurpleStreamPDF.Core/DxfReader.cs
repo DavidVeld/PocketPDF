@@ -8,7 +8,8 @@ public readonly record struct DxfPoint(double X, double Y);
 /// <summary>A line or polyline from a DXF, arcs already turned into short straight segments.</summary>
 /// <param name="CentreLine">A symbol's centre line (DxfPlacement.AsSymbol): always drawn thin, whatever line weight is picked.</param>
 /// <param name="Filled">Closed and filled solid in the line colour (a script's <c>fill</c>), like a section mark's arrow.</param>
-public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false, bool Filled = false);
+/// <param name="Mask">Closed, filled and outlined white (a script's <c>mask</c>): blanks out what is under it, like an opaque break line's.</param>
+public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false, bool Filled = false, bool Mask = false);
 
 public readonly record struct DxfCircle(DxfPoint Center, double Radius);
 
@@ -23,6 +24,14 @@ public sealed class DxfDrawing
     public Dictionary<string, int> Skipped { get; } = [];
     /// <summary>Drawn in mm on paper, not real mm (a script's <c>paper</c>): an annotation symbol, the same size at any scale.</summary>
     public bool Paper { get; set; }
+    /// <summary>Placed as drawn, without the hatch and centre lines a section gets (a script's <c>asdrawn</c>): a timber section's cross is its own.</summary>
+    public bool AsDrawn { get; set; }
+    /// <summary>Placed with its centre lines but no hatch (a script's <c>nohatch</c>): a bolt seen from the top.</summary>
+    public bool NoHatch { get; set; }
+    /// <summary>The length L a script's <c>length</c> line drew it at (a bolt's), which the palette can set; null when it has none.</summary>
+    public double? Length { get; set; }
+    /// <summary>The depth D a script's <c>depth</c> line drew it at (an opaque break line's mask), which the palette can set; null when it has none.</summary>
+    public double? Depth { get; set; }
 }
 
 /// <summary>

@@ -1,0 +1,26 @@
+# Headed shear studs seen from the side, drawn by this script: the shank, plain to its base, and the head on top, once
+# for each size. L is the height after welding (19x100: L=100), set in the palette under the row before placing.
+# 0,0 is on the axis at the base: the top of the flange it is welded to. d shank diameter, dh head diameter and
+# k head height (ISO 13918), in mm.
+
+length 100
+
+size ø16   d=16  dh=32  k=8
+size ø19   d=19  dh=32  k=10
+size ø22   d=22  dh=35  k=10
+size ø25   d=25  dh=40  k=12
+
+# shank
+move -d/2 0
+line d/2 0
+line d/2 L-k
+line -d/2 L-k
+close
+
+# head
+move -dh/2 L-k
+line dh/2 L-k
+line dh/2 L
+line -dh/2 L
+close
+asdrawn

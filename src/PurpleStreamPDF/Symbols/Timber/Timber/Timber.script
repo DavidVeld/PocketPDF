@@ -1,0 +1,56 @@
+# Structural timber sections (UK regularised and CLS sizes), drawn by this script: a rectangle with the diagonal cross
+# timber is shown with in section, drawn once for each size with its numbers in mm. b width (across), h depth (up).
+# Commands: move x y, line x y, close, asdrawn (no hatch or centre lines added).
+
+size 38x63    b=38   h=63
+size 38x89    b=38   h=89
+size 38x100   b=38   h=100
+size 38x140   b=38   h=140
+size 38x150   b=38   h=150
+size 38x184   b=38   h=184
+size 38x225   b=38   h=225
+size 38x235   b=38   h=235
+size 47x75    b=47   h=75
+size 47x100   b=47   h=100
+size 47x125   b=47   h=125
+size 47x150   b=47   h=150
+size 47x175   b=47   h=175
+size 47x200   b=47   h=200
+size 47x225   b=47   h=225
+size 47x250   b=47   h=250
+size 47x300   b=47   h=300
+size 63x100   b=63   h=100
+size 63x150   b=63   h=150
+size 63x175   b=63   h=175
+size 63x200   b=63   h=200
+size 63x225   b=63   h=225
+size 75x75    b=75   h=75
+size 75x100   b=75   h=100
+size 75x150   b=75   h=150
+size 75x200   b=75   h=200
+size 75x225   b=75   h=225
+size 75x250   b=75   h=250
+size 75x300   b=75   h=300
+size 100x100  b=100  h=100
+size 100x150  b=100  h=150
+size 100x200  b=100  h=200
+size 100x250  b=100  h=250
+size 100x300  b=100  h=300
+size 150x150  b=150  h=150
+size 150x200  b=150  h=200
+size 150x250  b=150  h=250
+size 150x300  b=150  h=300
+size 200x200  b=200  h=200
+size 200x250  b=200  h=250
+size 200x300  b=200  h=300
+
+move -b/2 -h/2
+line b/2 -h/2
+line b/2 h/2
+line -b/2 h/2
+close
+move -b/2 -h/2
+line b/2 h/2
+move b/2 -h/2
+line -b/2 h/2
+asdrawn

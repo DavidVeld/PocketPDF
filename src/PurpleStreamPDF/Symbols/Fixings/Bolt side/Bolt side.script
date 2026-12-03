@@ -1,0 +1,71 @@
+# Hex bolts seen from the side, drawn by this script: head and washer at the top, the shank, then a washer, nut and
+# three threads past the nut at the bottom, once for each size. L is the length under the head (M16x100: L=100),
+# set in the palette under the row before placing. 0,0 is on the axis under the head's washer: the face of the joint.
+# The head and nut are seen across their corners (1.1547s wide), with the edges of the middle face (s*0.2887 off the axis).
+# d diameter, s across flats, k head height, m nut height (ISO 4014, ISO 4032), dw and hw washer diameter and
+# thickness (ISO 7089), p thread pitch, all in mm.
+
+length 100
+
+size M8   d=8   s=13  k=5.3   m=6.8   dw=16  hw=1.6 p=1.25
+size M10  d=10  s=16  k=6.4   m=8.4   dw=20  hw=2   p=1.5
+size M12  d=12  s=18  k=7.5   m=10.8  dw=24  hw=2.5 p=1.75
+size M16  d=16  s=24  k=10    m=14.8  dw=30  hw=3   p=2
+size M20  d=20  s=30  k=12.5  m=18    dw=37  hw=3   p=2.5
+size M24  d=24  s=36  k=15    m=21.5  dw=44  hw=4   p=3
+size M27  d=27  s=41  k=17    m=23.8  dw=50  hw=4   p=3
+size M30  d=30  s=46  k=18.7  m=25.6  dw=56  hw=4   p=3.5
+size M33  d=33  s=50  k=21    m=28.7  dw=60  hw=5   p=3.5
+size M36  d=36  s=55  k=22.5  m=31    dw=66  hw=5   p=4
+size M39  d=39  s=60  k=25    m=33.4  dw=72  hw=6   p=4
+
+# washer and head
+move -dw/2 0
+line dw/2 0
+line dw/2 hw
+line -dw/2 hw
+close
+move -s*0.5774 hw
+line s*0.5774 hw
+line s*0.5774 hw+k
+line -s*0.5774 hw+k
+close
+move -s*0.2887 hw
+line -s*0.2887 hw+k
+move s*0.2887 hw
+line s*0.2887 hw+k
+
+# shank, from the head's washer to the nut's
+move -d/2 0
+line -d/2 2*hw+m+3*p-L
+move d/2 0
+line d/2 2*hw+m+3*p-L
+
+# washer and nut
+move -dw/2 hw+m+3*p-L
+line dw/2 hw+m+3*p-L
+line dw/2 2*hw+m+3*p-L
+line -dw/2 2*hw+m+3*p-L
+close
+move -s*0.5774 hw+3*p-L
+line s*0.5774 hw+3*p-L
+line s*0.5774 hw+m+3*p-L
+line -s*0.5774 hw+m+3*p-L
+close
+move -s*0.2887 hw+3*p-L
+line -s*0.2887 hw+m+3*p-L
+move s*0.2887 hw+3*p-L
+line s*0.2887 hw+m+3*p-L
+
+# the end past the nut, chamfered, with the thread's root lines
+move -d/2 hw+3*p-L
+line -d/2 hw+p-L
+line -d/2+p hw-L
+line d/2-p hw-L
+line d/2 hw+p-L
+line d/2 hw+3*p-L
+move -d/2+0.6*p hw+3*p-L
+line -d/2+0.6*p hw-L+0.6*p
+move d/2-0.6*p hw+3*p-L
+line d/2-0.6*p hw-L+0.6*p
+asdrawn

@@ -73,6 +73,35 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     508x16), and equal and unequal angles in EA (32 sizes, 90x90x7 to 200x200x24) and UKA (9 sizes, 90x90x12 to
     200x150x18), heel at the bottom left. European sections: HEA, HEB and HEM (24 sizes each, 100 to 1000) and IPE
     (18 sizes, 80 to 600).
+  - *Timber sections*: shipped in Symbols\Timber\Timber\Timber.script, the UK regularised and CLS sizes (41 sizes,
+    38x63 to 200x300, width x depth). Each is drawn as its rectangle with the diagonal cross timber is shown with in
+    section, centred on its middle, and placed as drawn: the cross takes the place of the hatch and centre lines (snap
+    to where the diagonals cross for the middle). Beside them, a Grain row (Symbols\Timber\Grain) has a knot and five
+    grain marks for timber seen in elevation, drawn in mm on paper like the drawing symbols, so they come out the same
+    size at any scale and need no sheet scale.
+  - *Bolts*: the Fixings section has hex bolts M8 to M39 (M8, M10, M12, M16, M20, M24, M27, M30, M33, M36, M39), sized
+    to the standard hex bolt, nut and washer tables. *Bolt side* shows a bolt from the side, through a joint: washer and head
+    above the joint's face (its insertion point, on the axis), the shank, then a washer, nut and three threads past it, the
+    head and nut seen across their corners. Its length under the head is set in the Length (mm) box under the row (100 to
+    start with, remembered) before placing, so an M16x160 is the M16 with 160 in the box. *Bolt top* shows the head from
+    above with its chamfer circle and washer, placed with centre lines and no hatch.
+  - *Screws*: also in Fixings, seen from the side with their thread drawn to the point, each with a Length (mm) box under
+    its row like the bolts. *Screw*: general screws ø3.5 to ø12, a flat head 2d across, threaded from under the head
+    (60 mm to start with). *Coach screw*: ø6 to ø20, hex head on a washer, plain shank, then the thread over the lower
+    60% (100 mm to start with). Both are inserted at the face of the timber under the head (or washer), on the axis.
+  - *Shear studs*: also in Fixings, headed studs ø16, ø19, ø22 and ø25 seen from the side, sized to the standard
+    headed stud tables, inserted at the base on the axis (the top of the flange). The Length (mm) box under the row is
+    the height after welding (100 to start with), so a 19x125 stud is the ø19 with 125 in the box.
+  - *Resin anchors*: also in Fixings, M8 to M30 (M8, M10, M12, M16, M20, M24, M30) seen from the side: the threaded rod
+    set into the concrete down to its chisel point, a washer and nut on the surface and the rod's end standing above
+    the nut, inserted on the axis at the concrete surface. The Length (mm) box under the row is the embedment depth,
+    point included (125 to start with).
+  - *Opaque break line*: the Masks section has a break line over a white mask that blanks out the drawing beyond the
+    break, the mask following the zigzag along its top. It is drawn in real mm at the sheet's scale: the Length (mm) box
+    under the row is the break line's length (600 to start with; the zigzag grows with it and the line runs a twentieth
+    of it past each side of the mask) and the Depth (mm) box how far the mask reaches below it (300). The insertion
+    point is the middle of the zigzag; R turns it to blank out another side. Like the Mask tool, it only covers: what's
+    under it is still in the file.
   - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
     line. They are drawn in mm on paper, so they come out the same size at any scale and need no sheet scale, and
     they are placed as drawn, without centre lines or hatch. Add the section letter or grid name with a text markup.
@@ -81,8 +110,12 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     names its own family instead of the file's), then `move x y`,
     `line x y`, `arc cx cy r start sweep`, `close`, `fill` (closes the line and fills it solid) and `circle cx cy r`,
     run once per size. Any number can be a sum of the size's numbers, without spaces (`b/2-tw`); `#` starts a comment.
-    A `paper` line makes the numbers mm on paper instead of real mm. The shipped steel sections and drawing symbols
-    are all drawn this way.
+    A `paper` line makes the numbers mm on paper instead of real mm, an `asdrawn` line places the symbol without
+    the hatch and centre lines a section gets, and `nohatch` without just the hatch. A `length 100` line gives the
+    symbol a length `L` (100 unless the Length box under its row says otherwise) to draw with, as the bolts do, a
+    `depth 300` line a depth `D` the same way, `mask` closes the line and fills and outlines it white, and
+    `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
+    this way.
   - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
     the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.

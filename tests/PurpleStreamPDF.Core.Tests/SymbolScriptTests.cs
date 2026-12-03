@@ -92,6 +92,9 @@ public class SymbolScriptTests
     [InlineData("size A b=2\nline b", "line 2: line takes 2 numbers")]
     [InlineData("size A b=2\n\nfly b b", "line 3: fly isn't a command")]
     [InlineData("size A b=2\nline b* 0", "line 2: can't work out b*")]
+    [InlineData("move 0 0\nrepeat 2\nline i 0", "line 2: repeat needs an end, with no repeat inside")]
+    [InlineData("move 0 0\nend", "line 2: end without a repeat")]
+    [InlineData("move 0 0\nrepeat 1000000\nline i 0\nend", "line 2: repeat 1000000 is more than 10000 times")]
     public void A_mistake_names_its_line(string script, string message) =>
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => SymbolScript.Run(script, "S")).Message);
 
@@ -108,6 +111,158 @@ public class SymbolScriptTests
         Assert.True(drawing.Paper);
         Assert.Equal(fills, drawing.Polylines.Count(polyline => polyline.Filled && polyline.Closed));
         Assert.Same(drawing, DxfPlacement.AsSymbol(drawing)); // no centre lines or hatch added
+    }
+
+    [Fact]
+    public void Timber_sections_are_a_rectangle_with_a_diagonal_cross_placed_as_drawn()
+    {
+        var symbols = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Timber", "Timber", "Timber.script"));
+        var drawing = symbols.Single(symbol => symbol.Name == "Timber 47x200").Drawing;
+        Assert.False(drawing.Paper); // real mm, at the sheet's scale
+        Assert.Same(drawing, DxfPlacement.AsSymbol(drawing)); // its cross is its hatch: no steel hatch or centre lines
+        var outline = drawing.Polylines[0];
+        Assert.True(outline.Closed);
+        Assert.Equal((-23.5, 23.5, -100, 100), (outline.Points.Min(p => p.X), outline.Points.Max(p => p.X), outline.Points.Min(p => p.Y), outline.Points.Max(p => p.Y)));
+        Assert.Equal([new(-23.5, -100), new(23.5, 100)], drawing.Polylines[1].Points);
+        Assert.Equal([new(23.5, -100), new(-23.5, 100)], drawing.Polylines[2].Points);
+    }
+
+    [Theory]
+    [InlineData("Knot")]
+    [InlineData("Grain 1")]
+    [InlineData("Grain 2")]
+    [InlineData("Grain 3")]
+    [InlineData("Grain 4")]
+    [InlineData("Grain 5")]
+    public void Timber_grain_marks_are_paper_sized_and_placed_as_drawn(string file)
+    {
+        var (name, drawing) = Assert.Single(SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Timber", "Grain", file + ".script")));
+        Assert.Equal(file, name);
+        Assert.True(drawing.Paper);
+        Assert.Same(drawing, DxfPlacement.AsSymbol(drawing));
+        Assert.All(drawing.Polylines.SelectMany(polyline => polyline.Points), point => Assert.True(Math.Abs(point.X) <= 6 && Math.Abs(point.Y) <= 6)); // a mark about 10 mm across, centred
+    }
+
+    [Fact]
+    public void A_length_line_gives_L_its_default_unless_a_length_is_given()
+    {
+        const string script = "length 2*a\nsize A a=5\nmove 0 0\nline 0 L";
+        var drawn = Assert.Single(SymbolScript.Run(script, "S")).Drawing;
+        Assert.Equal((10, 10.0), (drawn.Polylines[0].Points[1].Y, drawn.Length));
+        var given = Assert.Single(SymbolScript.Run(script, "S", 30)).Drawing;
+        Assert.Equal((30, 30.0), (given.Polylines[0].Points[1].Y, given.Length));
+        Assert.Null(Assert.Single(SymbolScript.Run("move 0 0\nline 1 0", "S")).Drawing.Length);
+    }
+
+    [Theory]
+    [InlineData(null, 100)]
+    [InlineData(160.0, 160)]
+    public void A_bolt_from_the_side_is_its_length_under_the_head_placed_as_drawn(double? length, double expected)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", "Bolt side", "Bolt side.script");
+        var bolts = SymbolScript.Read(path, length);
+        Assert.Equal(["M8", "M10", "M12", "M16", "M20", "M24", "M27", "M30", "M33", "M36", "M39"], bolts.Select(bolt => bolt.Name["Bolt side ".Length..]));
+        var m16 = bolts.Single(bolt => bolt.Name == "Bolt side M16").Drawing;
+        var points = m16.Polylines.SelectMany(polyline => polyline.Points).ToList();
+        Assert.Equal(3 + 10, points.Max(p => p.Y), 9); // washer 3 and head 10 above the joint's face at 0
+        Assert.Equal(3 - expected, points.Min(p => p.Y), 9); // the end, L under the head
+        Assert.Equal(15, points.Max(p => p.X), 9); // the washers, 30 across, are the widest part
+        Assert.Equal(expected, m16.Length);
+        Assert.Same(m16, DxfPlacement.AsSymbol(m16));
+    }
+
+    [Fact]
+    public void A_bolt_from_the_top_gets_centre_lines_but_no_hatch()
+    {
+        var m20 = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", "Bolt top", "Bolt top.script")).Single(bolt => bolt.Name == "Bolt top M20").Drawing;
+        Assert.Equal([13.5, 18.5], m20.Circles.Select(circle => circle.Radius).Order()); // the chamfer circle 0.9s (27), the washer 37
+        Assert.Equal(15, m20.Polylines[0].Points.Max(p => p.Y), 9); // 30 across flats
+        var placed = DxfPlacement.AsSymbol(m20);
+        Assert.Empty(placed.Hatches);
+        Assert.Equal(2, placed.Polylines.Count(polyline => polyline.CentreLine));
+    }
+
+    [Fact]
+    public void A_repeat_draws_its_lines_once_a_pass_with_i_counting_up()
+    {
+        var drawing = Assert.Single(SymbolScript.Run("size A n=3.7\nmove 0 0\nrepeat n\nline i+1 1\nend\nline 9 9", "S")).Drawing;
+        Assert.Equal([new(0, 0), new(1, 1), new(2, 1), new(3, 1), new(9, 9)], Assert.Single(drawing.Polylines).Points); // 3.7 passes: 3
+        Assert.Equal([new(0, 0), new(5, 5)], Assert.Single(Assert.Single(SymbolScript.Run("move 0 0\nrepeat -2\nline 1 1\nend\nline 5 5", "S")).Drawing.Polylines).Points); // under 1: none
+    }
+
+    [Theory]
+    [InlineData("Screw", "Screw ø5", 0, null, 60)]
+    [InlineData("Screw", "Screw ø5", 0, 90.0, 90)]
+    [InlineData("Coach screw", "Coach screw ø10", 2, null, 100)] // under its 2 mm washer
+    [InlineData("Coach screw", "Coach screw ø10", 2, 140.0, 140)]
+    public void A_screw_from_the_side_is_threaded_to_a_point_its_length_under_the_head(string file, string name, double washer, double? length, double expected)
+    {
+        var screw = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", file, file + ".script"), length).Single(symbol => symbol.Name == name).Drawing;
+        var sides = screw.Polylines.Where(polyline => !polyline.Closed && polyline.Points.Count > 2).ToList(); // not the head's face lines
+        Assert.Equal(2, sides.Count);
+        Assert.All(sides, side => Assert.Equal(new DxfPoint(0, washer - expected), side.Points[^1])); // both sides meet at the point
+        Assert.All(sides, side => Assert.True(side.Points.Count > 10, $"{side.Points.Count} points: no thread")); // the zigzag thread
+        Assert.Same(screw, DxfPlacement.AsSymbol(screw));
+    }
+
+    [Theory]
+    [InlineData(null, 100)]
+    [InlineData(125.0, 125)]
+    public void A_shear_stud_stands_its_height_on_its_base_placed_as_drawn(double? length, double expected)
+    {
+        var studs = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", "Shear stud", "Shear stud.script"), length);
+        Assert.Equal(["Shear stud ø16", "Shear stud ø19", "Shear stud ø22", "Shear stud ø25"], studs.Select(stud => stud.Name));
+        var stud = studs.Single(stud => stud.Name == "Shear stud ø19").Drawing;
+        var points = stud.Polylines.SelectMany(polyline => polyline.Points).ToList();
+        Assert.Equal((0, expected), (points.Min(p => p.Y), points.Max(p => p.Y))); // from the flange to the top of the head
+        Assert.Equal((-9.5, 9.5), (stud.Polylines[0].Points.Min(p => p.X), stud.Polylines[0].Points.Max(p => p.X))); // the shank, 19 across
+        Assert.Equal(16, points.Max(p => p.X)); // the head, 32 across
+        Assert.Same(stud, DxfPlacement.AsSymbol(stud));
+    }
+
+    [Theory]
+    [InlineData(null, 125)]
+    [InlineData(170.0, 170)]
+    public void A_resin_anchor_is_set_its_embedment_into_the_concrete_with_its_nut_on_the_surface(double? length, double expected)
+    {
+        var anchors = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings", "Resin anchor", "Resin anchor.script"), length);
+        Assert.Equal(["M8", "M10", "M12", "M16", "M20", "M24", "M30"], anchors.Select(anchor => anchor.Name["Resin anchor ".Length..]));
+        var m16 = anchors.Single(anchor => anchor.Name == "Resin anchor M16").Drawing;
+        var points = m16.Polylines.SelectMany(polyline => polyline.Points).ToList();
+        Assert.Equal(new DxfPoint(0, -expected), points.MinBy(p => p.Y)); // the chisel point, L under the surface
+        Assert.Equal(3 + 14.8 + 8, points.Max(p => p.Y), 9); // washer, nut, and the rod's end 0.5d above it
+        Assert.True(m16.Polylines.Count > 100, "no thread ticks"); // a tick a 2 mm pitch each side
+        Assert.Same(m16, DxfPlacement.AsSymbol(m16));
+    }
+
+    [Theory]
+    [InlineData(null, null, 600, 300)]
+    [InlineData(900.0, 450.0, 900, 450)]
+    public void An_opaque_break_line_is_its_line_over_a_white_mask_its_depth_deep(double? length, double? depth, double l, double d)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Symbols", "Masks", "Opaque break line", "Opaque break line.script");
+        var (name, drawing) = Assert.Single(SymbolScript.Read(path, length, depth));
+        Assert.Equal("Opaque break line", name);
+        Assert.Equal((l, d), (drawing.Length, drawing.Depth));
+        Assert.False(drawing.Paper);
+        Assert.Same(drawing, DxfPlacement.AsSymbol(drawing));
+        var (mask, line) = (drawing.Polylines[0], drawing.Polylines[1]);
+        Assert.True(mask.Mask && mask.Closed);
+        Assert.Equal((-l / 2 + l / 20, l / 2 - l / 20, -d), (mask.Points.Min(p => p.X), mask.Points.Max(p => p.X), mask.Points.Min(p => p.Y)));
+        Assert.Equal((-l / 2, l / 2), (line.Points[0].X, line.Points[^1].X)); // past the mask at both ends
+
+        // Placed: the white mask first, so the black line is drawn over it.
+        var placed = DxfPlacement.ToMarkups(drawing, new PageGeometry(0, 0, 842, 595, 0), new(400, 300), 20 / (72 / 25.4), 0, "#000000", 1).Cast<CadLineMarkup>().ToList();
+        Assert.Equal([("#FFFFFF", "#FFFFFF"), ("#000000", null)], placed.Select(markup => (markup.Color, markup.FillColor)));
+    }
+
+    [Fact]
+    public void A_depth_line_gives_D_its_default_unless_a_depth_is_given()
+    {
+        const string script = "depth 5\nmove 0 0\nline 0 -D";
+        Assert.Equal(-5, Assert.Single(SymbolScript.Run(script, "S")).Drawing.Polylines[0].Points[1].Y);
+        var given = Assert.Single(SymbolScript.Run(script, "S", depth: 8)).Drawing;
+        Assert.Equal((-8, 8.0, (double?)null), (given.Polylines[0].Points[1].Y, given.Depth, given.Length));
     }
 
     [Fact]

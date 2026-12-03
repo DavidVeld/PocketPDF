@@ -9,6 +9,9 @@ public static class DxfPlacement
     /// <summary>The line weight of a symbol's centre lines, in points: thinner than any weight on offer, so they never compete with the outline.</summary>
     public const double CentreLineWidth = 0.25;
 
+    /// <summary>A mask's fill and outline: white, like the Mask tool's, so nothing of it shows but the blank.</summary>
+    const string MaskColor = "#FFFFFF";
+
     /// <summary>
     /// The drawing as CAD lines, circles and hatches with its 0,0 at <paramref name="at"/>, real millimetres turned into points at
     /// <paramref name="mmPerPoint"/> and turned anticlockwise by <paramref name="quarterTurns"/> × 90°. The DXF's up is up on the
@@ -38,7 +41,12 @@ public static class DxfPlacement
 
         var markups = new List<CadMarkup>();
         foreach (var polyline in drawing.Polylines)
-            markups.Add(new CadLineMarkup { Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed, FillColor = polyline.Filled ? color : null, Color = color, LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth });
+            markups.Add(new CadLineMarkup
+            {
+                Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed,
+                FillColor = polyline.Mask ? MaskColor : polyline.Filled ? color : null, Color = polyline.Mask ? MaskColor : color,
+                LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth,
+            });
         foreach (var circle in drawing.Circles)
             markups.Add(new CadCircleMarkup { Center = Place(circle.Center), Radius = circle.Radius / mmPerPoint, Color = color, LineWidth = lineWidth });
         foreach (var rings in drawing.Hatches)
@@ -65,7 +73,7 @@ public static class DxfPlacement
     /// </summary>
     public static DxfDrawing AsSymbol(DxfDrawing drawing)
     {
-        if (drawing.Paper) return drawing;
+        if (drawing.Paper || drawing.AsDrawn) return drawing;
         var extents = drawing.Polylines.SelectMany(polyline => polyline.Points)
             .Concat(drawing.Circles.SelectMany(c => new DxfPoint[] { new(c.Center.X - c.Radius, c.Center.Y - c.Radius), new(c.Center.X + c.Radius, c.Center.Y + c.Radius) }))
             .ToList();
@@ -82,7 +90,7 @@ public static class DxfPlacement
             .Concat(drawing.Circles.Select(circle => DxfReader.ArcPoints(circle.Center, circle.Radius, 0, 360)[..^1]))
             .ToList();
         // shortcut: only the largest closed shape is hatched; hatch every outermost shape if symbols with separate parts turn up.
-        if (rings.MaxBy(ring => Math.Abs(CadGeometry.SignedArea(AsPdf(ring)))) is { } outline)
+        if (!drawing.NoHatch && rings.MaxBy(ring => Math.Abs(CadGeometry.SignedArea(AsPdf(ring)))) is { } outline)
         {
             var asPdf = AsPdf(outline);
             List<List<DxfPoint>> hatch = [outline, .. rings.Where(ring => ring != outline && CadGeometry.Contains(asPdf, new(ring[0].X, ring[0].Y)))];

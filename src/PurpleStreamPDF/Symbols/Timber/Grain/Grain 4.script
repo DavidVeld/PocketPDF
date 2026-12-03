@@ -1,0 +1,10 @@
+# Timber grain mark (grain 4), for timber seen in elevation: drawn in mm on paper, centred on 0,0.
+paper
+move -3.1 -0.1
+line -0.5 0.7
+line 3.1 0.5
+move -2.6 -0.5
+line 0.7 0
+line 1.7 0.5
+move -1 0
+line 1.4 -0.7

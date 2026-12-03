@@ -18,23 +18,32 @@ namespace PurpleStreamPDF.Core;
 /// fill                          closes the line and fills it solid
 /// circle cx cy r
 /// paper                         the numbers are mm on paper, not real mm: a section mark or grid bubble, the same size at any scale
+/// asdrawn                       placed as drawn, without the hatch and centre lines a section gets: a timber section's cross
+/// nohatch                       placed with its centre lines but without the hatch: a bolt seen from the top
+/// repeat n ... end               the lines between drawn n times (rounded down; none if under 1), with i = 0, 1, 2… in them: a screw's thread
+/// mask                          closes the line and fills and outlines it white: blanks out the drawing under it
+/// depth 300                     the symbol has a depth D, set like a length: an opaque break line's mask
+/// length 100                    the symbol has a length L (here 100 by default, or a sum of the size's numbers) that the palette can set: a bolt's
 /// </code>
 /// Any number can be a sum of the size's numbers, written without spaces: b/2-tw, -(h/2-tf).
 /// </summary>
 public static class SymbolScript
 {
-    public static List<(string Name, DxfDrawing Drawing)> Read(string path) =>
-        Run(File.ReadAllText(path), Path.GetFileNameWithoutExtension(path));
+    public static List<(string Name, DxfDrawing Drawing)> Read(string path, double? length = null, double? depth = null) =>
+        Run(File.ReadAllText(path), Path.GetFileNameWithoutExtension(path), length, depth);
 
-    /// <summary>The symbols the script draws, each named <paramref name="name"/> and its size. Throws InvalidDataException naming the line at fault.</summary>
-    public static List<(string Name, DxfDrawing Drawing)> Run(string script, string name)
+    /// <summary>
+    /// The symbols the script draws, each named <paramref name="name"/> and its size, a <c>length</c> line's L set to
+    /// <paramref name="length"/> and a <c>depth</c> line's D to <paramref name="depth"/> if given. Throws InvalidDataException naming the line at fault.
+    /// </summary>
+    public static List<(string Name, DxfDrawing Drawing)> Run(string script, string name, double? length = null, double? depth = null)
     {
         var lines = script.Split('\n')
             .Select((text, i) => (Number: i + 1, Words: text.Split('#')[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
             .Where(line => line.Words.Length > 0).ToList();
         var sizes = lines.Where(line => line.Words[0] == "size").ToList();
         var commands = lines.Except(sizes).ToList();
-        if (sizes.Count == 0) return [(name, Draw(commands, []))];
+        if (sizes.Count == 0) return [(name, Draw(commands, [], length, depth))];
         return sizes.Select(size =>
         {
             if (size.Words.Length < 2) throw Error(size.Number, "size needs a name");
@@ -48,18 +57,37 @@ public static class SymbolScript
                 if (parts.Length != 2) throw Error(size.Number, $"{word} isn't name=number");
                 values[parts[0]] = Evaluate(parts[1], values, size.Number);
             }
-            return (label, Draw(commands, values));
+            return (label, Draw(commands, values, length, depth));
         }).ToList();
     }
 
-    static DxfDrawing Draw(List<(int Number, string[] Words)> commands, Dictionary<string, double> values)
+    static DxfDrawing Draw(List<(int Number, string[] Words)> commands, Dictionary<string, double> values, double? length, double? depth)
     {
         var drawing = new DxfDrawing();
-        List<DxfPoint>? points = null;
-        foreach (var (number, words) in commands)
+        values = new(values); // L, D and i are this symbol's own
+        drawing.Length = Given("length", "L", length);
+        drawing.Depth = Given("depth", "D", depth);
+        // Each repeat's lines written out once per pass, each pass with its own i.
+        var steps = new List<(int Number, string[] Words, int? Pass)>();
+        for (int c = 0; c < commands.Count; c++)
         {
+            var (number, words) = commands[c];
+            if (words[0] == "end") throw Error(number, "end without a repeat");
+            if (words[0] != "repeat") { steps.Add((number, words, null)); continue; }
+            if (words.Length != 2) throw Error(number, "repeat takes 1 number");
+            int end = commands.FindIndex(c + 1, command => command.Words[0] is "repeat" or "end");
+            if (end < 0 || commands[end].Words[0] != "end") throw Error(number, "repeat needs an end, with no repeat inside");
+            double count = Math.Floor(Evaluate(words[1], values, number));
+            if (count > MaxRepeats) throw Error(number, $"repeat {count} is more than {MaxRepeats} times");
+            for (int pass = 0; pass < count; pass++) steps.AddRange(commands.GetRange(c + 1, end - c - 1).Select(command => (command.Number, command.Words, (int?)pass)));
+            c = end;
+        }
+        List<DxfPoint>? points = null;
+        foreach (var (number, words, pass) in steps)
+        {
+            if (pass is { } i) values["i"] = i;
             var n = words.Skip(1).Select(word => Evaluate(word, values, number)).ToArray();
-            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "paper" => 0, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
+            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" => 0, "length" or "depth" => 1, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
             if (n.Length != needs) throw Error(number, $"{words[0]} takes {needs} numbers");
             switch (words[0])
             {
@@ -68,19 +96,32 @@ public static class SymbolScript
                 case "arc": (points ??= []).AddRange(DxfReader.ArcPoints(new(n[0], n[1]), n[2], n[3], n[4])); break;
                 case "close": End(true); break;
                 case "fill": End(true, filled: true); break;
+                case "mask": End(true, mask: true); break;
                 case "paper": drawing.Paper = true; break;
+                case "asdrawn": drawing.AsDrawn = true; break;
+                case "nohatch": drawing.NoHatch = true; break;
                 case "circle": drawing.Circles.Add(new(new(n[0], n[1]), n[2])); break;
             }
         }
         End(false);
         return drawing;
 
-        void End(bool closed, bool filled = false)
+        // A length or depth line's variable, set before any line uses it: the number given, or the line's default.
+        double? Given(string command, string variable, double? given)
         {
-            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed, Filled: filled));
+            if (commands.FirstOrDefault(c => c.Words[0] == command) is not { Words: not null } line) return null;
+            if (line.Words.Length != 2) throw Error(line.Number, $"{command} takes 1 number");
+            return values[variable] = given ?? Evaluate(line.Words[1], values, line.Number);
+        }
+
+        void End(bool closed, bool filled = false, bool mask = false)
+        {
+            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed, Filled: filled, Mask: mask));
             points = null;
         }
     }
+
+    const int MaxRepeats = 10000; // a length typed 1000 times too long fails with a message, not a hang
 
     static double Evaluate(string expression, Dictionary<string, double> values, int number)
     {

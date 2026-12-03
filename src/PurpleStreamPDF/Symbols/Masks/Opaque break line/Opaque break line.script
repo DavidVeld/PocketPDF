@@ -1,0 +1,27 @@
+# Opaque break line, drawn by this script: a break line L long with its zigzag in the middle (rising and dipping L/10),
+# and under it a white mask D deep that blanks out the drawing beyond the break. The mask follows the zigzag along
+# its top and stops L/20 short of each end of the line. L and D are set in the palette under the row before placing;
+# R turns it to face another way. 0,0 is the middle of the zigzag. In real mm, at the sheet's scale.
+
+length 600
+depth 300
+
+# the mask, first, so the line is drawn over it
+move -L/2+L/20 0
+line -L/20 0
+line -L/40 L/10
+line L/40 -L/10
+line L/20 0
+line L/2-L/20 0
+line L/2-L/20 -D
+line -L/2+L/20 -D
+mask
+
+# the break line
+move -L/2 0
+line -L/20 0
+line -L/40 L/10
+line L/40 -L/10
+line L/20 0
+line L/2 0
+asdrawn

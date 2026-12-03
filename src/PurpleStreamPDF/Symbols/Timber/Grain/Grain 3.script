@@ -1,0 +1,9 @@
+# Timber grain mark (grain 3), for timber seen in elevation: drawn in mm on paper, centred on 0,0.
+paper
+move -5.2 -0.2
+line -0.8 0.4
+line 5.2 0.4
+move -2.8 0.8
+line 5.2 0.8
+move -1.1 0.2
+line 4.7 -0.8

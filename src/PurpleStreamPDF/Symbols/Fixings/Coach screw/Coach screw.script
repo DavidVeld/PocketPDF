@@ -1,0 +1,46 @@
+# Coach screws seen from the side, drawn by this script: washer and hex head (seen across its corners) at the top,
+# the plain shank, then the thread over the lower 0.6L (root 0.7d) down to the point, once for each size. L is the
+# length under the head, set in the palette under the row before placing. 0,0 is on the axis under the washer: the
+# face of the timber. d diameter, s across flats, k head height, p thread pitch, dw and hw washer diameter and thickness, in mm.
+
+length 100
+
+size ø6  d=6   s=10  k=4    p=2.5  dw=12  hw=1.6
+size ø8  d=8   s=13  k=5.5  p=3    dw=16  hw=1.6
+size ø10 d=10  s=17  k=7    p=4    dw=20  hw=2
+size ø12 d=12  s=19  k=8    p=5    dw=24  hw=2.5
+size ø16 d=16  s=24  k=10   p=6    dw=30  hw=3
+size ø20 d=20  s=30  k=13   p=7    dw=37  hw=3
+
+# washer and head
+move -dw/2 0
+line dw/2 0
+line dw/2 hw
+line -dw/2 hw
+close
+move -s*0.5774 hw
+line s*0.5774 hw
+line s*0.5774 hw+k
+line -s*0.5774 hw+k
+close
+move -s*0.2887 hw
+line -s*0.2887 hw+k
+move s*0.2887 hw
+line s*0.2887 hw+k
+
+# each side: the plain shank, then the thread's roots and crests down to the point
+move -d/2 0
+line -d/2 hw-0.4*L
+repeat (0.6*L-d)/p
+line -0.35*d hw-0.4*L-(i+0.5)*p
+line -d/2 hw-0.4*L-(i+1)*p
+end
+line 0 hw-L
+move d/2 0
+line d/2 hw-0.4*L
+repeat (0.6*L-d)/p
+line 0.35*d hw-0.4*L-(i+0.5)*p
+line d/2 hw-0.4*L-(i+1)*p
+end
+line 0 hw-L
+asdrawn

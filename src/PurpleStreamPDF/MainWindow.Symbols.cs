@@ -23,6 +23,7 @@ public partial class MainWindow
     List<string> _symbolGroups = [];
     int _symbolsVersion; // a newer read of the folders wins over an older one still running
     readonly Dictionary<string, SymbolFile> _symbols = new(StringComparer.OrdinalIgnoreCase); // by DragKey, for drops
+    readonly Dictionary<string, string> _symbolLengthKeys = new(StringComparer.OrdinalIgnoreCase); // a script's tile, by its path, for its length in the settings
 
     sealed record SymbolFile(string Path, string Name, DxfDrawing? Drawing, string? Error)
     {
@@ -39,6 +40,7 @@ public partial class MainWindow
         int version = ++_symbolsVersion;
         PaletteSymbols.Children.Clear();
         _symbols.Clear();
+        _symbolLengthKeys.Clear();
         if (!_settings.ShowToolPalette) return;
         (string? Root, string Name, string Suffix)[] places =
         [
@@ -114,9 +116,9 @@ public partial class MainWindow
     /// <summary>
     /// A folder of symbols as one row, like any other: the picked symbol, with a small button at the row's right end
     /// that lists them all. Picking one carries it onto the page and makes it the tile's symbol, remembered for next time,
-    /// so a click on the tile places it again.
+    /// so a click on the tile places it again. Symbols with a length (bolts) or depth (an opaque break line) get a box for each under the row.
     /// </summary>
-    Grid SymbolGroupTile(string section, SymbolGroup group)
+    FrameworkElement SymbolGroupTile(string section, SymbolGroup group)
     {
         string key = GroupKey(section, group);
         var tile = new Grid();
@@ -147,12 +149,48 @@ public partial class MainWindow
                 Show(file);
                 _settings.SymbolPicks[key] = name;
                 _settings.Save();
-                if (file.Drawing is { } drawing) PlaceSymbol(drawing, name);
+                if (file.Drawing != null) PlaceSymbol(file);
             };
             menu.Items.Add(item);
         }
         Show(group.Files.FirstOrDefault(file => file.Name == _settings.SymbolPicks.GetValueOrDefault(key)) ?? group.Files[0]);
-        return tile;
+        if (group.Files.Select(file => file.Drawing).FirstOrDefault(drawing => drawing?.Length != null || drawing?.Depth != null) is not { } sized) return tile;
+        foreach (var file in group.Files) _symbolLengthKeys[file.Path] = key;
+        var panel = new StackPanel { Children = { tile } };
+        if (sized.Length is { } length) panel.Children.Add(SizeBox("Length", length, _settings.SymbolLengths));
+        if (sized.Depth is { } depth) panel.Children.Add(SizeBox("Depth", depth, _settings.SymbolDepths));
+        return panel;
+
+        // A box for a length or depth under the row, kept in the settings for next time.
+        StackPanel SizeBox(string what, double start, Dictionary<string, double> kept)
+        {
+            var box = new TextBox { Width = 70, Text = kept.GetValueOrDefault(key, start).ToString(), ToolTip = $"The {what.ToLowerInvariant()} of each {group.Name} placed from this row, in mm" };
+            box.LostFocus += (_, _) =>
+            {
+                if (double.TryParse(box.Text, out var typed) && typed > 0) { kept[key] = typed; _settings.Save(); }
+                else box.Text = kept.GetValueOrDefault(key, start).ToString(); // not a size: back to the one in use
+            };
+            var label = new TextBlock { Text = $"{what} (mm)", Width = 80, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(40, 0, 0, 0) }; // in line with the row's name
+            return new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4), Children = { label, box } };
+        }
+    }
+
+    /// <summary>The symbol as it is placed: a script's symbol with a length or depth redrawn at the ones set under its tile. Null if the script can't be read now.</summary>
+    DxfDrawing? AtSize(SymbolFile file, DxfDrawing drawing)
+    {
+        if (!_symbolLengthKeys.TryGetValue(file.Path, out var key)) return drawing;
+        double? length = drawing.Length is { } l ? _settings.SymbolLengths.GetValueOrDefault(key, l) : null;
+        double? depth = drawing.Depth is { } d ? _settings.SymbolDepths.GetValueOrDefault(key, d) : null;
+        if (length == drawing.Length && depth == drawing.Depth) return drawing;
+        try
+        {
+            return SymbolScript.Read(file.Path, length, depth).Single(symbol => symbol.Name == file.Name).Drawing;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"{Path.GetFileName(file.Path)} can't be read: {ex.Message}", "Symbol");
+            return null;
+        }
     }
 
     /// <summary>A symbol's thumbnail and name. Click carries it onto the page; dragging drops it where it is let go.</summary>
@@ -189,7 +227,7 @@ public partial class MainWindow
             return button;
         }
         _symbols[file.DragKey] = file;
-        button.Click += (_, _) => PlaceSymbol(symbol, name);
+        button.Click += (_, _) => PlaceSymbol(file);
         Point? pressedAt = null;
         button.PreviewMouseLeftButtonDown += (_, e) => pressedAt = e.GetPosition(button);
         button.PreviewMouseMove += (_, e) =>
@@ -227,9 +265,10 @@ public partial class MainWindow
         return geometry.Bounds.IsEmpty ? null : geometry;
     }
 
-    void PlaceSymbol(DxfDrawing symbol, string name)
+    void PlaceSymbol(SymbolFile file)
     {
-        if (!CanEditMarkups) return;
+        if (!CanEditMarkups || file.Drawing is not { } drawn || AtSize(file, drawn) is not { } symbol) return;
+        string name = file.Name;
         if (!HasScale && !symbol.Paper)
         {
             MessageBox.Show(this, NoScaleMessage, "Place symbol");
@@ -241,8 +280,8 @@ public partial class MainWindow
     /// <summary>A symbol dragged from the palette: placed where it was let go on the page, unturned. False if the drop wasn't a symbol.</summary>
     bool DropSymbol(DragEventArgs e)
     {
-        if (e.Data.GetData(SymbolDragFormat) is not string key || !_symbols.TryGetValue(key, out var file) || file.Drawing is not { } symbol) return false;
-        if (!CanEditMarkups || _doc?.Loaded is not { } loaded) return true;
+        if (e.Data.GetData(SymbolDragFormat) is not string key || !_symbols.TryGetValue(key, out var file) || file.Drawing is not { } drawn) return false;
+        if (!CanEditMarkups || _doc?.Loaded is not { } loaded || AtSize(file, drawn) is not { } symbol) return true;
         if (!HasScale && !symbol.Paper)
         {
             MessageBox.Show(this, NoScaleMessage, "Place symbol");

@@ -1,0 +1,36 @@
+# Screws seen from the side, drawn by this script: a flat head 2d across, then the thread (pitch 0.45d, root 0.65d)
+# down to the point, once for each size. L is the length under the head, set in the palette under the row before
+# placing. 0,0 is on the axis under the head: the face of the timber. d diameter in mm.
+
+length 60
+
+size ø3.5 d=3.5
+size ø4   d=4
+size ø4.5 d=4.5
+size ø5   d=5
+size ø6   d=6
+size ø8   d=8
+size ø10  d=10
+size ø12  d=12
+
+# head
+move -d 0
+line d 0
+line d d/2
+line -d d/2
+close
+
+# each side: the thread's roots and crests down to the point
+move -0.325*d 0
+repeat (L-d)/(0.45*d)
+line -d/2 -(i+0.5)*0.45*d
+line -0.325*d -(i+1)*0.45*d
+end
+line 0 -L
+move 0.325*d 0
+repeat (L-d)/(0.45*d)
+line d/2 -(i+0.5)*0.45*d
+line 0.325*d -(i+1)*0.45*d
+end
+line 0 -L
+asdrawn
