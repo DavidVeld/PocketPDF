@@ -138,4 +138,83 @@ public static class MarkupTransform
     }
 
     static bool IsQuarterTurn(double degrees) => Math.Abs(degrees / 90 - Math.Round(degrees / 90)) < 1e-9;
+
+    /// <summary>
+    /// The markup's extent as seen, for lining markups up: its points, with the text's box, a circle's round and a placed
+    /// sheet's visible part.
+    /// </summary>
+    // shortcut: line widths, arrow heads and a dimension's offset line aren't counted; add them if aligned edges look off.
+    public static ViewRect Extent(Markup markup, PageGeometry page)
+    {
+        switch (markup)
+        {
+            case CadCircleMarkup circle:
+                var center = page.ToView(circle.Center);
+                return new(center.X - circle.Radius, center.Y - circle.Radius, center.X + circle.Radius, center.Y + circle.Radius);
+            case PlacedSheetMarkup sheet:
+                return sheet.Visible(page);
+        }
+        var points = new List<ViewPoint>();
+        markup.Map(point => { points.Add(page.ToView(point)); return point; }); // every point the markup has, left where it is
+        switch (markup)
+        {
+            case TextMarkup text:
+                var (width, height) = TextLayout.Measure(text.Text, text.FontSize, text.Font);
+                var topLeft = page.ToView(text.TextPosition);
+                points.Add(new(topLeft.X + (text.BoxWidth ?? width), topLeft.Y + Math.Max(text.BoxHeight ?? 0, height)));
+                break;
+            case CalloutMarkup callout:
+                points.AddRange(LabelGeometry.Box(page.ToView(callout.TextPosition), callout.Text, callout.FontSize, callout.HasBorder, callout.LineWidth, callout.Font).Corners());
+                break;
+            case CloudMarkup { TextPosition: { } tag } cloud:
+                points.AddRange(LabelGeometry.Box(page.ToView(tag), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font).Corners());
+                break;
+        }
+        return ViewRect.Around(points);
+    }
+
+    /// <summary>
+    /// How far each box moves (view space) to line up: on the left, middle or right of them all together (top, middle or
+    /// bottom), or spread with equal gaps between, the outermost two staying put. In the order given.
+    /// </summary>
+    public static (double X, double Y)[] AlignSteps(IReadOnlyList<ViewRect> boxes, Alignment how)
+    {
+        var steps = new (double X, double Y)[boxes.Count];
+        if (boxes.Count < 2) return steps;
+        if (how is Alignment.SpreadAcross or Alignment.SpreadDown)
+        {
+            bool across = how == Alignment.SpreadAcross;
+            double Start(ViewRect box) => across ? box.Left : box.Top;
+            double Size(ViewRect box) => across ? box.Width : box.Height;
+            var order = Enumerable.Range(0, boxes.Count).OrderBy(i => Start(boxes[i]) + Size(boxes[i]) / 2).ToList();
+            var (first, last) = (boxes[order[0]], boxes[order[^1]]);
+            double gap = (Start(last) + Size(last) - Start(first) - boxes.Sum(Size)) / (boxes.Count - 1);
+            double at = Start(first);
+            foreach (int i in order)
+            {
+                double step = at - Start(boxes[i]);
+                steps[i] = across ? (step, 0) : (0, step);
+                at += Size(boxes[i]) + gap;
+            }
+            return steps;
+        }
+        var all = ViewRect.Around(boxes.SelectMany(box => box.Corners()));
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            var box = boxes[i];
+            steps[i] = how switch
+            {
+                Alignment.Left => (all.Left - box.Left, 0),
+                Alignment.Centre => ((all.Left + all.Right - box.Left - box.Right) / 2, 0),
+                Alignment.Right => (all.Right - box.Right, 0),
+                Alignment.Top => (0, all.Top - box.Top),
+                Alignment.Middle => (0, (all.Top + all.Bottom - box.Top - box.Bottom) / 2),
+                _ => (0, all.Bottom - box.Bottom),
+            };
+        }
+        return steps;
+    }
 }
+
+/// <summary>How the align commands line the selected markups up. The two spreads leave equal gaps between them.</summary>
+public enum Alignment { Left, Centre, Right, Top, Middle, Bottom, SpreadAcross, SpreadDown }

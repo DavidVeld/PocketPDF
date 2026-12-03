@@ -397,6 +397,25 @@ public sealed partial class MarkupCanvas : Canvas
         Redraw();
     }
 
+    /// <summary>Lines the selected markups up on each other, or spreads them with equal gaps, as one undo step.</summary>
+    public void Align(Alignment how)
+    {
+        if (_page == null) return;
+        var markups = _selection.ToList();
+        var steps = MarkupTransform.AlignSteps(markups.Select(markup => MarkupTransform.Extent(markup, _page)).ToList(), how);
+        bool moved = false;
+        for (int i = 0; i < markups.Count; i++)
+        {
+            var (x, y) = steps[i];
+            if (Math.Abs(x) < 1e-9 && Math.Abs(y) < 1e-9) continue;
+            markups[i].Map(MarkupTransform.Translation(_page, new(0, 0), new(x, y)));
+            moved = true;
+        }
+        if (!moved) return;
+        MarkupsChanged?.Invoke();
+        Redraw();
+    }
+
     /// <summary>Sets the line weight for new markups, and for the selected ones.</summary>
     public void ApplyLineWidth(double lineWidth)
     {

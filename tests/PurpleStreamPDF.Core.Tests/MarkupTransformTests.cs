@@ -123,4 +123,24 @@ public class MarkupTransformTests
         Assert.True(MarkupTransform.Mirrors(new CadLineMarkup(), new(0, 0), new(10, 3)));
         Assert.False(MarkupTransform.Mirrors(new PlacedSheetMarkup(), new(0, 0), new(0, 10)));
     }
+
+    [Fact]
+    public void Align_lines_boxes_up_on_the_edges_or_middle_of_them_all()
+    {
+        ViewRect[] boxes = [new(0, 0, 10, 10), new(20, 5, 40, 25)];
+        Assert.Equal([(0, 0), (-20, 0)], MarkupTransform.AlignSteps(boxes, Alignment.Left));
+        Assert.Equal([(30, 0), (0, 0)], MarkupTransform.AlignSteps(boxes, Alignment.Right));
+        Assert.Equal([(15, 0), (-10, 0)], MarkupTransform.AlignSteps(boxes, Alignment.Centre)); // middle of all: 20
+        Assert.Equal([(0, 15), (0, 0)], MarkupTransform.AlignSteps(boxes, Alignment.Bottom));
+        Assert.Equal([(0, 7.5), (0, -2.5)], MarkupTransform.AlignSteps(boxes, Alignment.Middle)); // middle of all: 12.5
+    }
+
+    [Fact]
+    public void Spreading_leaves_equal_gaps_and_the_outermost_two_where_they_are()
+    {
+        // Given out of order: the middle one (by its middle) is last. Span 0..100, sizes 10 + 20 + 10: gaps of 30.
+        ViewRect[] boxes = [new(0, 0, 10, 5), new(90, 0, 100, 5), new(15, 0, 35, 5)];
+        Assert.Equal([(0, 0), (0, 0), (25, 0)], MarkupTransform.AlignSteps(boxes, Alignment.SpreadAcross));
+        Assert.Equal([(0, 0), (0, 0), (0, 0)], MarkupTransform.AlignSteps(boxes, Alignment.SpreadDown)); // all in one row: stay
+    }
 }

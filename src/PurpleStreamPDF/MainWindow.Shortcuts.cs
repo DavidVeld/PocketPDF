@@ -73,6 +73,8 @@ public partial class MainWindow
                 else if (whenOff != null) NoticeStatus.Text = whenOff;
             }, button);
             const string selectFirst = "Select the markups first, with the Select tool";
+            const string selectTwo = "Select two or more markups first, with the Select tool";
+            const string selectThree = "Select three or more markups first, with the Select tool";
             _shortcutCommands = new()
             {
                 ["Select"] = Pick(SelectTool),
@@ -86,6 +88,14 @@ public partial class MainWindow
                 ["Up"] = Press(UpButton, selectFirst),
                 ["Down"] = Press(DownButton, selectFirst),
                 ["ToBack"] = Press(ToBackButton, selectFirst),
+                ["AlignLeft"] = Press(AlignToLeftButton, selectTwo),
+                ["AlignCentre"] = Press(AlignToCentreButton, selectTwo),
+                ["AlignRight"] = Press(AlignToRightButton, selectTwo),
+                ["AlignTop"] = Press(AlignToTopButton, selectTwo),
+                ["AlignMiddle"] = Press(AlignToMiddleButton, selectTwo),
+                ["AlignBottom"] = Press(AlignToBottomButton, selectTwo),
+                ["SpreadAcross"] = Press(SpreadAcrossButton, selectThree),
+                ["SpreadDown"] = Press(SpreadDownButton, selectThree),
                 ["Text"] = Pick(TextTool),
                 ["Callout"] = Pick(CalloutTool),
                 ["Tag"] = Pick(TagTool),

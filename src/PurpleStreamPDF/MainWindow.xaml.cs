@@ -66,6 +66,9 @@ public partial class MainWindow : Window
             UpdateFontPicker();
             ShowSheetControls();
             ToFrontButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = ToBackButton.IsEnabled = MarkupLayer.Selection.Count > 0;
+            AlignToLeftButton.IsEnabled = AlignToCentreButton.IsEnabled = AlignToRightButton.IsEnabled = AlignToTopButton.IsEnabled
+                = AlignToMiddleButton.IsEnabled = AlignToBottomButton.IsEnabled = MarkupLayer.Selection.Count > 1;
+            SpreadAcrossButton.IsEnabled = SpreadDownButton.IsEnabled = MarkupLayer.Selection.Count > 2;
         };
         LoadShortcuts();
         _keyPause.Tick += OnShortcutPause;
@@ -1088,6 +1091,8 @@ public partial class MainWindow : Window
     void OnCadJoin(object sender, RoutedEventArgs e) => MarkupLayer.JoinSelectedCadLines();
 
     void OnRestack(object sender, RoutedEventArgs e) => MarkupLayer.Restack(Enum.Parse<Stacking>((string)((FrameworkElement)sender).Tag));
+
+    void OnAlignMarkups(object sender, RoutedEventArgs e) => MarkupLayer.Align(Enum.Parse<Alignment>((string)((FrameworkElement)sender).Tag));
 
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
