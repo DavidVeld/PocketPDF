@@ -139,9 +139,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 
 <img src="img/tools-bar.png" alt="The tool bar down the right of the window" align="right" width="44">
 
-The drawing tools are down the right of the window and under **Tools** and **CAD tools** in the menu. The commands
-on the selected markups (move, copy, rotate, mirror, and bring forward or send back) are in a row of their own under
-the style pickers. Move, copy, rotate and mirror started with nothing selected first ask for a selection: select the
+The drawing tools are down the right of the window and under **Draw** and **CAD tools** in the menu. The commands
+on the selected markups (move, copy, rotate, mirror, bring forward or send back, align and distribute) are in a row of
+their own under the style pickers, and under **Modify** in the menu. Move, copy, rotate and mirror started with nothing selected first ask for a selection: select the
 markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pick it (see [Shortcuts](#shortcuts)).
 
 | Tool | Key | What it does |
@@ -152,6 +152,9 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Rotate | RO | The selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (it turns the way the cursor does). Ctrl: 5° steps. Shift: copy. |
 | Mirror (draw a line) | DM | The selected markups, mirrored in a line you draw: click two points on it (Shift: 0, 20, 30, 45, 60, 70 or 90°). Keeps the original; Ctrl moves instead. Text stays readable, and rectangles and box or round clouds mirror only in lines at steps of 45°. |
 | Mirror (pick a line) | MM | As above, in a line already there: click a line of the drawing (a dashed gridline counts whole) or a markup's straight edge. |
+| Align left, centre, right | AL, AC, AR | Two or more selected markups: their left edges, middles or right edges line up on those of all of them together. One undo step. |
+| Align top, middle, bottom | AT, AM, AB | The same, up and down. |
+| Distribute horizontally, vertically | DH, DV | Three or more selected markups: equal gaps between them, side to side or top to bottom. The outermost two stay put. |
 | Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | TX | Click to place text, or drag a box for it to wrap in. |
 | Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
@@ -193,8 +196,8 @@ its tool's.
 
 | Group | Pickers |
 | --- | --- |
-| Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt) |
-| Text | Font, text size, align left, centre or right (text tool) |
+| Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
+| Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
 | Box | Shape of clouds and callouts (box, circle, polygon), outline (cloud, dashed, solid, none), fill colour, fill type (hatch, crosshatch, solid) |
 
 ### Menus
@@ -204,7 +207,9 @@ its tool's.
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
-| Tools | Every drawing tool, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
+| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically |
+| Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
+| Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, Check for updates, About |
 
