@@ -2563,12 +2563,12 @@ public partial class MainWindow : Window
         if (MarkupLayer.SelectedMarkup is not { } markup) return;
         if (markup is CadHatchMarkup filledHatch) SelectByTag(FillPicker, tag => string.Equals(tag, filledHatch.Color, StringComparison.OrdinalIgnoreCase));
         else SelectByTag(ColorPicker, tag => string.Equals(tag, markup.Color, StringComparison.OrdinalIgnoreCase));
-        SelectByTag(LineWidthPicker, tag => double.Parse(tag, CultureInfo.InvariantCulture) == markup.LineWidth);
+        SelectPoints(LineWidthPicker, markup.LineWidth);
         double? fontSize = markup switch
         {
             TextMarkup text => text.FontSize, CalloutMarkup callout => callout.FontSize, CloudMarkup { TextPosition: not null } cloud => cloud.FontSize, _ => null,
         };
-        if (fontSize != null) SelectByTag(FontSizePicker, tag => double.Parse(tag, CultureInfo.InvariantCulture) == fontSize);
+        if (fontSize is { } size) SelectPoints(FontSizePicker, size);
         LineEnding? ending = markup switch
         {
             CalloutMarkup callout => callout.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
@@ -2584,6 +2584,58 @@ public partial class MainWindow : Window
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
         if (markup is TextMarkup label) (label.Align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
+    }
+
+    /// <summary>
+    /// Selects a size in the line weight or text size picker, adding it in order if the list lacks it (typed, or a
+    /// markup's own), so it takes effect and saves with templates like the listed ones.
+    /// </summary>
+    static void SelectPoints(ComboBox picker, double points)
+    {
+        static double Of(ComboBoxItem item) => double.Parse((string)item.Tag, CultureInfo.InvariantCulture);
+        var items = picker.Items.Cast<ComboBoxItem>().ToList();
+        var item = items.FirstOrDefault(listed => Of(listed) == points);
+        if (item == null)
+        {
+            string tag = points.ToString(CultureInfo.InvariantCulture);
+            item = new ComboBoxItem { Content = $"{tag} pt", Tag = tag };
+            picker.Items.Insert(items.Count(listed => Of(listed) < points), item);
+        }
+        picker.SelectedItem = item;
+        picker.Text = (string)item.Content; // what was typed ("1,5", "1.50") reads as the list does
+    }
+
+    /// <summary>Enter takes the size typed in the line weight or text size picker; Esc puts back the one picked.</summary>
+    void OnPointsPickerKey(object sender, KeyEventArgs e)
+    {
+        var picker = (ComboBox)sender;
+        if (e.Key == Key.Enter) TakeTypedPoints(picker);
+        else if (e.Key == Key.Escape) picker.Text = (picker.SelectedItem as ComboBoxItem)?.Content as string ?? "";
+        else return;
+        e.Handled = true;
+        Focus(); // out of the box, so letters are shortcuts again
+    }
+
+    void OnPointsPickerLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var picker = (ComboBox)sender;
+        if (!picker.IsKeyboardFocusWithin) TakeTypedPoints(picker);
+    }
+
+    /// <summary>A size typed as "1.5", "1,5" or "1.5 pt", within reason; anything else puts back the one picked.</summary>
+    void TakeTypedPoints(ComboBox picker)
+    {
+        var current = (picker.SelectedItem as ComboBoxItem)?.Content as string ?? "";
+        if (picker.Text == current) return;
+        var (min, max) = picker == LineWidthPicker ? (0.1, 20.0) : (2.0, 200.0);
+        string typed = picker.Text.Replace("pt", "", StringComparison.OrdinalIgnoreCase).Trim().Replace(',', '.');
+        if (double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out double points) && points >= min && points <= max)
+            SelectPoints(picker, Math.Round(points, 2));
+        else
+        {
+            picker.Text = current;
+            NoticeStatus.Text = $"{(picker == LineWidthPicker ? "Line weight" : "Text size")}: type a size from {min} to {max} pt";
+        }
     }
 
     void OnFontChanged(object sender, SelectionChangedEventArgs e)
