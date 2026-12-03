@@ -28,6 +28,8 @@ public sealed class DxfDrawing
     public bool AsDrawn { get; set; }
     /// <summary>Placed with its centre lines but no hatch (a script's <c>nohatch</c>): a bolt seen from the top.</summary>
     public bool NoHatch { get; set; }
+    /// <summary>The line weight in points it is placed with at most (a script's <c>linewidth</c>): fixings drawn thinner than the weight picked; null for the weight picked.</summary>
+    public double? LineWidth { get; set; }
     /// <summary>The length L a script's <c>length</c> line drew it at (a bolt's), which the palette can set; null when it has none.</summary>
     public double? Length { get; set; }
     /// <summary>The depth D a script's <c>depth</c> line drew it at (an opaque break line's mask), which the palette can set; null when it has none.</summary>

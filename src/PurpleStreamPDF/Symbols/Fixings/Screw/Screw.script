@@ -2,6 +2,8 @@
 # down to the point, once for each size. L is the length under the head, set in the palette under the row before
 # placing. 0,0 is on the axis under the head: the face of the timber. d diameter in mm.
 
+linewidth 0.5
+
 length 60
 
 size ø3.5 d=3.5

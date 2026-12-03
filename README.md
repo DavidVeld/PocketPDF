@@ -115,7 +115,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     `line x y`, `arc cx cy r start sweep`, `close`, `fill` (closes the line and fills it solid) and `circle cx cy r`,
     run once per size. Any number can be a sum of the size's numbers, without spaces (`b/2-tw`); `#` starts a comment.
     A `paper` line makes the numbers mm on paper instead of real mm, an `asdrawn` line places the symbol without
-    the hatch and centre lines a section gets, and `nohatch` without just the hatch. A `length 100` line gives the
+    the hatch and centre lines a section gets, and `nohatch` without just the hatch. A `linewidth 0.5` line places it with lines
+    0.5 pt wide at most (thinner if a thinner weight is picked), as the fixings are. A `length 100` line gives the
     symbol a length `L` (100 unless another length was typed while placing it) to draw with, as the bolts do, a
     `depth 300` line a depth `D` the same way, `mask` closes the line and fills and outlines it white, and
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn

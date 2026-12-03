@@ -81,7 +81,7 @@ public static class DxfPlacement
         double minX = extents.Min(p => p.X), maxX = extents.Max(p => p.X), minY = extents.Min(p => p.Y), maxY = extents.Max(p => p.Y);
         double midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, overrun = Math.Max(maxX - minX, maxY - minY) * CentreLineOverrun;
 
-        var symbol = new DxfDrawing();
+        var symbol = new DxfDrawing { LineWidth = drawing.LineWidth };
         symbol.Polylines.AddRange(drawing.Polylines);
         symbol.Circles.AddRange(drawing.Circles);
 

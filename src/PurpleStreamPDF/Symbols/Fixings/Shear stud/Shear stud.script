@@ -3,6 +3,8 @@
 # 0,0 is on the axis at the base: the top of the flange it is welded to. d shank diameter, dh head diameter and
 # k head height (ISO 13918), in mm.
 
+linewidth 0.5
+
 length 100
 
 size ø16   d=16  dh=32  k=8

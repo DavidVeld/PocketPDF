@@ -3,6 +3,8 @@
 # d diameter, s across flats, k head height, m nut height (ISO 4014, ISO 4032), dw and hw washer diameter and
 # thickness (ISO 7089), p thread pitch, all in mm.
 
+linewidth 0.5
+
 size M8   d=8   s=13  k=5.3   m=6.8   dw=16  hw=1.6 p=1.25
 size M10  d=10  s=16  k=6.4   m=8.4   dw=20  hw=2   p=1.5
 size M12  d=12  s=18  k=7.5   m=10.8  dw=24  hw=2.5 p=1.75

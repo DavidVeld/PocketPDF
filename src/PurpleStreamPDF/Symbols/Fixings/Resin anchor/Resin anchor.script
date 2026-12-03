@@ -4,6 +4,8 @@
 # the axis at the concrete surface. The thread is shown by its root lines (0.6p in) with a tick each pitch between them.
 # d diameter, s across flats, m nut height (ISO 4032), dw and hw washer diameter and thickness (ISO 7089), p pitch, in mm.
 
+linewidth 0.5
+
 length 125
 
 size M8   d=8   s=13  m=6.8   dw=16  hw=1.6 p=1.25

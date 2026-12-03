@@ -114,6 +114,14 @@ public class SymbolScriptTests
     }
 
     [Fact]
+    public void Every_shipped_fixing_is_placed_with_thin_lines()
+    {
+        var scripts = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Symbols", "Fixings"), "*.script", SearchOption.AllDirectories);
+        Assert.NotEmpty(scripts);
+        Assert.All(scripts.SelectMany(script => SymbolScript.Read(script)), symbol => Assert.True(DxfPlacement.AsSymbol(symbol.Drawing).LineWidth <= 0.5, symbol.Name));
+    }
+
+    [Fact]
     public void Timber_sections_are_a_rectangle_with_a_diagonal_cross_placed_as_drawn()
     {
         var symbols = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Timber", "Timber", "Timber.script"));

@@ -3,6 +3,8 @@
 # length under the head, set in the palette under the row before placing. 0,0 is on the axis under the washer: the
 # face of the timber. d diameter, s across flats, k head height, p thread pitch, dw and hw washer diameter and thickness, in mm.
 
+linewidth 0.5
+
 length 100
 
 size ø6  d=6   s=10  k=4    p=2.5  dw=12  hw=1.6

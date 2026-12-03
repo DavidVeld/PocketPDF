@@ -87,7 +87,7 @@ public static class SymbolScript
         {
             if (pass is { } i) values["i"] = i;
             var n = words.Skip(1).Select(word => Evaluate(word, values, number)).ToArray();
-            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" => 0, "length" or "depth" => 1, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
+            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" => 0, "length" or "depth" or "linewidth" => 1, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
             if (n.Length != needs) throw Error(number, $"{words[0]} takes {needs} numbers");
             switch (words[0])
             {
@@ -100,6 +100,7 @@ public static class SymbolScript
                 case "paper": drawing.Paper = true; break;
                 case "asdrawn": drawing.AsDrawn = true; break;
                 case "nohatch": drawing.NoHatch = true; break;
+                case "linewidth": drawing.LineWidth = n[0]; break;
                 case "circle": drawing.Circles.Add(new(new(n[0], n[1]), n[2])); break;
             }
         }

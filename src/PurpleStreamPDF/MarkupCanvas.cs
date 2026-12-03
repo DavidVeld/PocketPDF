@@ -1406,7 +1406,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     List<CadMarkup> LineWorkAt(DxfDrawing drawing, ViewPoint at, int quarterTurns, string? color)
     {
-        var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, color ?? CurrentColor, CurrentLineWidth);
+        var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, color ?? CurrentColor, Math.Min(drawing.LineWidth ?? CurrentLineWidth, CurrentLineWidth));
         // A symbol's hatch as the Hatch tool makes one: the hatch type picked, in the fill colour (the line colour while "No fill" is picked) unless a colour was given.
         foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern);
         return placed;
