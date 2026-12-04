@@ -172,6 +172,8 @@ static partial class AnnotationReader
             cloud.Text = annotation.Elements.GetString("/Contents").Replace("\r\n", "\n").Replace('\r', '\n');
             cloud.FontSize = tag.Elements.GetReal("/Size");
             cloud.Ending = tag.Elements.ContainsKey("/End") ? EndingOf(tag.Elements.GetName("/End")) : tag.Elements.GetBoolean("/Arrow") ? LineEnding.Arrow : LineEnding.None;
+            if (tag.Elements.ContainsKey("/Start")) cloud.LeaderStart = tag.Elements.GetInteger("/Start");
+            if (tag.Elements.GetObject("/Knee") is PdfArray knee) cloud.Knee = Points(knee)[0];
         }
         return cloud;
     }

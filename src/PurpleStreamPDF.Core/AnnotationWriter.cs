@@ -164,13 +164,13 @@ static class AnnotationWriter
                 if (cloud.TextPosition is { } textPosition)
                 {
                     // shortcut: the tag lives in the cloud's appearance; a viewer that redraws the polygon from /Vertices drops it. Save it as a grouped callout if that matters.
-                    var box = LabelGeometry.Box(page.ToView(textPosition), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
-                    var (from, to) = LabelGeometry.CloudLeader(vertices, box);
-                    var arrowHead = appearance.Leader(from, to, cloud.Ending, cloud.Color, cloud.LineWidth);
+                    var box = LabelGeometry.TagBox(cloud, page);
+                    var leader = LabelGeometry.CloudLeader(cloud, page, vertices);
+                    var arrowHead = appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LineWidth, leader.Length == 3 ? leader[1] : null);
                     appearance.Text(box.TopLeft, cloud.Text, cloud.FontSize, cloud.Color, cloud.Font);
-                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. arrowHead]).Inflate(cloud.LineWidth);
+                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leader, .. arrowHead]).Inflate(cloud.LineWidth);
                     annotation.Elements["/Contents"] = new PdfString(cloud.Text.Replace("\n", "\r"), PdfStringEncoding.Unicode);
-                    annotation.Elements[CloudTagKey] = new PdfDictionary(document)
+                    var tag = new PdfDictionary(document)
                     {
                         Elements =
                         {
@@ -179,6 +179,9 @@ static class AnnotationWriter
                             ["/End"] = new PdfName(EndingName(cloud.Ending)),
                         },
                     };
+                    if (cloud.LeaderStart is { } start) tag.Elements["/Start"] = new PdfInteger(start); // the box point its leader starts at
+                    if (cloud.Knee is { } knee) tag.Elements["/Knee"] = Numbers(document, [knee]); // its break point
+                    annotation.Elements[CloudTagKey] = tag;
                 }
                 break;
             }

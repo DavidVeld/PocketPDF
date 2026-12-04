@@ -259,6 +259,10 @@ public sealed class CloudMarkup : Markup, IFillable
     public double FontSize { get; set; } = 12;
     /// <summary>How the tag's leader ends on the area.</summary>
     public LineEnding Ending { get; set; } = LineEnding.None;
+    /// <summary>Which of the tag box's points its leader starts at (see <see cref="LabelGeometry.BoxPoints"/>); null for the one nearest the area.</summary>
+    public int? LeaderStart { get; set; }
+    /// <summary>The tag leader's break point; null for a straight leader.</summary>
+    public PdfPoint? Knee { get; set; }
 
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
@@ -270,6 +274,7 @@ public sealed class CloudMarkup : Markup, IFillable
     {
         for (int i = 0; i < Vertices.Count; i++) Vertices[i] = map(Vertices[i]);
         if (TextPosition is { } position) TextPosition = map(position);
+        if (Knee is { } knee) Knee = map(knee);
     }
 }
 

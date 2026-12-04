@@ -320,13 +320,16 @@ the boxes in the status bar, and Enter applies it.
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
   adds a corner, Ctrl+click a corner removes it.
 - **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles
-  of its sides. Selected, the box shows dotted with those points. Drag one out to give the text a leader to wherever
-  you drop it (text with a leader is a tag). A leader starts at one of the eight points (drag its start to
-  another), and has a break point in its middle: it is straight until you drag the break point, which bends it
-  there (Ctrl+click it to straighten the leader again). Dragging the text, or lining it up with Align, moves only the
-  box: the break point and the end stay on what the leader points at. Move, Copy, Rotate and Mirror take the leader
-  along. Remove leader (RL) takes it off again. The small grip just off the box's bottom-right corner resizes it,
-  and the text wraps to the new width.
+  of its sides. A selected text shows its box dotted, and while it has no leader the eight points too: drag one out
+  to give the text a leader to wherever you drop it (text with a leader is a tag). Click a leader to edit it: the
+  box's eight points, the break point and the end show. A leader starts at one of the eight points (drag its start
+  to another), and is straight until you drag the break point in its middle, which bends it there (Ctrl+click it to
+  straighten the leader again). Dragging the text, or lining it up with Align, moves the box and the break point:
+  the end stays on what the leader points at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
+  take the whole leader along. Remove leader (RL) takes it off again. The small grip just off the box's bottom-right
+  corner resizes it, and the text wraps to the new width. Callouts work the same: click the leader for the text's
+  eight points and the break point, and drag the text to move it (and the break point) without the area; the
+  leader ends on the area's edge nearest the break point.
 - **Bring to front, Bring forward, Send backward, Send to back**: change which of the selected markups lie over
   which, one step at a time or all the way. Placed sheets stay under markups, and hatches under the rest. The saved
   file keeps the order, so other viewers stack them the same way.

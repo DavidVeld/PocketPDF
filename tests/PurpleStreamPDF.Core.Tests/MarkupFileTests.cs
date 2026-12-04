@@ -186,7 +186,7 @@ public class MarkupFileTests
             new LineMarkup { Start = new(140, 260), End = new(240, 280), Ending = LineEnding.Arrow, LineWidth = 3 },
             new LineMarkup { Start = new(150, 300), End = new(250, 310), Ending = LineEnding.Dot },
             new RectangleMarkup { Corner1 = new(330, 150), Corner2 = new(380, 250), Color = "#123456", LineWidth = 2 },
-            new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow },
+            new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow, LeaderStart = 6, Knee = new(470, 90) },
             new CloudMarkup { Vertices = [new(400, 130), new(460, 190)], Shape = AreaShape.Circle, Style = AreaLineStyle.Solid, TextPosition = new(465, 205), Text = "Circle" },
             new CloudMarkup { Vertices = [new(400, 230), new(460, 290)], Shape = AreaShape.Circle, Style = AreaLineStyle.None },
             new RectangleMarkup { Corner1 = new(100, 400), Corner2 = new(160, 440), LineWidth = 2, FillColor = "#FFFF00" },
@@ -313,6 +313,9 @@ public class MarkupFileTests
                 Assert.Equal(cloud.Ending, actualCloud.Ending);
                 Assert.Equal(cloud.Shape, actualCloud.Shape);
                 Assert.Equal(cloud.Style, actualCloud.Style);
+                Assert.Equal(cloud.LeaderStart, actualCloud.LeaderStart);
+                Assert.Equal(cloud.Knee.HasValue, actualCloud.Knee.HasValue);
+                if (cloud.Knee is { } tagKnee) AssertClose(tagKnee, actualCloud.Knee!.Value);
                 break;
             case PenMarkup pen:
                 var actualPen = (PenMarkup)actual;

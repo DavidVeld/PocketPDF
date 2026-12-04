@@ -117,19 +117,24 @@ public static class MarkupTransform
             double halfX = width / 2, halfY = height / 2;
             return page.ToPdf(new ViewPoint(view.X + halfX * cos + halfY * sin - halfX, view.Y + halfX * sin - halfY * cos - halfY));
         }
+        // A text box isn't mirrored, so its leader starts at the box point where the mirror takes the old one.
+        int MirroredBoxPoint(ViewRect box, int index)
+        {
+            var centred = new ViewRect(-box.Width / 2, -box.Height / 2, box.Width / 2, box.Height / 2);
+            var start = LabelGeometry.BoxPoints(centred)[index];
+            return LabelGeometry.NearestBoxPoint(centred, new(start.X * cos + start.Y * sin, start.X * sin - start.Y * cos));
+        }
         switch (markup)
         {
             case TextMarkup text:
                 var box = LabelGeometry.Frame(text, page);
                 text.TextPosition = Readable(text.TextPosition, box.Width, box.Height);
-                // The box isn't mirrored, so the leader starts at the box point where the mirror takes the old one.
-                var centred = new ViewRect(-box.Width / 2, -box.Height / 2, box.Width / 2, box.Height / 2);
-                var start = LabelGeometry.BoxPoints(centred)[text.LeaderStart];
-                text.LeaderStart = LabelGeometry.NearestBoxPoint(centred, new(start.X * cos + start.Y * sin, start.X * sin - start.Y * cos));
+                text.LeaderStart = MirroredBoxPoint(box, text.LeaderStart);
                 break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 var label = LabelGeometry.Box(default, cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
                 cloud.TextPosition = Readable(tag, label.Width, label.Height);
+                if (cloud.LeaderStart is { } picked) cloud.LeaderStart = MirroredBoxPoint(label, picked);
                 break;
             case CadDimensionMarkup dimension:
                 dimension.Offset = -dimension.Offset; // left of start → end turns into right in a mirror

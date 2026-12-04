@@ -42,11 +42,23 @@ public static class LabelGeometry
         ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
         : [];
 
-    /// <summary>A cloud tag's leader: from the nearest of the text box's points to the nearest point on the cloud's outline.</summary>
-    public static (ViewPoint From, ViewPoint To) CloudLeader(IReadOnlyList<ViewPoint> vertices, ViewRect box)
+    /// <summary>A cloud tag's box round its text.</summary>
+    public static ViewRect TagBox(CloudMarkup cloud, PageGeometry page) =>
+        Box(page.ToView(cloud.TextPosition ?? default), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
+
+    /// <summary>
+    /// A cloud tag's leader: from the box point picked (or the one nearest the area), through its break point if bent, to
+    /// the point on the area's <paramref name="outline"/> nearest the break point (or the start; unpicked, the box's middle).
+    /// </summary>
+    public static ViewPoint[] CloudLeader(CloudMarkup cloud, PageGeometry page, IReadOnlyList<ViewPoint> outline)
     {
-        var (_, onCloud) = CloudGeometry.NearestPointOnEdges(vertices, new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
-        return (BoxPoints(box)[NearestBoxPoint(box, onCloud)], onCloud);
+        var box = TagBox(cloud, page);
+        var points = BoxPoints(box);
+        ViewPoint? knee = cloud.Knee is { } bend ? page.ToView(bend) : null;
+        var aim = knee ?? (cloud.LeaderStart is { } picked ? points[Math.Clamp(picked, 0, 7)] : new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
+        var (_, onCloud) = CloudGeometry.NearestPointOnEdges(outline, aim);
+        var start = points[cloud.LeaderStart is { } index ? Math.Clamp(index, 0, 7) : NearestBoxPoint(box, knee ?? onCloud)];
+        return knee is { } k ? [start, k, onCloud] : [start, onCloud];
     }
 
     /// <summary>Radius of the filled dot a leader can end in: about as big as an arrow head is wide.</summary>
