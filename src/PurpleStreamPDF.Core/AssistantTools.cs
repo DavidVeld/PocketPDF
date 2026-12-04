@@ -27,7 +27,8 @@ public static class AssistantTools
     /// line: start and end; arrow: from and to, with the head at "to"; pen: two or more points of a freehand stroke;
     /// text: the top-left corner of the text, and optionally a second point a leader arrow points at;
     /// cadLine: two or more points of a line or polyline on the CAD layer, Closed to join the last to the first;
-    /// cadCircle: the centre and a point on the circle, on the CAD layer.
+    /// cadCircle: the centre and a point on the circle, on the CAD layer;
+    /// cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer (FontSize is its text height).
     /// </summary>
     public sealed record MarkupSpec(
         string Type, List<double[]> Points, string? Text = null, string? Color = null, double? LineWidth = null, double? FontSize = null, string? Subject = null,
@@ -68,14 +69,15 @@ public static class AssistantTools
     /// The markups asked for, checked and ready to add to the page, stamped as drawn now by <paramref name="author"/>.
     /// Throws <see cref="ArgumentException"/>, saying what is wrong, if any of them can't be drawn: then none are.
     /// </summary>
-    public static List<Markup> ToMarkups(IReadOnlyList<MarkupSpec> specs, PageGeometry page, string author)
+    /// <param name="dimensionStyle">What a new dimension starts as: the page's scale and the dimension style. Null for the defaults at 1:1.</param>
+    public static List<Markup> ToMarkups(IReadOnlyList<MarkupSpec> specs, PageGeometry page, string author, CadDimensionMarkup? dimensionStyle = null)
     {
         if (specs.Count > MaxMarkups) throw new ArgumentException($"At most {MaxMarkups} markups at a time.");
         return specs.Select((spec, i) =>
         {
             try
             {
-                var markup = ToMarkup(spec, page);
+                var markup = ToMarkup(spec, page, dimensionStyle);
                 markup.StampNew();
                 markup.Author = author;
                 return markup;
@@ -87,7 +89,7 @@ public static class AssistantTools
         }).ToList();
     }
 
-    static Markup ToMarkup(MarkupSpec spec, PageGeometry page)
+    static Markup ToMarkup(MarkupSpec spec, PageGeometry page, CadDimensionMarkup? dimensionStyle)
     {
         var points = (spec.Points ?? []).Select(point => ToPoint(point, page)).ToList();
         void NeedPoints(int min, int max = int.MaxValue)
@@ -151,8 +153,17 @@ public static class AssistantTools
                 double radius = Math.Sqrt(Math.Pow(points[1].X - points[0].X, 2) + Math.Pow(points[1].Y - points[0].Y, 2));
                 markup = new CadCircleMarkup { Center = page.ToPdf(points[0]), Radius = radius >= 0.1 ? radius : throw new ArgumentException("the point on the circle is on its centre.") };
                 break;
+            case "caddimension":
+                NeedPoints(3, 3);
+                if (CloudGeometry.Distance(points[0], points[1]) < 0.1) throw new ArgumentException("the two points measured are the same.");
+                var dimension = (CadDimensionMarkup)(dimensionStyle?.Clone() ?? new CadDimensionMarkup());
+                (dimension.Start, dimension.End) = (page.ToPdf(points[0]), page.ToPdf(points[1]));
+                dimension.Offset = dimension.OffsetTo(page.ToPdf(points[2]));
+                if (spec.FontSize is { } textSize) dimension.TextSize = Check(textSize, 2, 200, "fontSize");
+                markup = dimension;
+                break;
             default:
-                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen, text, cadLine or cadCircle.");
+                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen, text, cadLine, cadCircle or cadDimension.");
         }
         if (spec.Text is { Length: > 2000 }) throw new ArgumentException("text is longer than 2000 characters.");
         if (spec.Color != null)
@@ -207,6 +218,7 @@ public static class AssistantTools
         markup.Clone().Map(point => { points.Add(page.ToView(point)); return point; }); // every point of any kind of markup
         // add_markups takes an arrow from its tail to its head, and a circle from its centre
         if (markup is LineMarkup { Ending: LineEnding.Arrow } or CadCircleMarkup) points.Reverse();
+        if (markup is CadDimensionMarkup dimension) points.Add(page.ToView(dimension.LineMiddle())); // and a point its line runs through
         var bounds = markup switch
         {
             TextMarkup text => ViewRect.Around([.. points, .. LabelGeometry.Frame(text, page).Corners()]),

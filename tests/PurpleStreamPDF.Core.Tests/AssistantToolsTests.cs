@@ -81,6 +81,22 @@ public class AssistantToolsTests
         Assert.Contains("on its centre", Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("cadCircle", [[5, 5], [5, 5]])], Page, "AI")).Message);
     }
 
+    [Fact]
+    public void A_dimension_measures_at_the_pages_scale_in_its_style_and_lists_as_added()
+    {
+        var style = new CadDimensionMarkup { MmPerPoint = DrawingScale.FromRatio(10), Color = "#0000FF", TextSize = 6 };
+        var dimension = Assert.IsType<CadDimensionMarkup>(Assert.Single(
+            AssistantTools.ToMarkups([new("cadDimension", [[100, 100], [100 + 72 / 2.54, 100], [150, 80]])], Page, "AI", style)));
+        Assert.Equal(100, dimension.LengthMm, 6); // 1 cm on paper at 1:10
+        Assert.Equal(("#0000FF", 6.0), (dimension.Color, dimension.TextSize));
+        Assert.Equal(20, Math.Abs(dimension.Offset), 6);
+
+        var listed = Assert.Single(AssistantTools.ListMarkups(TwoPages([dimension]), 0));
+        Assert.Equal("cadDimension", listed.Type);
+        Assert.Equal(80, listed.Points[2][1]); // the line runs 20 above the points measured
+        Assert.Contains("needs 3 points", Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("cadDimension", [[1, 1], [2, 2]])], Page, "AI")).Message);
+    }
+
     [Theory]
     [InlineData("star", "unknown type")]
     [InlineData("rectangle", "needs 2 points")]

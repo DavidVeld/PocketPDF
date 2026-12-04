@@ -217,7 +217,8 @@ public partial class MainWindow
         [Description("Adds markups to a page, all as one step the user can undo. The file is not saved: the user saves it. Each markup has a type and points, each point [x, y] in page points: " +
             "highlight and rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon; line: start and end; " +
             "arrow: from and to, the head at \"to\"; pen: two or more points of a stroke; text: the top-left corner of the text and optionally a point for a leader arrow to point at; " +
-            "cadLine: two or more points of a line or polyline drawn as CAD linework, on the CAD layer (closed: true joins the last point to the first); cadCircle: the centre and a point on the circle, on the CAD layer. " +
+            "cadLine: two or more points of a line or polyline drawn as CAD linework, on the CAD layer (closed: true joins the last point to the first); cadCircle: the centre and a point on the circle, on the CAD layer; " +
+            "cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer, showing the length at the page's scale (fontSize: its text height on paper). " +
             "For linework drawn to scale use cadLine and cadCircle, and set_scale first: at 1:N one real mm is 72 / (25.4 x N) page points. " +
             "Optional: text (for text), color (#RRGGBB; red by default, yellow for highlights), lineWidth (points), fontSize (points, 12 by default), subject (what it means, such as \"UB\"). " +
             "If any markup is wrong, none are added and the error says which. " + Positions)]
@@ -226,7 +227,16 @@ public partial class MainWindow
             [Description("Page number from 1; the page on screen if left out.")] int? page = null) => EditMarkups(doc =>
         {
             int pageIndex = window.AssistantPageIndex(doc, page);
-            var added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], Author);
+            var style = window._settings.Dimension;
+            // The page's scale as the status bar shows it: the one set, else the one written on the sheet, else 1:1.
+            double mmPerPoint = doc.Loaded.MmPerPointByPage.TryGetValue(pageIndex, out double set) ? set
+                : doc.FoundScaleByPage.GetValueOrDefault(pageIndex) ?? DrawingScale.PaperMmPerPoint;
+            var dimension = new CadDimensionMarkup
+            {
+                MmPerPoint = mmPerPoint, Font = window.MarkupLayer.CurrentFont,
+                Color = style.Color, LineWidth = style.LineWidth, Ending = style.Ending, TextSize = style.TextSize,
+            };
+            var added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], Author, dimension);
             doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
             return ([pageIndex], $"added {Count(added.Count)} to page {pageIndex + 1}");
         });
