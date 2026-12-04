@@ -11,6 +11,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--mcp"]) // started by the Claude desktop app: no window, only the bridge to the one that is open
+        {
+            Shutdown(PurpleStreamPDF.MainWindow.RunAssistantBridge());
+            return;
+        }
         // An unexpected error would otherwise close the window, and every tab's unsaved markups with it.
         DispatcherUnhandledException += (_, args) =>
         {

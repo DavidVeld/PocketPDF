@@ -34,10 +34,16 @@ public partial class SettingsWindow : Window
         const string QaNote = "Check text overlaps and Check spelling put these round what they find. Tools ▸ Clear QA markers removes them all.";
         const string DiffNote = "Put round each change found when comparing with an old revision.";
         const string DimensionNote = "How new CAD dimensions look. Ones already drawn keep their look; select them to restyle them from the bar along the top.";
+        var assistants = new CheckRow("AI assistants", "Let AI assistants work on the open drawing", settings.AssistantConnection, value => settings.AssistantConnection = value)
+            { Note = $"Claude and other assistants on this computer can read the drawing and add markups (each request is one undo step). They connect to {MainWindow.AssistantAddress}" };
         List<SettingRow> general =
         [
-            new CheckRow("AI assistants", "Let AI assistants work on the open drawing", settings.AssistantConnection, value => settings.AssistantConnection = value)
-                { Note = $"Claude and other assistants on this computer can read the drawing and add markups (each request is one undo step). They connect to {MainWindow.AssistantAddress}" },
+            assistants,
+            new ButtonRow("AI assistants", "Claude desktop app", "Register with Claude", () =>
+            {
+                assistants.Value = true; // no use registered without it
+                MessageBox.Show(this, MainWindow.RegisterWithClaude(), "Register with Claude");
+            }) { Note = "Adds PurpleStreamPDF to the Claude desktop app's connectors, so you can ask Claude to work on the open drawing in a chat" },
             new ColorRow("QA check boxes", "Colour", qa.Color, value => qa.Color = value) { Note = QaNote },
             Numbers("QA check boxes", "Line weight", LineWidths, qa.LineWidth, value => qa.LineWidth = value, QaNote),
             Numbers("QA check boxes", "Room round the text", Margins, qa.Margin, value => qa.Margin = value, QaNote),
@@ -163,6 +169,8 @@ public partial class SettingsWindow : Window
         if (Directory.Exists(row.Shown)) dialog.InitialDirectory = row.Shown;
         if (dialog.ShowDialog(this) == true) row.Value = dialog.FolderName;
     }
+
+    void OnRowButton(object sender, RoutedEventArgs e) => ((ButtonRow)((FrameworkElement)sender).DataContext).Click();
 
     void OnResetFolder(object sender, RoutedEventArgs e) => ((FolderRow)((FrameworkElement)sender).DataContext).Value = null;
 }

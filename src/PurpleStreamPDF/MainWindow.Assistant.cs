@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -24,6 +25,49 @@ public partial class MainWindow
     const int MaxAssistantImagePixels = 1568;
 
     WebApplication? _assistantServer;
+
+    static readonly string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    /// <summary>The tools the window offered last time, for the bridge to list while it isn't open.</summary>
+    static readonly string AssistantToolsFile = Path.Combine(AppData, "PurpleStreamPDF", "assistant-tools.json");
+
+    /// <summary>"--mcp": relays the Claude desktop app's messages to the open window until Claude closes the connection.</summary>
+    public static int RunAssistantBridge()
+    {
+        using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+        using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { NewLine = "\n" };
+        // Off the UI thread: awaiting on it while it waits here would never finish.
+        Task.Run(() => AssistantBridge.RunAsync(input, output, new Uri(AssistantAddress), AssistantToolsFile)).GetAwaiter().GetResult();
+        return 0;
+    }
+
+    /// <summary>
+    /// Lists PurpleStreamPDF among the Claude desktop app's MCP servers (claude_desktop_config.json), started as this
+    /// program with --mcp. Gives what to tell the user: what to do next, or why it couldn't.
+    /// </summary>
+    public static string RegisterWithClaude()
+    {
+        // Installed from the Microsoft Store, Claude keeps its settings in its package folder instead.
+        List<string> folders = [Path.Combine(AppData, "Claude")];
+        string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+        if (Directory.Exists(packages))
+            folders.AddRange(Directory.GetDirectories(packages, "Claude_*").Select(package => Path.Combine(package, "LocalCache", "Roaming", "Claude")));
+        string? folder = folders.FirstOrDefault(Directory.Exists);
+        if (folder == null) return "The Claude desktop app isn't installed for this Windows user. Install it from claude.ai/download, open it once, then try again.";
+        string path = Path.Combine(folder, "claude_desktop_config.json");
+        try
+        {
+            string? config = File.Exists(path) ? File.ReadAllText(path) : null;
+            string registered = AssistantBridge.RegisterWithClaude(config, Environment.ProcessPath!);
+            if (config != null) File.WriteAllText(path + ".bak", config); // Claude's other settings, in case
+            File.WriteAllText(path, registered);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return $"Couldn't change Claude's settings ({path}): {exception.Message}";
+        }
+        return "PurpleStreamPDF is registered with Claude. Quit Claude fully (right-click its icon by the clock ▸ Quit) and open it again: "
+            + "PurpleStreamPDF is then among its connectors, in the + menu of a chat. Keep PurpleStreamPDF open while Claude works on a drawing.";
+    }
 
     /// <summary>Starts or stops the connection for AI assistants, to match the setting.</summary>
     async void UpdateAssistantConnection()

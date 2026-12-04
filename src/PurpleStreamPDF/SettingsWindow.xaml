@@ -53,6 +53,9 @@
         <DataTemplate DataType="{x:Type local:CheckRow}">
             <CheckBox IsChecked="{Binding Value}" MinWidth="0" />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type local:ButtonRow}">
+            <Button Content="{Binding Label}" Click="OnRowButton" />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:FolderRow}">
             <DockPanel Width="255">
                 <Button DockPanel.Dock="Right" Content="{Binding ResetLabel}" Click="OnResetFolder" Margin="4,0,0,0" />

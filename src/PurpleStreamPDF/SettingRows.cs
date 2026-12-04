@@ -31,6 +31,13 @@ public class SettingRow(string? group, string name, object? value, Action<object
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
+/// <summary>A button that does something straight away, not on OK.</summary>
+public sealed class ButtonRow(string group, string name, string label, Action click) : SettingRow(group, name, null, null)
+{
+    public string Label { get; } = label;
+    public void Click() => click();
+}
+
 /// <summary>A colour as "#RRGGBB", picked with the colour dialog.</summary>
 public sealed class ColorRow(string group, string name, string color, Action<string> save)
     : SettingRow(group, name, color, value => save((string)value!));

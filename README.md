@@ -140,8 +140,11 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Saved as standard PDF annotations**: other PDF viewers show the markups too.
 - **AI assistants**: switch on *Let AI assistants work on the open drawing* in Settings, and an AI assistant on
   this computer that speaks MCP (Claude, for one) can look at the open drawing and mark it up while you watch:
-  ask it to "highlight every UB on this sheet" or "cloud the gridlines". It connects to
-  `http://127.0.0.1:47823/mcp`; for Claude Code: `claude mcp add --transport http purplestream http://127.0.0.1:47823/mcp`.
+  ask it to "highlight every UB on this sheet" or "cloud the gridlines". For the Claude desktop app, press
+  *Register with Claude* next to it, then quit Claude fully and open it again: PurpleStreamPDF is among the
+  connectors in a chat's + menu (Claude starts `PurpleStreamPDF.exe --mcp`, which passes its requests to the open
+  window). Other assistants connect to `http://127.0.0.1:47823/mcp`; for Claude Code:
+  `claude mcp add --transport http purplestream http://127.0.0.1:47823/mcp`. Claude on the web or a phone can't reach it.
   It can read the page list and scales, see a page or part of one as an image, read and search the text, add
   highlights, rectangles, clouds, lines, arrows, pen strokes and text, and list, change and delete the markups
   already there (ask it to "list every Delete markup" or "turn the Comments blue"). Each request is one step Undo
