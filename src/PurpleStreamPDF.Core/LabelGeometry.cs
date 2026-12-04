@@ -37,7 +37,6 @@ public static class LabelGeometry
     public static int NearestBoxPoint(ViewRect box, ViewPoint point) =>
         BoxPoints(box).Select((corner, index) => (CloudGeometry.Distance(corner, point), index)).Min().index;
 
-    /// <summary>A text's leader, from its box point through its break point (if bent) to its tip; empty without a leader.</summary>
     /// <summary>
     /// A leader's break point pulled level with or plumb over its start or tip when within <paramref name="reach"/> (the nearer
     /// of the two on each axis), so its legs run square. Both at once land it on the corner of an L.
@@ -49,6 +48,7 @@ public static class LabelGeometry
         return new(Pull(at.X, start.X, tip.X, reach), Pull(at.Y, start.Y, tip.Y, reach));
     }
 
+    /// <summary>A text's leader, from its box point through its break point (if bent) to its tip; empty without a leader.</summary>
     public static ViewPoint[] Leader(TextMarkup text, PageGeometry page) => text.ArrowTip is { } tip
         ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
         : [];

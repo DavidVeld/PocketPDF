@@ -923,7 +923,7 @@ public sealed partial class MarkupCanvas : Canvas
             else SelectInWindow(window, _windowToggles);
             Redraw();
         }
-        if (_kneeGuides.Length > 0) (_kneeGuides, _snapMarker) = ([], null);
+        if (_draggedGrip != null) (_kneeGuides, _snapMarker) = ([], null); // a grip's snap shows only while it is dragged
         if (_dragMovedMarkup)
         {
             MarkupsChanged?.Invoke(); // once per drag, so a drag is one undo step
@@ -1173,8 +1173,8 @@ public sealed partial class MarkupCanvas : Canvas
             case BreakGrip:
                 text.Knee = DraggedKnee(LabelGeometry.Leader(text, _page!));
                 break;
-            case TipGrip:
-                text.ArrowTip = new(text.ArrowTip!.Value.X + deltaX, text.ArrowTip.Value.Y + deltaY);
+            case TipGrip: // snaps to the drawing, as the Tag tool's first click does; Ctrl, or Snap off, places it freely
+                text.ArrowTip = _page!.ToPdf(SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? SnappedToLineWork(_mousePosition, null) : _mousePosition);
                 break;
             case ResizeGrip: // the box's corner: the text wraps again to its new width
             {
