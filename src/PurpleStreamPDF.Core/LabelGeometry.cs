@@ -53,9 +53,12 @@ public static class LabelGeometry
         ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
         : [];
 
-    /// <summary>A cloud tag's box round its text.</summary>
-    public static ViewRect TagBox(CloudMarkup cloud, PageGeometry page) =>
-        Box(page.ToView(cloud.TextPosition ?? default), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
+    /// <summary>A cloud tag's box round its text, as wide as its set width if that is wider.</summary>
+    public static ViewRect TagBox(CloudMarkup cloud, PageGeometry page)
+    {
+        var fit = Box(page.ToView(cloud.TextPosition ?? default), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
+        return fit with { Right = Math.Max(fit.Right, fit.Left + (cloud.TagWidth ?? 0)) };
+    }
 
     /// <summary>
     /// A cloud tag's leader: from the box point picked (or the one nearest the area), through its break point if bent, to

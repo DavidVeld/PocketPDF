@@ -251,6 +251,9 @@
                 <MenuItem Header="Distribute _vertically" Tag="SpreadDown" Click="OnAlignMarkups" IsEnabled="{Binding IsEnabled, ElementName=SpreadDownButton}" ToolTip="Distribute vertically: equal gaps between the selected markups, top to bottom. The outermost two stay put">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 H17.5" /><Path Style="{StaticResource IconLine}" Data="M2.5,18.5 H17.5" /><Path Style="{StaticResource IconLine}" Data="M5.5,7.5 H14.5 V12.5 H5.5 Z" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="Align text box _widths" Tag="AlignWidths" Click="OnAlignTextWidths" IsEnabled="{Binding IsEnabled, ElementName=AlignWidthsButton}" ToolTip="Align text box widths: the selected text boxes as wide as the widest, so with their left edges lined up their leaders start in line">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 V18.5 M17.5,1.5 V18.5" /><Path Style="{StaticResource IconLine}" Data="M4.5,4.5 H15.5 V8.5 H4.5 Z" /><Path Style="{StaticResource IconLine}" Data="M4.5,11.5 H15.5 V15.5 H4.5 Z" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="Remove l_eader" Tag="RemoveLeader" Click="OnRemoveLeaders" IsEnabled="{Binding IsEnabled, ElementName=RemoveLeaderButton}" ToolTip="Remove leader: the selected text keeps its box and loses its leader. To add one, drag out from any point of a text&apos;s box">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" /><Path Style="{StaticResource IconLine}" Data="M11.5,11.5 L17.5,17.5 M17.5,11.5 L11.5,17.5" /></Grid></Viewbox></MenuItem.Icon>
@@ -631,6 +634,9 @@
             </Button>
             <Button x:Name="SpreadDownButton" Tag="SpreadDown" Click="OnAlignMarkups" IsEnabled="False" ToolTip="Distribute vertically: equal gaps between the selected markups, top to bottom. The outermost two stay put">
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 H17.5" /><Path Style="{StaticResource IconLine}" Data="M2.5,18.5 H17.5" /><Path Style="{StaticResource IconLine}" Data="M5.5,7.5 H14.5 V12.5 H5.5 Z" /></Grid>
+            </Button>
+            <Button x:Name="AlignWidthsButton" Click="OnAlignTextWidths" IsEnabled="False" ToolTip="Align text box widths: the selected text boxes as wide as the widest, so with their left edges lined up their leaders start in line">
+                <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 V18.5 M17.5,1.5 V18.5" /><Path Style="{StaticResource IconLine}" Data="M4.5,4.5 H15.5 V8.5 H4.5 Z" /><Path Style="{StaticResource IconLine}" Data="M4.5,11.5 H15.5 V15.5 H4.5 Z" /></Grid>
             </Button>
             <Separator />
             <Button x:Name="RemoveLeaderButton" Click="OnRemoveLeaders" IsEnabled="False" ToolTip="Remove leader: the selected text keeps its box and loses its leader. To add one, drag out from any point of a text&apos;s box">

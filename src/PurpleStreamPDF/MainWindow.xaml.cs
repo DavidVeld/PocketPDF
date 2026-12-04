@@ -71,6 +71,7 @@ public partial class MainWindow : Window
             AlignToLeftButton.IsEnabled = AlignToCentreButton.IsEnabled = AlignToRightButton.IsEnabled = AlignToTopButton.IsEnabled
                 = AlignToMiddleButton.IsEnabled = AlignToBottomButton.IsEnabled = MarkupLayer.Selection.Count > 1;
             SpreadAcrossButton.IsEnabled = SpreadDownButton.IsEnabled = MarkupLayer.Selection.Count > 2;
+            AlignWidthsButton.IsEnabled = MarkupLayer.Selection.Count(markup => markup is TextMarkup or CloudMarkup { TextPosition: not null }) > 1;
             RemoveLeaderButton.IsEnabled = MarkupLayer.Selection.Any(markup => markup is TextMarkup); // a leader may be dragged out while selected
         };
         LoadShortcuts();
@@ -1149,6 +1150,8 @@ public partial class MainWindow : Window
     void OnAlignMarkups(object sender, RoutedEventArgs e) => MarkupLayer.Align(Enum.Parse<Alignment>((string)((FrameworkElement)sender).Tag));
 
     void OnRemoveLeaders(object sender, RoutedEventArgs e) => MarkupLayer.RemoveLeaders();
+
+    void OnAlignTextWidths(object sender, RoutedEventArgs e) => MarkupLayer.AlignTextWidths();
 
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads

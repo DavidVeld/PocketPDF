@@ -434,6 +434,22 @@ public sealed partial class MarkupCanvas : Canvas
     static void MoveTag(CloudMarkup cloud, Func<PdfPoint, PdfPoint> map) =>
         (cloud.TextPosition, cloud.Knee) = (cloud.TextPosition is { } at ? map(at) : null, cloud.Knee is { } knee ? map(knee) : null);
 
+    /// <summary>
+    /// Gives the selected text boxes the widest one's width, keeping their left edges, so with their left edges in line the
+    /// leaders from their right sides start in line too.
+    /// </summary>
+    public void AlignTextWidths()
+    {
+        var boxes = _selection.Select(markup => (Markup: markup, Box: LabelBox(markup))).Where(label => label.Box != null).ToList();
+        if (boxes.Count < 2) return;
+        double width = boxes.Max(label => label.Box!.Value.Width);
+        ChangeSelected(markup => LabelBox(markup) is { } box && Math.Abs(box.Width - width) > 1e-6 && Do(() => KeepKneeSquared(markup, () =>
+        {
+            if (markup is TextMarkup text) (text.BoxWidth, text.BoxHeight) = (width, box.Height); // the PDF keeps a box's width only with its height
+            else ((CloudMarkup)markup).TagWidth = width;
+        })));
+    }
+
     /// <summary>Takes the leaders off the selected text, leaving their text boxes.</summary>
     public void RemoveLeaders() =>
         ChangeSelected(markup => markup is TextMarkup { ArrowTip: not null } text && Do(() => (text.ArrowTip, text.Knee) = (null, null)));
@@ -451,8 +467,8 @@ public sealed partial class MarkupCanvas : Canvas
         CurrentFontSize = fontSize;
         ChangeSelected(markup => markup switch
         {
-            TextMarkup text => text.FontSize != fontSize && Do(() => text.FontSize = fontSize),
-            CloudMarkup { TextPosition: not null } cloud => cloud.FontSize != fontSize && Do(() => cloud.FontSize = fontSize),
+            TextMarkup text => text.FontSize != fontSize && Do(() => KeepKneeSquared(text, () => text.FontSize = fontSize)),
+            CloudMarkup { TextPosition: not null } cloud => cloud.FontSize != fontSize && Do(() => KeepKneeSquared(cloud, () => cloud.FontSize = fontSize)),
             _ => false,
         });
     }
@@ -848,11 +864,13 @@ public sealed partial class MarkupCanvas : Canvas
         else if (_dragPreviousPosition != null && _selection.Count > 0)
         {
             double dx = _mousePosition.X - _dragStart.X, dy = _mousePosition.Y - _dragStart.Y;
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) // straight across or up, whichever is further
+            bool straight = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            if (straight) // straight across or up, whichever is further
             {
                 if (Math.Abs(dx) >= Math.Abs(dy)) dy = 0;
                 else dx = 0;
             }
+            if (_draggedGrip == null) (dx, dy) = AlignedDrag(dx, dy, freeX: !straight || dx != 0, freeY: !straight || dy != 0);
             if ((dx, dy) != _dragOffset) // capturing the mouse raises a move to the same spot: that's no drag
             {
                 if (_dragCopies && !_dragMovedMarkup)
@@ -923,7 +941,7 @@ public sealed partial class MarkupCanvas : Canvas
             else SelectInWindow(window, _windowToggles);
             Redraw();
         }
-        if (_draggedGrip != null) (_kneeGuides, _snapMarker) = ([], null); // a grip's snap shows only while it is dragged
+        if (_dragPreviousPosition != null) (_kneeGuides, _snapMarker) = ([], null); // a drag's snap shows only while it is dragged
         if (_dragMovedMarkup)
         {
             MarkupsChanged?.Invoke(); // once per drag, so a drag is one undo step
@@ -1087,11 +1105,14 @@ public sealed partial class MarkupCanvas : Canvas
                 sheet.Map(point => new(anchor.X + (point.X - anchor.X) * scale, anchor.Y + (point.Y - anchor.Y) * scale));
                 break;
             }
-            case TextMarkup text:
+            case TextMarkup text when grip.Index is BreakGrip or TipGrip:
                 MoveTextGrip(grip, text, deltaX, deltaY);
                 break;
+            case TextMarkup text: // another box point or size moves the leader's start: a break point squared off with it comes along
+                KeepKneeSquared(text, () => MoveTextGrip(grip, text, deltaX, deltaY));
+                break;
             case CloudMarkup cloud when grip.Index - cloud.Vertices.Count is >= 0 and < BreakGrip: // a box point: the leader starts there
-                cloud.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.TagBox(cloud, _page!), _mousePosition);
+                KeepKneeSquared(cloud, () => cloud.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.TagBox(cloud, _page!), _mousePosition));
                 break;
             case CloudMarkup cloud when grip.Index - cloud.Vertices.Count == BreakGrip:
                 cloud.Knee = DraggedKnee(LeaderOf(cloud));
@@ -1150,6 +1171,59 @@ public sealed partial class MarkupCanvas : Canvas
         _kneeGuides = [.. new[] { start, tip }.Where(end => end.X == knee.X || end.Y == knee.Y).Select(end => (end, knee))];
         _snapMarker = _kneeGuides.Length > 0 ? new SnapPoint(knee, SnapKind.Intersection) : null;
         return _page!.ToPdf(knee);
+    }
+
+    /// <summary>
+    /// A drag of text pulled the last bit so an edge or middle of a dragged text's box lines up with one of another text's
+    /// (or a callout's), within snap reach, shown by dashed guides; Ctrl, or Snap off, leaves it under the mouse.
+    /// </summary>
+    (double X, double Y) AlignedDrag(double dx, double dy, bool freeX, bool freeY)
+    {
+        _kneeGuides = [];
+        if (!SnapEnabled || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return (dx, dy);
+        var moved = _selection.SelectMany(LabelPoints).Select(point => new ViewPoint(point.X + dx - _dragOffset.X, point.Y + dy - _dragOffset.Y)).ToList();
+        var others = _markups.Except(_selection).SelectMany(LabelPoints).ToList();
+        (double Shift, ViewPoint Other, ViewPoint Moved)? Nearest(Func<ViewPoint, double> axis)
+        {
+            var pairs = moved.SelectMany(point => others.Select(other => (Shift: axis(other) - axis(point), Other: other, Moved: point)))
+                .Where(pair => Math.Abs(pair.Shift) <= SnapRadius).ToList();
+            return pairs.Count > 0 ? pairs.MinBy(pair => Math.Abs(pair.Shift)) : null;
+        }
+        var across = freeX ? Nearest(point => point.X) : null;
+        var up = freeY ? Nearest(point => point.Y) : null;
+        double shiftX = across?.Shift ?? 0, shiftY = up?.Shift ?? 0;
+        _kneeGuides = [.. new[] { across, up }.OfType<(double Shift, ViewPoint Other, ViewPoint Moved)>()
+            .Select(pair => (pair.Other, new ViewPoint(pair.Moved.X + shiftX, pair.Moved.Y + shiftY)))];
+        _snapMarker = _kneeGuides.Length > 0 ? new SnapPoint(_kneeGuides[0].To, SnapKind.Intersection) : null;
+        return (dx + shiftX, dy + shiftY);
+    }
+
+    /// <summary>A text's or callout's text box; null for other markups.</summary>
+    ViewRect? LabelBox(Markup markup) => markup switch
+    {
+        TextMarkup text => LabelGeometry.Frame(text, _page!),
+        CloudMarkup { TextPosition: not null } cloud => LabelGeometry.TagBox(cloud, _page!),
+        _ => null,
+    };
+
+    /// <summary>The eight points of a text's or callout's text box; none for other markups.</summary>
+    IEnumerable<ViewPoint> LabelPoints(Markup markup) => LabelBox(markup) is { } box ? LabelGeometry.BoxPoints(box) : [];
+
+    /// <summary>
+    /// Runs a change that may move where a leader starts (another box point, a resized box, a new font size): a break point
+    /// level with or plumb over the start before stays so, coming along up and down or across with it.
+    /// </summary>
+    void KeepKneeSquared(Markup markup, Action change)
+    {
+        var before = LeaderOf(markup);
+        change();
+        var after = LeaderOf(markup);
+        if (before.Length != 3 || after.Length != 3) return;
+        const double same = 0.01;
+        var knee = _page!.ToPdf(new ViewPoint(Math.Abs(before[1].X - before[0].X) < same ? after[0].X : after[1].X,
+            Math.Abs(before[1].Y - before[0].Y) < same ? after[0].Y : after[1].Y));
+        if (markup is TextMarkup text) text.Knee = knee;
+        else if (markup is CloudMarkup cloud) cloud.Knee = knee;
     }
 
     /// <summary>

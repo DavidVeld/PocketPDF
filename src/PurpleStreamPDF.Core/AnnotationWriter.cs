@@ -181,6 +181,7 @@ static class AnnotationWriter
                     };
                     if (cloud.LeaderStart is { } start) tag.Elements["/Start"] = new PdfInteger(start); // the box point its leader starts at
                     if (cloud.Knee is { } knee) tag.Elements["/Knee"] = Numbers(document, [knee]); // its break point
+                    if (cloud.TagWidth is { } width) tag.Elements["/Width"] = new PdfReal(width); // its box's width, when set
                     annotation.Elements[CloudTagKey] = tag;
                 }
                 break;

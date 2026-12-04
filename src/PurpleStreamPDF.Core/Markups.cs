@@ -263,6 +263,8 @@ public sealed class CloudMarkup : Markup, IFillable
     public int? LeaderStart { get; set; }
     /// <summary>The tag leader's break point; null for a straight leader.</summary>
     public PdfPoint? Knee { get; set; }
+    /// <summary>The tag box's width when set wider than its text (Align text box widths), in points; null to fit the text.</summary>
+    public double? TagWidth { get; set; }
 
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
