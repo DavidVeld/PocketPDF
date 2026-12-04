@@ -461,6 +461,7 @@ public sealed partial class MarkupCanvas : Canvas
         double outX = Math.Sign(from.X - (box.Left + box.Right) / 2), outY = Math.Sign(from.Y - (box.Top + box.Bottom) / 2);
         double reach = 40 / _screenUnitsPerPoint / Math.Max(1, Math.Sqrt(outX * outX + outY * outY));
         (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (_page!.ToPdf(new ViewPoint(from.X + outX * reach, from.Y + outY * reach)), null, boxPoint, CurrentEnding);
+        if (!text.HasBorder) text.LineWidth = LabelGeometry.LeaderWidth; // a box's border keeps its weight, and the leader shares it
         _leaderEditing = text;
         MarkupsChanged?.Invoke();
         Redraw();
@@ -754,7 +755,7 @@ public sealed partial class MarkupCanvas : Canvas
                 var tag = new TextMarkup
                 {
                     ArrowTip = _page.ToPdf(_firstPoint!.Value), TextPosition = _page.ToPdf(clickPosition), FontSize = CurrentFontSize,
-                    Ending = CurrentEnding, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont,
+                    Ending = CurrentEnding, Color = CurrentColor, LineWidth = LabelGeometry.LeaderWidth, Font = CurrentFont,
                 };
                 var tagTip = _firstPoint.Value;
                 tag.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip);
@@ -1254,6 +1255,7 @@ public sealed partial class MarkupCanvas : Canvas
             case < BreakGrip when text.ArrowTip == null:
                 var from = _page!.ToPdf(LabelGeometry.BoxPoints(frame)[grip.Index]);
                 (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (new PdfPoint(from.X + deltaX, from.Y + deltaY), null, grip.Index, CurrentEnding);
+                if (!text.HasBorder) text.LineWidth = LabelGeometry.LeaderWidth; // a box's border keeps its weight, and the leader shares it
                 _draggedGrip = grip with { Index = TipGrip }; // the rest of the drag moves its tip
                 _leaderEditing = text;
                 break;
@@ -1447,7 +1449,8 @@ public sealed partial class MarkupCanvas : Canvas
         var area = new CloudMarkup
         {
             Vertices = points.Select(_page!.ToPdf).ToList(), Shape = CurrentShape, Color = CurrentColor,
-            Style = Tool == MarkupTool.Cloud ? AreaLineStyle.Cloud : CurrentLineStyle, // the outline picked is the callout's LineWidth = CurrentLineWidth,
+            Style = Tool == MarkupTool.Cloud ? AreaLineStyle.Cloud : CurrentLineStyle, // the outline picked is the callout's
+            LeaderWidth = Tool == MarkupTool.Cloud ? null : LabelGeometry.LeaderWidth, LineWidth = CurrentLineWidth,
         };
         if (Tool == MarkupTool.Cloud) AddMarkup(area);
         else _areaAwaitingTag = area;
@@ -1456,7 +1459,7 @@ public sealed partial class MarkupCanvas : Canvas
     void AddMarkup(Markup markup)
     {
         markup.Color = markup is CadHatchMarkup ? CurrentFill ?? CurrentColor : CurrentColor; // a hatch in the fill colour; the line colour while "No fill" is picked
-        markup.LineWidth = CurrentLineWidth;
+        markup.LineWidth = markup is TextMarkup { ArrowTip: not null, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
         if (TakesFont(markup)) markup.Font = CurrentFont;
         markup.Subject = CurrentSubject;
         markup.StampNew();
@@ -2577,7 +2580,7 @@ public sealed partial class MarkupCanvas : Canvas
                 {
                     var tagTopLeft = _page!.ToView(tagPosition);
                     var tagLeader = LabelGeometry.CloudLeader(cloud, _page!, vertices);
-                    foreach (var shape in CreateLeader(tagLeader[0], tagLeader[^1], cloud.Ending, brush, cloud.LineWidth, tagLeader.Length == 3 ? tagLeader[1] : null)) yield return shape;
+                    foreach (var shape in CreateLeader(tagLeader[0], tagLeader[^1], cloud.Ending, brush, cloud.LeaderWidth ?? cloud.LineWidth, tagLeader.Length == 3 ? tagLeader[1] : null)) yield return shape;
                     yield return CreateLabel(cloud.Text, cloud.FontSize, tagTopLeft, brush, hasBorder: false, cloud.LineWidth, cloud.Font);
                 }
                 break;

@@ -175,6 +175,7 @@ static partial class AnnotationReader
             if (tag.Elements.ContainsKey("/Start")) cloud.LeaderStart = tag.Elements.GetInteger("/Start");
             if (tag.Elements.GetObject("/Knee") is PdfArray knee) cloud.Knee = Points(knee)[0];
             if (tag.Elements.ContainsKey("/Width")) cloud.TagWidth = tag.Elements.GetReal("/Width");
+            if (tag.Elements.ContainsKey("/LW")) cloud.LeaderWidth = tag.Elements.GetReal("/LW");
         }
         return cloud;
     }

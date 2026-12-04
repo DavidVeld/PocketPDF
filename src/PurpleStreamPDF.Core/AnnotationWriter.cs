@@ -166,7 +166,7 @@ static class AnnotationWriter
                     // shortcut: the tag lives in the cloud's appearance; a viewer that redraws the polygon from /Vertices drops it. Save it as a grouped callout if that matters.
                     var box = LabelGeometry.TagBox(cloud, page);
                     var leader = LabelGeometry.CloudLeader(cloud, page, vertices);
-                    var arrowHead = appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LineWidth, leader.Length == 3 ? leader[1] : null);
+                    var arrowHead = appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LeaderWidth ?? cloud.LineWidth, leader.Length == 3 ? leader[1] : null);
                     appearance.Text(box.TopLeft, cloud.Text, cloud.FontSize, cloud.Color, cloud.Font);
                     drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leader, .. arrowHead]).Inflate(cloud.LineWidth);
                     annotation.Elements["/Contents"] = new PdfString(cloud.Text.Replace("\n", "\r"), PdfStringEncoding.Unicode);
@@ -182,6 +182,7 @@ static class AnnotationWriter
                     if (cloud.LeaderStart is { } start) tag.Elements["/Start"] = new PdfInteger(start); // the box point its leader starts at
                     if (cloud.Knee is { } knee) tag.Elements["/Knee"] = Numbers(document, [knee]); // its break point
                     if (cloud.TagWidth is { } width) tag.Elements["/Width"] = new PdfReal(width); // its box's width, when set
+                    if (cloud.LeaderWidth is { } leaderWidth) tag.Elements["/LW"] = new PdfReal(leaderWidth); // its leader's weight, apart from the outline's
                     annotation.Elements[CloudTagKey] = tag;
                 }
                 break;

@@ -3,6 +3,9 @@
 /// <summary>Layout of text labels and callout leaders, shared by the screen and the PDF writer so both look the same.</summary>
 public static class LabelGeometry
 {
+    /// <summary>Line weight a new leader starts at, in points, whatever weight is picked for other markups.</summary>
+    public const double LeaderWidth = 0.5;
+
     /// <summary>Space between a callout's border and its text, in points.</summary>
     public const double CalloutPadding = 3;
 

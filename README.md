@@ -335,7 +335,9 @@ the boxes in the status bar, and Enter applies it.
   adds a corner, Ctrl+click a corner removes it.
 - **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles
   of its sides. A selected text shows its box dotted, and while it has no leader the eight points too: drag one out
-  to give the text a leader to wherever you drop it (text with a leader is a tag). Click a leader to edit it: the
+  to give the text a leader to wherever you drop it (text with a leader is a tag). New leaders, from
+  the Tag and Callout tools too, are 0.5 pt whatever line weight is picked; pick another with a tag selected to
+  change its leader (a callout's weight is its outline's, and its leader stays 0.5 pt). Click a leader to edit it: the
   box's eight points, the break point and the end show. A leader starts at one of the eight points (drag its start
   to another), and is straight until you drag the break point in its middle, which bends it there (Ctrl+click it to
   straighten the leader again). Near level with or plumb over the leader's start or end, the break point snaps
