@@ -1387,7 +1387,7 @@ public sealed partial class MarkupCanvas : Canvas
             if (newText == NormalizeText(oldText)) return; // nothing changed: a file markup stays untouched
             if (markup is CloudMarkup cloud && (newText.Length > 0 || cloud.Style != AreaLineStyle.None))
             {
-                cloud.Text = newText;
+                KeepKneeSquared(cloud, () => cloud.Text = newText); // more or fewer lines move the leader's start: its squared break point comes along
                 if (newText.Length == 0) cloud.TextPosition = null; // emptied: the cloud stays, without its tag
             }
             else if (newText.Length == 0)
@@ -1395,7 +1395,7 @@ public sealed partial class MarkupCanvas : Canvas
                 _markups.Remove(markup);
                 Select([]);
             }
-            else if (markup is TextMarkup text) text.Text = wrapWidth is { } width ? TextLayout.Wrap(newText, text.FontSize, width, text.Font) : newText;
+            else if (markup is TextMarkup text) KeepKneeSquared(text, () => text.Text = wrapWidth is { } width ? TextLayout.Wrap(newText, text.FontSize, width, text.Font) : newText);
             MarkupsChanged?.Invoke();
         }, wrapWidth, preview: markup.Clone()); // the original stays hidden and untouched until the text is done
         Redraw();
@@ -2258,7 +2258,7 @@ public sealed partial class MarkupCanvas : Canvas
             void ShowText()
             {
                 string text = _textEditor!.Text.Replace("\r\n", "\n");
-                SetText(preview, wrapWidth is { } wrap ? TextLayout.Wrap(text, fontSize, wrap, font) : text);
+                KeepKneeSquared(preview, () => SetText(preview, wrapWidth is { } wrap ? TextLayout.Wrap(text, fontSize, wrap, font) : text)); // as it will be when done
                 RedrawOverlay();
             }
             ShowText();

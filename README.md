@@ -336,7 +336,7 @@ the boxes in the status bar, and Enter applies it.
   to another), and is straight until you drag the break point in its middle, which bends it there (Ctrl+click it to
   straighten the leader again). Near level with or plumb over the leader's start or end, the break point snaps
   square with it, shown by a dashed guide, so the legs run straight across and up; hold Ctrl to place it freely. A break
-  point squared off with the start comes along when the start moves to another box point, or the box grows or shrinks. A dragged
+  point squared off with the start comes along when the start moves to another box point, or the box grows or shrinks, as when typing more lines. A dragged
   end snaps to the drawing as it does when the tag is drawn (Ctrl places it freely). Dragging the text, or lining it up with Align, moves the box and the break point:
   the end stays on what the leader points at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
   take the whole leader along. Remove leader (RL), or right-click the leader ▸ Delete leader, takes it off again;
