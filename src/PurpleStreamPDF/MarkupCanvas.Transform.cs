@@ -185,6 +185,7 @@ public sealed partial class MarkupCanvas
             result = markups;
         }
         if (axis is var (a, b)) foreach (var markup in result) MarkupTransform.AfterMirror(markup, _page!, a, b);
+        else if (_transform == TransformCommand.Rotate) foreach (var markup in result) MarkupTransform.AfterTurn(markup, _page!, amount);
         MarkupsChanged?.Invoke();
         Select(copies ? result : _transformed); // moved or turned: the whole selection stays, with what couldn't turn
         NoticeLeftOut(leftOut);
@@ -245,6 +246,7 @@ public sealed partial class MarkupCanvas
         {
             var ghost = markup.CopyMapped(map, keepAuthor: true);
             if (axis is var (from, to)) MarkupTransform.AfterMirror(ghost, _page!, from, to);
+            else if (_transform == TransformCommand.Rotate) MarkupTransform.AfterTurn(ghost, _page!, amount);
             foreach (var shape in CreateShapes(ghost))
             {
                 shape.Opacity = 0.6;

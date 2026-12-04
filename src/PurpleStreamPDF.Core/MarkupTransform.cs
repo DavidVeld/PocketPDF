@@ -57,8 +57,7 @@ public static class MarkupTransform
     /// <summary>Turns page points <paramref name="degrees"/> anticlockwise, as seen, about <paramref name="center"/>.</summary>
     public static Func<PdfPoint, PdfPoint> Rotation(PageGeometry page, ViewPoint center, double degrees)
     {
-        double radians = -degrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
-        if (IsQuarterTurn(degrees)) (cos, sin) = (Math.Round(cos), Math.Round(sin)); // exactly, so a quarter turn keeps lines straight
+        var (cos, sin) = Turn(degrees);
         return point =>
         {
             var view = page.ToView(point);
@@ -87,6 +86,13 @@ public static class MarkupTransform
         };
     }
 
+    /// <summary>The cosine and sine of a turn as seen (view space runs down the page): exact for quarter turns, so they keep lines straight.</summary>
+    static (double Cos, double Sin) Turn(double degrees)
+    {
+        double radians = -degrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
+        return IsQuarterTurn(degrees) ? (Math.Round(cos), Math.Round(sin)) : (cos, sin);
+    }
+
     /// <summary>The cosine and sine of twice the mirror line's angle: the reflection's matrix. Exact for lines at steps of 45°, so they keep lines straight.</summary>
     static (double Cos, double Sin) Doubled(ViewPoint a, ViewPoint b)
     {
@@ -111,33 +117,48 @@ public static class MarkupTransform
     public static void AfterMirror(Markup markup, PageGeometry page, ViewPoint a, ViewPoint b)
     {
         var (cos, sin) = Doubled(a, b);
-        PdfPoint Readable(PdfPoint mirroredTopLeft, double width, double height)
+        KeepLabelsLevel(markup, page, (cos, sin, sin, -cos));
+        if (markup is CadDimensionMarkup dimension) dimension.Offset = -dimension.Offset; // left of start → end turns into right in a mirror
+    }
+
+    /// <summary>Puts right what turning a markup's points with <see cref="Rotation"/> leaves wrong: text stays level, as after a mirror.</summary>
+    public static void AfterTurn(Markup markup, PageGeometry page, double degrees)
+    {
+        var (cos, sin) = Turn(degrees);
+        KeepLabelsLevel(markup, page, (cos, -sin, sin, cos));
+    }
+
+    /// <summary>
+    /// Text and tags whose points went through the view-space matrix <paramref name="m"/> (about any point): the box,
+    /// held by its top-left corner, goes where the matrix takes its middle, and its leader starts at the box point the
+    /// matrix takes the old one to.
+    /// </summary>
+    static void KeepLabelsLevel(Markup markup, PageGeometry page, (double XX, double XY, double YX, double YY) m)
+    {
+        ViewPoint Apply(double x, double y) => new(m.XX * x + m.XY * y, m.YX * x + m.YY * y);
+        PdfPoint Level(PdfPoint movedTopLeft, ViewRect box)
         {
-            var view = page.ToView(mirroredTopLeft); // where the mirror took the old top-left: half the box further, mirrored
-            double halfX = width / 2, halfY = height / 2;
-            return page.ToPdf(new ViewPoint(view.X + halfX * cos + halfY * sin - halfX, view.Y + halfX * sin - halfY * cos - halfY));
+            var view = page.ToView(movedTopLeft);
+            var half = Apply(box.Width / 2, box.Height / 2);
+            return page.ToPdf(new ViewPoint(view.X + half.X - box.Width / 2, view.Y + half.Y - box.Height / 2));
         }
-        // A text box isn't mirrored, so its leader starts at the box point where the mirror takes the old one.
-        int MirroredBoxPoint(ViewRect box, int index)
+        int MovedBoxPoint(ViewRect box, int index)
         {
             var centred = new ViewRect(-box.Width / 2, -box.Height / 2, box.Width / 2, box.Height / 2);
-            var start = LabelGeometry.BoxPoints(centred)[index];
-            return LabelGeometry.NearestBoxPoint(centred, new(start.X * cos + start.Y * sin, start.X * sin - start.Y * cos));
+            var start = LabelGeometry.BoxPoints(centred)[Math.Clamp(index, 0, 7)];
+            return LabelGeometry.NearestBoxPoint(centred, Apply(start.X, start.Y));
         }
         switch (markup)
         {
             case TextMarkup text:
                 var box = LabelGeometry.Frame(text, page);
-                text.TextPosition = Readable(text.TextPosition, box.Width, box.Height);
-                text.LeaderStart = MirroredBoxPoint(box, text.LeaderStart);
+                text.TextPosition = Level(text.TextPosition, box);
+                text.LeaderStart = MovedBoxPoint(box, text.LeaderStart);
                 break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 var label = LabelGeometry.Box(default, cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
-                cloud.TextPosition = Readable(tag, label.Width, label.Height);
-                if (cloud.LeaderStart is { } picked) cloud.LeaderStart = MirroredBoxPoint(label, picked);
-                break;
-            case CadDimensionMarkup dimension:
-                dimension.Offset = -dimension.Offset; // left of start → end turns into right in a mirror
+                cloud.TextPosition = Level(tag, label);
+                if (cloud.LeaderStart is { } picked) cloud.LeaderStart = MovedBoxPoint(label, picked);
                 break;
         }
     }
