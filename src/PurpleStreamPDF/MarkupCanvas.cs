@@ -1458,8 +1458,11 @@ public sealed partial class MarkupCanvas : Canvas
 
     void AddMarkup(Markup markup)
     {
-        markup.Color = markup is CadHatchMarkup ? CurrentFill ?? CurrentColor : CurrentColor; // a hatch in the fill colour; the line colour while "No fill" is picked
-        markup.LineWidth = markup is TextMarkup { ArrowTip: not null, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
+        if (markup is not CadDimensionMarkup) // a dimension keeps the dimension style from Settings, as its preview shows it
+        {
+            markup.Color = markup is CadHatchMarkup ? CurrentFill ?? CurrentColor : CurrentColor; // a hatch in the fill colour; the line colour while "No fill" is picked
+            markup.LineWidth = markup is TextMarkup { ArrowTip: not null, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
+        }
         if (TakesFont(markup)) markup.Font = CurrentFont;
         markup.Subject = CurrentSubject;
         markup.StampNew();
