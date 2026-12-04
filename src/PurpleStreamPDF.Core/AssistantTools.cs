@@ -25,10 +25,13 @@ public static class AssistantTools
     /// A markup the assistant asks for. Points are [x, y] pairs in page points:
     /// highlight, rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon;
     /// line: start and end; arrow: from and to, with the head at "to"; pen: two or more points of a freehand stroke;
-    /// text: the top-left corner of the text, and optionally a second point a leader arrow points at.
+    /// text: the top-left corner of the text, and optionally a second point a leader arrow points at;
+    /// cadLine: two or more points of a line or polyline on the CAD layer, Closed to join the last to the first;
+    /// cadCircle: the centre and a point on the circle, on the CAD layer.
     /// </summary>
     public sealed record MarkupSpec(
-        string Type, List<double[]> Points, string? Text = null, string? Color = null, double? LineWidth = null, double? FontSize = null, string? Subject = null);
+        string Type, List<double[]> Points, string? Text = null, string? Color = null, double? LineWidth = null, double? FontSize = null, string? Subject = null,
+        bool? Closed = null);
 
     /// <summary>Every line of text on the page, with its box, in reading order.</summary>
     public static List<TextHit> Lines(PageText text)
@@ -139,8 +142,17 @@ public static class AssistantTools
                     ArrowTip = points.Count == 2 ? page.ToPdf(points[1]) : null,
                 };
                 break;
+            case "cadline":
+                NeedPoints(2);
+                markup = new CadLineMarkup { Points = points.Select(page.ToPdf).ToList(), Closed = spec.Closed == true && points.Count >= 3 };
+                break;
+            case "cadcircle":
+                NeedPoints(2, 2);
+                double radius = Math.Sqrt(Math.Pow(points[1].X - points[0].X, 2) + Math.Pow(points[1].Y - points[0].Y, 2));
+                markup = new CadCircleMarkup { Center = page.ToPdf(points[0]), Radius = radius >= 0.1 ? radius : throw new ArgumentException("the point on the circle is on its centre.") };
+                break;
             default:
-                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen or text.");
+                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen, text, cadLine or cadCircle.");
         }
         if (spec.Text is { Length: > 2000 }) throw new ArgumentException("text is longer than 2000 characters.");
         if (spec.Color != null)
@@ -193,7 +205,8 @@ public static class AssistantTools
     {
         var points = new List<ViewPoint>();
         markup.Clone().Map(point => { points.Add(page.ToView(point)); return point; }); // every point of any kind of markup
-        if (markup is LineMarkup { Ending: LineEnding.Arrow }) points.Reverse(); // add_markups takes an arrow from its tail to its head
+        // add_markups takes an arrow from its tail to its head, and a circle from its centre
+        if (markup is LineMarkup { Ending: LineEnding.Arrow } or CadCircleMarkup) points.Reverse();
         var bounds = markup switch
         {
             TextMarkup text => ViewRect.Around([.. points, .. LabelGeometry.Frame(text, page).Corners()]),

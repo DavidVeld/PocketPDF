@@ -1244,19 +1244,21 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    void SetScale(double mmPerPoint, bool allSheets = false)
+    /// <param name="pageIndex">The sheet to set; null for the one on screen.</param>
+    /// <param name="askAboutDimensions">False keeps dimensions at the scale they were drawn at, without asking.</param>
+    void SetScale(double mmPerPoint, bool allSheets = false, int? pageIndex = null, bool askAboutDimensions = true)
     {
         if (_doc == null || CurrentPageIndex < 0) return;
-        List<int> pages = allSheets ? [.. Enumerable.Range(0, _doc.Loaded.Pages.Count)] : [CurrentPageIndex];
-        foreach (int pageIndex in pages)
-            _doc.Loaded.MmPerPointByPage[pageIndex] = mmPerPoint;
+        List<int> pages = allSheets ? [.. Enumerable.Range(0, _doc.Loaded.Pages.Count)] : [pageIndex ?? CurrentPageIndex];
+        foreach (int index in pages)
+            _doc.Loaded.MmPerPointByPage[index] = mmPerPoint;
         if (!IsViewOnly) _doc.ScaleChanged = true;
         UpdateTitle();
         ShowScale();
         // Dimensions keep the scale they were drawn at, unless the user says to update them.
-        var dimensions = pages.SelectMany(pageIndex => _doc.Loaded.MarkupsByPage[pageIndex].OfType<CadDimensionMarkup>().Select(dimension => (pageIndex, dimension)))
+        var dimensions = pages.SelectMany(index => _doc.Loaded.MarkupsByPage[index].OfType<CadDimensionMarkup>().Select(dimension => (pageIndex: index, dimension)))
             .Where(item => Math.Abs(item.dimension.MmPerPoint / mmPerPoint - 1) > 1e-4).ToList(); // saved scales come back rounded
-        if (dimensions.Count == 0 || !CanEditMarkups || MessageBox.Show(this,
+        if (dimensions.Count == 0 || !askAboutDimensions || !CanEditMarkups || MessageBox.Show(this,
                 $"Update {(dimensions.Count == 1 ? "the dimension" : $"the {dimensions.Count} dimensions")} to the new scale?\n\n"
                 + "Yes: they show their length at the new scale. No: they keep their values, and only new dimensions use the new scale.",
                 "Update dims", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;

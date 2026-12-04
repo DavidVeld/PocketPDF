@@ -216,7 +216,9 @@ public partial class MainWindow
         [McpServerTool(Name = "add_markups", Destructive = false)]
         [Description("Adds markups to a page, all as one step the user can undo. The file is not saved: the user saves it. Each markup has a type and points, each point [x, y] in page points: " +
             "highlight and rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon; line: start and end; " +
-            "arrow: from and to, the head at \"to\"; pen: two or more points of a stroke; text: the top-left corner of the text and optionally a point for a leader arrow to point at. " +
+            "arrow: from and to, the head at \"to\"; pen: two or more points of a stroke; text: the top-left corner of the text and optionally a point for a leader arrow to point at; " +
+            "cadLine: two or more points of a line or polyline drawn as CAD linework, on the CAD layer (closed: true joins the last point to the first); cadCircle: the centre and a point on the circle, on the CAD layer. " +
+            "For linework drawn to scale use cadLine and cadCircle, and set_scale first: at 1:N one real mm is 72 / (25.4 x N) page points. " +
             "Optional: text (for text), color (#RRGGBB; red by default, yellow for highlights), lineWidth (points), fontSize (points, 12 by default), subject (what it means, such as \"UB\"). " +
             "If any markup is wrong, none are added and the error says which. " + Positions)]
         public Task<string> AddMarkups(
@@ -227,6 +229,22 @@ public partial class MainWindow
             var added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], Author);
             doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
             return ([pageIndex], $"added {Count(added.Count)} to page {pageIndex + 1}");
+        });
+
+        [McpServerTool(Name = "set_scale", Destructive = true)]
+        [Description("Sets the drawing scale of a page, or of every page, as 1:ratio. Measurements and new dimensions use it, and it is saved with the file when the user saves. " +
+            "Dimensions already drawn keep the scale they were drawn at.")]
+        public Task<string> SetScale(
+            [Description("The N of 1:N, such as 10 for 1:10.")] double ratio,
+            [Description("Page number from 1; the page on screen if left out.")] int? page = null,
+            [Description("True to set it on every page.")] bool allPages = false) => window.OnAssistantRequest(doc =>
+        {
+            if (!double.IsFinite(ratio) || ratio < 0.01 || ratio > 100000) throw new McpException("ratio must be from 0.01 to 100000.");
+            int pageIndex = window.AssistantPageIndex(doc, page);
+            window.SetScale(DrawingScale.FromRatio(ratio), allPages, pageIndex, askAboutDimensions: false);
+            string done = $"set the scale to {DrawingScale.Describe(DrawingScale.FromRatio(ratio))} on {(allPages ? "every page" : $"page {pageIndex + 1}")}";
+            window.NoticeStatus.Text = $"An AI assistant {done}";
+            return $"{char.ToUpperInvariant(done[0])}{done[1..]}.";
         });
 
         [McpServerTool(Name = "list_markups", ReadOnly = true)]

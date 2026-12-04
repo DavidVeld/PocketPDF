@@ -64,6 +64,23 @@ public class AssistantToolsTests
         Assert.All(markups, markup => Assert.Equal("AI (tester)", markup.Author));
     }
 
+    [Fact]
+    public void CAD_lines_and_circles_go_on_the_CAD_layer_and_list_as_added()
+    {
+        var markups = AssistantTools.ToMarkups(
+        [
+            new("cadLine", [[10, 10], [50, 10], [50, 40]], Closed: true),
+            new("cadCircle", [[100, 100], [100, 120]]),
+        ], Page, "AI");
+        Assert.True(Assert.IsType<CadLineMarkup>(markups[0]).Closed);
+        Assert.Equal(20, Assert.IsType<CadCircleMarkup>(markups[1]).Radius, 6);
+
+        var listed = AssistantTools.ListMarkups(TwoPages(markups), 0);
+        Assert.Equal(["cadLine", "cadCircle"], listed.Select(info => info.Type));
+        Assert.Equal([100.0, 100.0], listed[1].Points[0]); // the centre first, as added
+        Assert.Contains("on its centre", Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("cadCircle", [[5, 5], [5, 5]])], Page, "AI")).Message);
+    }
+
     [Theory]
     [InlineData("star", "unknown type")]
     [InlineData("rectangle", "needs 2 points")]

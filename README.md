@@ -146,7 +146,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   window). Other assistants connect to `http://127.0.0.1:47823/mcp`; for Claude Code:
   `claude mcp add --transport http purplestream http://127.0.0.1:47823/mcp`. Claude on the web or a phone can't reach it.
   It can read the page list and scales, see a page or part of one as an image, read and search the text, add
-  highlights, rectangles, clouds, lines, arrows, pen strokes and text, and list, change and delete the markups
+  highlights, rectangles, clouds, lines, arrows, pen strokes, text and CAD lines and circles (on the CAD layer),
+  set the drawing scale ("draw this detail at 1:10 in CAD lines"), and list, change and delete the markups
   already there (ask it to "list every Delete markup" or "turn the Comments blue"). Each request is one step Undo
   takes back, markups it adds or changes carry your name with "(AI)", and it never saves: you do. Only programs on this computer can connect.
 - **Show me the tricks**: press F1 for a quick guided tour of the window.
