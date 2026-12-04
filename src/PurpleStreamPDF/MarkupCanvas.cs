@@ -989,7 +989,7 @@ public sealed partial class MarkupCanvas : Canvas
         }
 
         var markup = clicked as Markup;
-        if (ctrl && markup is CloudMarkup { Shape: AreaShape.Polygon } cloud && markup == SelectedMarkup)
+        if (ctrl && markup is CloudMarkup { Shape: AreaShape.Polygon } cloud && markup == SelectedMarkup && !OnTag(cloud, clickPosition)) // on its tag: Ctrl drags a copy
         {
             var (edgeIndex, pointOnEdge) = CloudGeometry.NearestPointOnEdges(cloud.Vertices.Select(_page!.ToView).ToList(), clickPosition);
             cloud.Vertices.Insert(edgeIndex + 1, _page.ToPdf(pointOnEdge));
@@ -1020,8 +1020,7 @@ public sealed partial class MarkupCanvas : Canvas
         }
         if (!_selection.Contains(markup)) Select([markup]); // a click on one of several selected keeps them all, to drag together
         _leaderEditing = _selection.Count == 1 && OnLeader(markup, clickPosition) ? markup : null; // its box points show
-        _tagDragged = markup is CloudMarkup { TextPosition: not null } tagged && LabelGeometry.TagBox(tagged, _page!).Inflate(2 / _screenUnitsPerPoint) is var tagBox
-            && clickPosition.X >= tagBox.Left && clickPosition.X <= tagBox.Right && clickPosition.Y >= tagBox.Top && clickPosition.Y <= tagBox.Bottom ? tagged : null;
+        _tagDragged = markup is CloudMarkup tagged && OnTag(tagged, clickPosition) ? tagged : null;
         RedrawOverlay();
         StartDrag(clickPosition, grip: null, copies: Keyboard.Modifiers.HasFlag(ModifierKeys.Control)); // Ctrl (+Shift): drag a copy
     }
@@ -1048,6 +1047,11 @@ public sealed partial class MarkupCanvas : Canvas
         CloudMarkup { TextPosition: not null } cloud => LabelGeometry.CloudLeader(cloud, _page!, cloud.Outline(_page!)),
         _ => [],
     };
+
+    /// <summary>Whether a click is on a callout's text, give or take a couple of pixels.</summary>
+    bool OnTag(CloudMarkup cloud, ViewPoint click) =>
+        cloud.TextPosition != null && LabelGeometry.TagBox(cloud, _page!).Inflate(2 / _screenUnitsPerPoint) is var box
+        && click.X >= box.Left && click.X <= box.Right && click.Y >= box.Top && click.Y <= box.Bottom;
 
     /// <summary>Whether a click is on the markup's leader, give or take a few pixels.</summary>
     bool OnLeader(Markup markup, ViewPoint click)
