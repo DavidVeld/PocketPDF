@@ -29,6 +29,8 @@ public sealed class AppSettings
     public bool ToolPaletteOpen { get; set; } = true;
     /// <summary>The fill picker lists the company's colours (company-colours.txt) instead of its own.</summary>
     public bool ShowCompanyFills { get; set; }
+    /// <summary>Lets AI assistants on this computer read the open drawing and add markups to it, over MCP (see MainWindow.Assistant).</summary>
+    public bool AssistantConnection { get; set; }
     /// <summary>The tool palette's width, as dragged at its left edge.</summary>
     public double ToolPaletteWidth { get; set; } = 220;
     /// <summary>A folder of DXF symbols on a shared drive, read only: the app never writes there. Null for none.</summary>

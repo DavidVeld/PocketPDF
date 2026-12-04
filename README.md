@@ -138,6 +138,13 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the
   Help menu).
 - **Saved as standard PDF annotations**: other PDF viewers show the markups too.
+- **AI assistants**: switch on *Let AI assistants work on the open drawing* in Settings, and an AI assistant on
+  this computer that speaks MCP (Claude, for one) can look at the open drawing and mark it up while you watch:
+  ask it to "highlight every UB on this sheet" or "cloud the gridlines". It connects to
+  `http://127.0.0.1:47823/mcp`; for Claude Code: `claude mcp add --transport http purplestream http://127.0.0.1:47823/mcp`.
+  It can read the page list and scales, see a page or part of one as an image, read and search the text, and add
+  highlights, rectangles, clouds, lines, arrows, pen strokes and text. Each request is one step Undo takes back,
+  markups it adds carry your name with "(AI)", and it never saves: you do. Only programs on this computer can connect.
 - **Show me the tricks**: press F1 for a quick guided tour of the window.
 
 ## Tools

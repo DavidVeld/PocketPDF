@@ -36,6 +36,8 @@ public partial class SettingsWindow : Window
         const string DimensionNote = "How new CAD dimensions look. Ones already drawn keep their look; select them to restyle them from the bar along the top.";
         List<SettingRow> general =
         [
+            new CheckRow("AI assistants", "Let AI assistants work on the open drawing", settings.AssistantConnection, value => settings.AssistantConnection = value)
+                { Note = $"Claude and other assistants on this computer can read the drawing and add markups (each request is one undo step). They connect to {MainWindow.AssistantAddress}" },
             new ColorRow("QA check boxes", "Colour", qa.Color, value => qa.Color = value) { Note = QaNote },
             Numbers("QA check boxes", "Line weight", LineWidths, qa.LineWidth, value => qa.LineWidth = value, QaNote),
             Numbers("QA check boxes", "Room round the text", Margins, qa.Margin, value => qa.Margin = value, QaNote),

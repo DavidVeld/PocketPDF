@@ -4,6 +4,12 @@
     <ProjectReference Include="..\PurpleStreamPDF.Core\PurpleStreamPDF.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The MCP server AI assistants connect to (MainWindow.Assistant), on this computer only. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

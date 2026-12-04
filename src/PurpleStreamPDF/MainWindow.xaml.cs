@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         RestoreWindowSettings();
         ShowRecentFiles();
         UpdateTitle(); // with the version
+        UpdateAssistantConnection();
         _rerenderTimer.Tick += (_, _) => { _rerenderTimer.Stop(); RenderPage(); };
         _sharpenTimer.Tick += (_, _) => { _sharpenTimer.Stop(); RenderSharpPatch(); };
         Scroller.ScrollChanged += (_, _) => { _sharpenTimer.Stop(); _sharpenTimer.Start(); }; // also on zoom and window resize
@@ -2037,6 +2038,7 @@ public partial class MainWindow : Window
         _settings.Save();
         UpdateToolPalette();
         ShowSymbols(); // the switch or the folders may have changed
+        UpdateAssistantConnection();
     }
 
     /// <summary>Boxes the words on this page that the Windows spell checker doesn't know.</summary>

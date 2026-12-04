@@ -1,0 +1,201 @@
+using System.ComponentModel;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using PurpleStreamPDF.Core;
+
+namespace PurpleStreamPDF;
+
+// AI assistants (Claude and others) connect over MCP to read the open drawing and add markups to it, while the user watches.
+public partial class MainWindow
+{
+    const int AssistantPort = 47823;
+    public static readonly string AssistantAddress = $"http://127.0.0.1:{AssistantPort}/mcp";
+
+    /// <summary>The longest side of a page image sent to an assistant: bigger ones cost more and are scaled down anyway.</summary>
+    const int MaxAssistantImagePixels = 1568;
+
+    WebApplication? _assistantServer;
+
+    /// <summary>Starts or stops the connection for AI assistants, to match the setting.</summary>
+    async void UpdateAssistantConnection()
+    {
+        if (_settings.AssistantConnection == (_assistantServer != null)) return;
+        if (_assistantServer is { } running)
+        {
+            _assistantServer = null;
+            await running.DisposeAsync();
+            NoticeStatus.Text = "AI assistants can no longer connect";
+            return;
+        }
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls($"http://127.0.0.1:{AssistantPort}"); // this computer only
+        builder.Logging.ClearProviders();
+        // Only requests addressed to this computer: a web page that points its own name at 127.0.0.1 is refused.
+        builder.Services.AddHostFiltering(options => options.AllowedHosts = ["127.0.0.1", "localhost"]);
+        builder.Services.AddMcpServer(options => options.ServerInfo = new() { Name = "PurpleStreamPDF", Version = AppVersion })
+            .WithHttpTransport(options => options.Stateless = true)
+            .WithTools(new AssistantMcpTools(this));
+        var server = builder.Build();
+        server.UseHostFiltering();
+        server.MapMcp("/mcp");
+        try
+        {
+            await server.StartAsync();
+            _assistantServer = server;
+            NoticeStatus.Text = $"AI assistants can connect at {AssistantAddress}";
+        }
+        catch (Exception exception)
+        {
+            await server.DisposeAsync();
+            NoticeStatus.Text = $"AI assistants can't connect: {exception.Message} (is PurpleStreamPDF open twice?)";
+        }
+    }
+
+    /// <summary>Runs an assistant's request on the window's thread, against the document on screen.</summary>
+    Task<T> OnAssistantRequest<T>(Func<DocumentTab, T> work) => Dispatcher.InvokeAsync(() =>
+        _doc?.Loaded != null ? work(_doc) : throw new McpException("No drawing is open in PurpleStreamPDF.")).Task;
+
+    /// <summary>The page index for an assistant's 1-based page number, or the page on screen for none.</summary>
+    int AssistantPageIndex(DocumentTab doc, int? page) =>
+        page is not { } number ? Math.Max(0, CurrentPageIndex)
+        : number >= 1 && number <= doc.Loaded.Pages.Count ? number - 1
+        : throw new McpException($"There is no page {number}: the drawing has {doc.Loaded.Pages.Count}.");
+
+    [McpServerToolType]
+    sealed class AssistantMcpTools(MainWindow window)
+    {
+        const string Positions = "Positions are page points as the page is shown: from its top-left corner, x to the right, y down, 72 to the inch.";
+
+        [McpServerTool(Name = "get_document", ReadOnly = true)]
+        [Description("The drawing open in PurpleStreamPDF: its file name, its pages (size in points, drawing scale where known), the page on screen, and whether markups can be added. " + Positions)]
+        public Task<object> GetDocument() => window.OnAssistantRequest(doc => (object)new
+        {
+            file = Path.GetFileName(doc.FilePath),
+            pageOnScreen = window.CurrentPageIndex + 1,
+            canAddMarkups = !doc.IsViewOnly && doc.ComparePdf == null,
+            whyNot = doc.Loaded.ViewOnlyReason ?? (doc.ComparePdf != null ? "The user is comparing revisions." : null),
+            pages = doc.Loaded.Pages.Select((page, pageIndex) => new
+            {
+                page = pageIndex + 1,
+                width = Math.Round(page.ViewWidth, 1),
+                height = Math.Round(page.ViewHeight, 1),
+                scale = doc.Loaded.MmPerPointByPage.TryGetValue(pageIndex, out double set) ? DrawingScale.Describe(set)
+                    : doc.FoundScaleByPage.GetValueOrDefault(pageIndex) is { } found ? DrawingScale.Describe(found) : null,
+            }),
+        });
+
+        [McpServerTool(Name = "get_page_image", ReadOnly = true)]
+        [Description("A PNG of a page, or of part of it to see detail, with its markups as they are now (unsaved ones too) or without them. " + Positions)]
+        public async Task<CallToolResult> GetPageImage(
+            [Description("Page number from 1; the page on screen if left out.")] int? page = null,
+            [Description("Left edge of the part to show, in page points; with top, right and bottom. Leave all four out for the whole page.")] double? left = null,
+            double? top = null, double? right = null, double? bottom = null,
+            [Description("Resolution, 72 = one pixel per point. Lowered so the image's longest side is at most 1568 pixels.")] double dpi = 100,
+            [Description("False for the drawing alone, without any markups.")] bool withMarkups = true)
+        {
+            var (pdf, pageIndex, area) = await window.OnAssistantRequest(doc =>
+            {
+                int pageIndex = window.AssistantPageIndex(doc, page);
+                var geometry = doc.Loaded.Pages[pageIndex];
+                var area = new ViewRect(left ?? 0, top ?? 0, right ?? geometry.ViewWidth, bottom ?? geometry.ViewHeight);
+                area = new(Math.Max(0, area.Left), Math.Max(0, area.Top), Math.Min(geometry.ViewWidth, area.Right), Math.Min(geometry.ViewHeight, area.Bottom));
+                if (area.Width < 1 || area.Height < 1) throw new McpException("That part is not on the page.");
+                // The page image leaves out markups not saved yet: draw from a copy with them, as printing does.
+                var pdf = withMarkups && !doc.IsViewOnly ? new PdfRenderer(MarkupFile.SaveToBytes(doc.Loaded)) : doc.Pdf;
+                return (pdf, pageIndex, area);
+            });
+            double scale = Math.Min(Math.Clamp(dpi, 10, 600) / 72, MaxAssistantImagePixels / Math.Max(area.Width, area.Height));
+            var png = await Task.Run(() =>
+            {
+                var pixelArea = new PixelArea((int)(area.Left * scale), (int)(area.Top * scale), Math.Max(1, (int)(area.Width * scale)), Math.Max(1, (int)(area.Height * scale)));
+                var (pixels, width, height) = pdf.Render(pageIndex, scale, includeAnnotations: withMarkups, area: pixelArea);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4)));
+                using var stream = new MemoryStream();
+                encoder.Save(stream);
+                return stream.ToArray();
+            });
+            return new CallToolResult
+            {
+                Content =
+                [
+                    ImageContentBlock.FromBytes(png, "image/png"),
+                    new TextContentBlock { Text = $"Page {pageIndex + 1}, from x {area.Left:0.#} to {area.Right:0.#} and y {area.Top:0.#} to {area.Bottom:0.#} points. " +
+                        $"One pixel is {1 / scale:0.###} points: page x = {area.Left:0.#} + pixel x * {1 / scale:0.###}, page y = {area.Top:0.#} + pixel y * {1 / scale:0.###}." },
+                ],
+            };
+        }
+
+        [McpServerTool(Name = "get_page_text", ReadOnly = true)]
+        [Description("Every line of text on a page, with its box, in reading order. Empty when the page's text is drawn as lines (then read it from get_page_image). " + Positions)]
+        public async Task<List<AssistantTools.TextHit>> GetPageText([Description("Page number from 1; the page on screen if left out.")] int? page = null)
+        {
+            var (pdf, pageIndex) = await window.OnAssistantRequest(doc => (doc.Pdf, window.AssistantPageIndex(doc, page)));
+            return await Task.Run(() => AssistantTools.Lines(pdf.GetText(pageIndex)));
+        }
+
+        [McpServerTool(Name = "find_text", ReadOnly = true)]
+        [Description("Where text is on the drawing: each match with one box per line it covers. Text drawn as lines can't be found: look at get_page_image instead. " + Positions)]
+        public async Task<object> FindText(
+            [Description("The text to find, or a .NET regular expression if regex is true, such as \\d+\\s*x\\s*\\d+\\s*x\\s*\\d+\\s*UB for universal beam sizes.")] string query,
+            bool regex = false,
+            bool matchCase = false,
+            [Description("Page number from 1; every page if left out.")] int? page = null)
+        {
+            var (pdf, pageIndexes) = await window.OnAssistantRequest(doc =>
+                (doc.Pdf, page == null ? Enumerable.Range(0, doc.Loaded.Pages.Count).ToList() : [window.AssistantPageIndex(doc, page)]));
+            try
+            {
+                return await Task.Run(() => pageIndexes
+                    .SelectMany(pageIndex => AssistantTools.FindText(pdf.GetText(pageIndex), query, regex, matchCase).Select(hit => new { page = pageIndex + 1, hit.Text, hit.Lines }))
+                    .Take(1000).ToList());
+            }
+            catch (ArgumentException exception) // a bad pattern
+            {
+                throw new McpException($"Bad regular expression: {exception.Message}");
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                throw new McpException("The regular expression took too long: make it simpler.");
+            }
+        }
+
+        [McpServerTool(Name = "add_markups", Destructive = false)]
+        [Description("Adds markups to a page, all as one step the user can undo. The file is not saved: the user saves it. Each markup has a type and points, each point [x, y] in page points: " +
+            "highlight and rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon; line: start and end; " +
+            "arrow: from and to, the head at \"to\"; pen: two or more points of a stroke; text: the top-left corner of the text and optionally a point for a leader arrow to point at. " +
+            "Optional: text (for text), color (#RRGGBB; red by default, yellow for highlights), lineWidth (points), fontSize (points, 12 by default), subject (what it means, such as \"UB\"). " +
+            "If any markup is wrong, none are added and the error says which. " + Positions)]
+        public Task<string> AddMarkups(
+            [Description("The markups to add.")] List<AssistantTools.MarkupSpec> markups,
+            [Description("Page number from 1; the page on screen if left out.")] int? page = null) => window.OnAssistantRequest(doc =>
+        {
+            if (doc.Loaded.ViewOnlyReason is { } reason) throw new McpException($"Markups can't be added: {reason}");
+            if (doc.ComparePdf != null) throw new McpException("Markups can't be added while the user is comparing revisions.");
+            int pageIndex = window.AssistantPageIndex(doc, page);
+            List<Markup> added;
+            try
+            {
+                added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], $"{Environment.UserName} (AI)");
+            }
+            catch (ArgumentException exception)
+            {
+                throw new McpException(exception.Message);
+            }
+            window.MarkupLayer.FinishTextEditing();
+            doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
+            window.CommitPages([pageIndex]);
+            window.NoticeStatus.Text = $"An AI assistant added {added.Count} markup{(added.Count == 1 ? "" : "s")} to page {pageIndex + 1}: Undo takes {(added.Count == 1 ? "it" : "them")} off";
+            return $"Added {added.Count} markup{(added.Count == 1 ? "" : "s")} to page {pageIndex + 1}.";
+        });
+    }
+}

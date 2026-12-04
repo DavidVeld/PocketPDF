@@ -2152,16 +2152,7 @@ public sealed partial class MarkupCanvas : Canvas
     void HighlightSelection()
     {
         if (_page == null || _pageText == null || _textSelection is not var (start, end)) return;
-        foreach (var line in _pageText.LineRects(start, end))
-        {
-            // Along the line's long side (text on rotated sheets runs up the screen), inset so the round ends stay on the text.
-            bool isAcross = line.Width >= line.Height;
-            double thickness = isAcross ? line.Height : line.Width;
-            double inset = Math.Min(thickness / 2, (isAcross ? line.Width : line.Height) / 2);
-            ViewPoint from = isAcross ? new(line.Left + inset, (line.Top + line.Bottom) / 2) : new((line.Left + line.Right) / 2, line.Top + inset);
-            ViewPoint to = isAcross ? new(line.Right - inset, from.Y) : new(from.X, line.Bottom - inset);
-            _markups.Add(new HighlightMarkup { Points = [_page.ToPdf(from), _page.ToPdf(to)], Thickness = thickness });
-        }
+        foreach (var line in _pageText.LineRects(start, end)) _markups.Add(AssistantTools.Highlight(line, _page));
         ClearTextSelection();
         MarkupsChanged?.Invoke();
         Redraw();
