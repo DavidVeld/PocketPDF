@@ -450,6 +450,22 @@ public sealed partial class MarkupCanvas : Canvas
         })));
     }
 
+    /// <summary>
+    /// Gives text a straight leader from one of its box points, a little way out from the box, with its grips showing so
+    /// its end can be dragged to what it points at.
+    /// </summary>
+    void AddLeader(TextMarkup text, int boxPoint)
+    {
+        var box = LabelGeometry.Frame(text, _page!);
+        var from = LabelGeometry.BoxPoints(box)[boxPoint];
+        double outX = Math.Sign(from.X - (box.Left + box.Right) / 2), outY = Math.Sign(from.Y - (box.Top + box.Bottom) / 2);
+        double reach = 40 / _screenUnitsPerPoint / Math.Max(1, Math.Sqrt(outX * outX + outY * outY));
+        (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (_page!.ToPdf(new ViewPoint(from.X + outX * reach, from.Y + outY * reach)), null, boxPoint, CurrentEnding);
+        _leaderEditing = text;
+        MarkupsChanged?.Invoke();
+        Redraw();
+    }
+
     /// <summary>Takes the leaders off the selected text, leaving their text boxes.</summary>
     public void RemoveLeaders() =>
         ChangeSelected(markup => markup is TextMarkup { ArrowTip: not null } text && Do(() => (text.ArrowTip, text.Knee) = (null, null)));
@@ -2168,11 +2184,25 @@ public sealed partial class MarkupCanvas : Canvas
         }
         if (Tool == MarkupTool.Select && SelectedSheet == null)
         {
-            if (TagOf(e.OriginalSource) is Markup clicked && !_selection.Contains(clicked)) Select([clicked]);
+            var source = TagOf(e.OriginalSource);
+            var click = ToViewPoint(e.GetPosition(this));
+            if (source is Markup clicked && !_selection.Contains(clicked)) Select([clicked]);
             if (SelectedMarkup == null) return;
             var properties = new MenuItem { Header = "Properties", InputGestureText = "Alt+Enter" };
             properties.Click += (_, _) => PropertiesRequested?.Invoke();
             var menu = new ContextMenu { Items = { properties }, PlacementTarget = this };
+            if (SelectedMarkup is TextMarkup { ArrowTip: null } bare) // from the box point clicked, or the one nearest the click
+            {
+                var addLeader = new MenuItem { Header = "Add leader" };
+                addLeader.Click += (_, _) => AddLeader(bare, LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(bare, _page!), click));
+                menu.Items.Add(addLeader);
+            }
+            else if (SelectedMarkup is TextMarkup { ArrowTip: not null } tagged && (source is Grip || OnLeader(tagged, click)))
+            {
+                var deleteLeader = new MenuItem { Header = "Delete leader" };
+                deleteLeader.Click += (_, _) => RemoveLeaders();
+                menu.Items.Add(deleteLeader);
+            }
             if (CanSaveToPalette?.Invoke(SelectedMarkup) == true)
             {
                 var save = new MenuItem { Header = "Save to tool palette…" };
