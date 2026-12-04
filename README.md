@@ -324,7 +324,8 @@ the boxes in the status bar, and Enter applies it.
   to give the text a leader to wherever you drop it (text with a leader is a tag). Click a leader to edit it: the
   box's eight points, the break point and the end show. A leader starts at one of the eight points (drag its start
   to another), and is straight until you drag the break point in its middle, which bends it there (Ctrl+click it to
-  straighten the leader again). Dragging the text, or lining it up with Align, moves the box and the break point:
+  straighten the leader again). Near level with or plumb over the leader's start or end, the break point snaps
+  square with it, shown by a dashed guide, so the legs run straight across and up; hold Ctrl to place it freely. Dragging the text, or lining it up with Align, moves the box and the break point:
   the end stays on what the leader points at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
   take the whole leader along. Remove leader (RL) takes it off again. The small grip just off the box's bottom-right
   corner resizes it, and the text wraps to the new width. Callouts work the same: click the leader for the text's

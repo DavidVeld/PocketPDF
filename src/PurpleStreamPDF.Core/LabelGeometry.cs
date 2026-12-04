@@ -38,6 +38,17 @@ public static class LabelGeometry
         BoxPoints(box).Select((corner, index) => (CloudGeometry.Distance(corner, point), index)).Min().index;
 
     /// <summary>A text's leader, from its box point through its break point (if bent) to its tip; empty without a leader.</summary>
+    /// <summary>
+    /// A leader's break point pulled level with or plumb over its start or tip when within <paramref name="reach"/> (the nearer
+    /// of the two on each axis), so its legs run square. Both at once land it on the corner of an L.
+    /// </summary>
+    public static ViewPoint SquaredKnee(ViewPoint at, ViewPoint start, ViewPoint tip, double reach)
+    {
+        static double Pull(double value, double a, double b, double reach) =>
+            Math.Abs(value - a) <= Math.Min(reach, Math.Abs(value - b)) ? a : Math.Abs(value - b) <= reach ? b : value;
+        return new(Pull(at.X, start.X, tip.X, reach), Pull(at.Y, start.Y, tip.Y, reach));
+    }
+
     public static ViewPoint[] Leader(TextMarkup text, PageGeometry page) => text.ArrowTip is { } tip
         ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
         : [];

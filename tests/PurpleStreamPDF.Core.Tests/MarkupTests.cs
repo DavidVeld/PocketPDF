@@ -34,6 +34,15 @@ public class MarkupTests
     }
 
     [Fact]
+    public void A_break_point_near_level_or_plumb_with_the_start_or_tip_squares_off_with_it()
+    {
+        ViewPoint start = new(100, 100), tip = new(300, 200);
+        Assert.Equal(new ViewPoint(180, 100), LabelGeometry.SquaredKnee(new(180, 104), start, tip, 5)); // level with the start
+        Assert.Equal(new ViewPoint(300, 100), LabelGeometry.SquaredKnee(new(297, 103), start, tip, 5)); // the corner of an L
+        Assert.Equal(new ViewPoint(180, 150), LabelGeometry.SquaredKnee(new(180, 150), start, tip, 5)); // out of reach: stays
+    }
+
+    [Fact]
     public void A_leader_starts_at_one_of_the_eight_points_of_its_box_and_bends_at_its_break_point()
     {
         var page = new PageGeometry(0, 0, 600, 800, 0);

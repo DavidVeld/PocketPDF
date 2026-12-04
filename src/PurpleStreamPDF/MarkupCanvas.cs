@@ -73,6 +73,7 @@ public sealed partial class MarkupCanvas : Canvas
     bool _isSelectingText;
     SnapIndex? _snaps;
     SnapPoint? _snapMarker; // what the cursor snaps to right now, shown as a small symbol
+    (ViewPoint From, ViewPoint To)[] _kneeGuides = []; // dashed lines from a leader's start or tip to the break point squared off with it
     readonly List<ViewPoint> _measurePoints = [];
     readonly List<MeasureMarkup> _measures = []; // the Measure tool's results: shown until Esc or another tool, never saved (CAD dimensions stay)
     // Picking points for the window: calibrating, and clipping or lining up a placed sheet.
@@ -922,6 +923,7 @@ public sealed partial class MarkupCanvas : Canvas
             else SelectInWindow(window, _windowToggles);
             Redraw();
         }
+        if (_kneeGuides.Length > 0) (_kneeGuides, _snapMarker) = ([], null);
         if (_dragMovedMarkup)
         {
             MarkupsChanged?.Invoke(); // once per drag, so a drag is one undo step
@@ -1088,9 +1090,7 @@ public sealed partial class MarkupCanvas : Canvas
                 cloud.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.TagBox(cloud, _page!), _mousePosition);
                 break;
             case CloudMarkup cloud when grip.Index - cloud.Vertices.Count == BreakGrip:
-                var tagLeader = LeaderOf(cloud);
-                var bend = _page!.ToPdf(tagLeader.Length == 3 ? tagLeader[1] : Middle(tagLeader[0], tagLeader[1]));
-                cloud.Knee = new(bend.X + deltaX, bend.Y + deltaY);
+                cloud.Knee = DraggedKnee(LeaderOf(cloud));
                 break;
             case CloudMarkup cloud:
                 cloud.Vertices[grip.Index] = new(cloud.Vertices[grip.Index].X + deltaX, cloud.Vertices[grip.Index].Y + deltaY);
@@ -1136,6 +1136,19 @@ public sealed partial class MarkupCanvas : Canvas
     const int BreakGrip = 8, TipGrip = 9, ResizeGrip = 10;
 
     /// <summary>
+    /// Where a dragged break point lands: under the mouse, or, near level with or plumb over the leader's start or tip, squared
+    /// off with it (shown by dashed guides and an X). Ctrl, or Snap off, leaves it under the mouse.
+    /// </summary>
+    PdfPoint DraggedKnee(ViewPoint[] leader)
+    {
+        var (start, tip) = (leader[0], leader[^1]);
+        var knee = SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? LabelGeometry.SquaredKnee(_mousePosition, start, tip, SnapRadius) : _mousePosition;
+        _kneeGuides = [.. new[] { start, tip }.Where(end => end.X == knee.X || end.Y == knee.Y).Select(end => (end, knee))];
+        _snapMarker = _kneeGuides.Length > 0 ? new SnapPoint(knee, SnapKind.Intersection) : null;
+        return _page!.ToPdf(knee);
+    }
+
+    /// <summary>
     /// A box point starts the leader there: dragged out of text without one it draws a leader to wherever it is dropped,
     /// and with one it moves the leader's start to the box point nearest the mouse. The break point bends the leader.
     /// </summary>
@@ -1154,9 +1167,7 @@ public sealed partial class MarkupCanvas : Canvas
                 text.LeaderStart = LabelGeometry.NearestBoxPoint(frame, _mousePosition);
                 break;
             case BreakGrip:
-                var leader = LabelGeometry.Leader(text, _page!);
-                var knee = _page!.ToPdf(leader.Length == 3 ? leader[1] : Middle(leader[0], leader[1]));
-                text.Knee = new(knee.X + deltaX, knee.Y + deltaY);
+                text.Knee = DraggedKnee(LabelGeometry.Leader(text, _page!));
                 break;
             case TipGrip:
                 text.ArrowTip = new(text.ArrowTip!.Value.X + deltaX, text.ArrowTip.Value.Y + deltaY);
@@ -2741,6 +2752,8 @@ public sealed partial class MarkupCanvas : Canvas
                 Children.Add(shape);
             }
         if (_snapMarker is { } marker) Children.Add(CreateSnapMarker(marker));
+        foreach (var (from, to) in _kneeGuides)
+            Children.Add(new Line { X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y, Stroke = SnapBrush, StrokeThickness = 1 / _screenUnitsPerPoint, StrokeDashArray = [4, 3] });
         if (_windowStart is { } windowStart)
         {
             var window = ViewRect.Around([windowStart, _mousePosition]);
