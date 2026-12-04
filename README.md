@@ -142,9 +142,10 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   this computer that speaks MCP (Claude, for one) can look at the open drawing and mark it up while you watch:
   ask it to "highlight every UB on this sheet" or "cloud the gridlines". It connects to
   `http://127.0.0.1:47823/mcp`; for Claude Code: `claude mcp add --transport http purplestream http://127.0.0.1:47823/mcp`.
-  It can read the page list and scales, see a page or part of one as an image, read and search the text, and add
-  highlights, rectangles, clouds, lines, arrows, pen strokes and text. Each request is one step Undo takes back,
-  markups it adds carry your name with "(AI)", and it never saves: you do. Only programs on this computer can connect.
+  It can read the page list and scales, see a page or part of one as an image, read and search the text, add
+  highlights, rectangles, clouds, lines, arrows, pen strokes and text, and list, change and delete the markups
+  already there (ask it to "list every Delete markup" or "turn the Comments blue"). Each request is one step Undo
+  takes back, markups it adds or changes carry your name with "(AI)", and it never saves: you do. Only programs on this computer can connect.
 - **Show me the tricks**: press F1 for a quick guided tour of the window.
 
 ## Tools
@@ -259,7 +260,7 @@ PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and ed
 ### Version
 
 The version is `0.x.y`, made at build time from the number of git commits since the versioning started: every
-commit is a new version, 0.0.1 up to 0.0.999, then 0.1.0. Nothing needs bumping by hand. It shows in the title
+commit is a new version. 0.0.98 was followed by 0.1.0, and each 0.x.999 by the next 0.x.0. Nothing needs bumping by hand. It shows in the title
 bar and under Help ▸ About. A build without git (from a downloaded zip) shows the .NET default, 1.0.0.
 
 At startup PurpleStreamPDF asks GitHub for the latest release and, when it is newer, offers to open its download page

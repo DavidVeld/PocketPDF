@@ -74,6 +74,70 @@ public class AssistantToolsTests
         Assert.Contains(message, exception.Message);
     }
 
+    static LoadedPdf TwoPages(params List<Markup>[] markups) =>
+        new([], [Page, Page], new() { [0] = markups[0], [1] = markups.Length > 1 ? markups[1] : [] });
+
+    [Fact]
+    public void Listing_gives_ids_types_and_points_in_the_order_add_markups_takes_them()
+    {
+        var added = AssistantTools.ToMarkups([new("arrow", [[10, 10], [50, 50]], Subject: "UB"), new("text", [[100, 100]], Text: "Note")], Page, "AI");
+        var loaded = TwoPages(added, [new MeasureMarkup { Points = [new(0, 0), new(10, 0)], Author = "dv" }]);
+
+        var all = AssistantTools.ListMarkups(loaded, pageIndex: null);
+        Assert.Equal(["arrow", "text", "measure"], all.Select(info => info.Type));
+        Assert.Equal([2], all.Where(info => info.Type == "measure").Select(info => info.Page));
+        Assert.Equal([[10.0, 10.0], [50.0, 50.0]], all[0].Points); // tail first, as added
+        Assert.True(all[1].Bounds.Right > 100); // the text's box, not just its corner
+        Assert.Equal(all[0].Id, AssistantTools.ListMarkups(loaded, 0).First().Id); // the same id each time
+
+        Assert.Equal(["arrow"], AssistantTools.ListMarkups(loaded, null, subject: "ub").Select(info => info.Type));
+        Assert.Equal(["measure"], AssistantTools.ListMarkups(loaded, null, author: "DV").Select(info => info.Type));
+        Assert.Equal(["text"], AssistantTools.ListMarkups(loaded, 0, type: "Text").Select(info => info.Type));
+    }
+
+    [Fact]
+    public void Changes_keep_the_id_and_are_stamped_with_who_made_them()
+    {
+        var loaded = TwoPages(AssistantTools.ToMarkups([new("text", [[100, 100]], Text: "Old"), new("rectangle", [[10, 10], [20, 20]])], Page, "AI"));
+        var ids = AssistantTools.ListMarkups(loaded, 0).Select(info => info.Id).ToList();
+
+        var pages = AssistantTools.UpdateMarkups(loaded,
+            [new(ids[0], Text: "New", Color: "#0000ff", FontSize: 20), new(ids[1], MoveBy: [5, 10])], "dv (AI)");
+
+        Assert.Equal([0], pages);
+        var text = Assert.IsType<TextMarkup>(loaded.MarkupsByPage[0][0]);
+        Assert.Equal(("New", "#0000FF", 20.0, "dv (AI)"), (text.Text, text.Color, text.FontSize, text.ModifiedBy));
+        Assert.Equal(new PdfPoint(15, 280), Assert.IsType<RectangleMarkup>(loaded.MarkupsByPage[0][1]).Corner1); // 10 down is 10 lower in PDF space
+        Assert.Equal(ids, AssistantTools.ListMarkups(loaded, 0).Select(info => info.Id));
+    }
+
+    [Fact]
+    public void A_bad_change_changes_nothing()
+    {
+        var loaded = TwoPages(AssistantTools.ToMarkups([new("text", [[100, 100]], Text: "Keep"), new("line", [[10, 10], [20, 20]])], Page, "AI"));
+        var ids = AssistantTools.ListMarkups(loaded, 0).Select(info => info.Id).ToList();
+
+        var exception = Assert.Throws<ArgumentException>(() => AssistantTools.UpdateMarkups(loaded, [new(ids[0], Text: "Gone"), new(ids[1], Text: "Lines have none")], "AI"));
+        Assert.Contains("only text and clouds", exception.Message);
+        Assert.Contains("off the page", Assert.Throws<ArgumentException>(() => AssistantTools.UpdateMarkups(loaded, [new(ids[1], MoveBy: [-50, 0])], "AI")).Message);
+        Assert.Equal("Keep", ((TextMarkup)loaded.MarkupsByPage[0][0]).Text);
+        Assert.Equal(new PdfPoint(10, 290), ((LineMarkup)loaded.MarkupsByPage[0][1]).Start);
+    }
+
+    [Fact]
+    public void Deleting_takes_the_markups_off_their_pages_and_an_unknown_id_deletes_nothing()
+    {
+        var loaded = TwoPages(AssistantTools.ToMarkups([new("line", [[1, 1], [2, 2]]), new("line", [[3, 3], [4, 4]])], Page, "AI"),
+            AssistantTools.ToMarkups([new("line", [[5, 5], [6, 6]])], Page, "AI"));
+        var ids = AssistantTools.ListMarkups(loaded, null).Select(info => info.Id).ToList();
+
+        Assert.Contains("no markup", Assert.Throws<ArgumentException>(() => AssistantTools.DeleteMarkups(loaded, [ids[0], "m0"])).Message);
+        Assert.Equal(3, loaded.MarkupsByPage.Values.Sum(markups => markups.Count));
+
+        Assert.Equal([0, 1], AssistantTools.DeleteMarkups(loaded, [ids[0], ids[2]]).Order());
+        Assert.Equal([ids[1]], AssistantTools.ListMarkups(loaded, null).Select(info => info.Id));
+    }
+
     [Fact]
     public void Points_off_the_page_and_bad_colours_are_refused()
     {

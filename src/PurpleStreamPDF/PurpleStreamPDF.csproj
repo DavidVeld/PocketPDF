@@ -29,9 +29,10 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
-  <!-- Version 0.x.y from the number of commits since 21f04cb: every commit is a new version, 0.0.1 to 0.0.999, then
-       0.1.0. Nothing to bump by hand, and nothing written back into the repository on build. Without git (a downloaded
-       zip) it stays at the SDK's 1.0.0. Check the rollover with dotnet build -p:BuildNumber=1000 (gives 0.1.0). -->
+  <!-- Version 0.x.y from the number of commits since 21f04cb: every commit is a new version. 0.0.1 to 0.0.98 counted
+       straight; commit 99 jumped to 0.1.0 (the count is moved on by 901), and from there 0.1.999 rolls over to 0.2.0.
+       Nothing to bump by hand, and nothing written back into the repository on build. Without git (a downloaded
+       zip) it stays at the SDK's 1.0.0. Check with dotnet build -p:BuildNumber=99 (gives 0.1.0) and 1099 (0.2.0). -->
   <Target Name="SetVersionFromGit" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo">
     <Exec Condition="'$(BuildNumber)' == ''" Command="git rev-list --count 21f04cb..HEAD" WorkingDirectory="$(MSBuildProjectDirectory)"
           ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
@@ -39,7 +40,8 @@
       <Output TaskParameter="ExitCode" PropertyName="GitExitCode" />
     </Exec>
     <PropertyGroup Condition="'$(GitExitCode)' == '0' Or ('$(GitExitCode)' == '' And '$(BuildNumber)' != '')">
-      <Version>0.$([System.Math]::Floor($([MSBuild]::Divide($(BuildNumber), 1000)))).$([MSBuild]::Modulo($(BuildNumber), 1000))</Version>
+      <VersionCount>$([MSBuild]::Add($(BuildNumber), 901))</VersionCount>
+      <Version>0.$([System.Math]::Floor($([MSBuild]::Divide($(VersionCount), 1000)))).$([MSBuild]::Modulo($(VersionCount), 1000))</Version>
     </PropertyGroup>
   </Target>
 

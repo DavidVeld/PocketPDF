@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Runtime.CompilerServices;
 
 namespace PurpleStreamPDF.Core;
 
@@ -159,6 +160,140 @@ public static class AssistantTools
 
     static double Check(double value, double min, double max, string name) =>
         double.IsFinite(value) && value >= min && value <= max ? value : throw new ArgumentException($"{name} must be from {min} to {max}.");
+
+    // ---- Reading and changing markups already on the page ----
+
+    // Ids live as long as the markup object: undo and redo put copies back, which get new ids.
+    static readonly ConditionalWeakTable<Markup, string> Ids = new();
+    static int _lastId;
+
+    /// <summary>The markup's id for an assistant ("m12"), the same for as long as the markup is.</summary>
+    public static string IdOf(Markup markup) => Ids.GetValue(markup, _ => $"m{Interlocked.Increment(ref _lastId)}");
+
+    /// <summary>A markup as an assistant sees it. Points are in the order add_markups takes them, for the types it knows.</summary>
+    public sealed record MarkupInfo(
+        string Id, int Page, string Type, string Color, string? Subject, string? Text,
+        string? Author, DateTime? Created, string? ModifiedBy, DateTime? Modified, Box Bounds, List<double[]> Points);
+
+    /// <summary>A change to a markup: only the values given change. MoveBy is [dx, dy] in page points, y down.</summary>
+    public sealed record MarkupChange(
+        string Id, string? Color = null, double? LineWidth = null, string? Subject = null, string? Text = null, double? FontSize = null, double[]? MoveBy = null);
+
+    /// <summary>The markups on one page, or every page, that match the filters (any left null matches all), in stacking order.</summary>
+    public static List<MarkupInfo> ListMarkups(LoadedPdf loaded, int? pageIndex, string? type = null, string? subject = null, string? author = null) =>
+        loaded.MarkupsByPage.Where(entry => pageIndex == null || entry.Key == pageIndex).OrderBy(entry => entry.Key)
+            .SelectMany(entry => entry.Value.Select(markup => Describe(markup, entry.Key, loaded.Pages[entry.Key])))
+            .Where(info => type == null || info.Type.Equals(type, StringComparison.OrdinalIgnoreCase))
+            .Where(info => subject == null || string.Equals(info.Subject, subject, StringComparison.OrdinalIgnoreCase))
+            .Where(info => author == null || (info.Author ?? "").Contains(author, StringComparison.OrdinalIgnoreCase)
+                || (info.ModifiedBy ?? "").Contains(author, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    static MarkupInfo Describe(Markup markup, int pageIndex, PageGeometry page)
+    {
+        var points = new List<ViewPoint>();
+        markup.Clone().Map(point => { points.Add(page.ToView(point)); return point; }); // every point of any kind of markup
+        if (markup is LineMarkup { Ending: LineEnding.Arrow }) points.Reverse(); // add_markups takes an arrow from its tail to its head
+        var bounds = markup switch
+        {
+            TextMarkup text => ViewRect.Around([.. points, .. LabelGeometry.Frame(text, page).Corners()]),
+            HighlightMarkup highlight => ViewRect.Around(points).Inflate(highlight.Thickness / 2),
+            _ => ViewRect.Around(points),
+        };
+        string type = markup switch
+        {
+            LineMarkup line => line.Ending == LineEnding.Arrow ? "arrow" : "line",
+            _ => char.ToLowerInvariant(markup.GetType().Name[0]) + markup.GetType().Name[1..^"Markup".Length], // measure, cadLine, placedSheet…
+        };
+        return new(IdOf(markup), pageIndex + 1, type, markup.Color, markup.Subject, markup switch { TextMarkup text => text.Text, CloudMarkup cloud => cloud.Text, _ => null },
+            markup.Author, markup.Created, markup.ModifiedBy, markup.Modified, Box.Of(bounds),
+            points.Select(point => new[] { Math.Round(point.X, 1), Math.Round(point.Y, 1) }).ToList());
+    }
+
+    /// <summary>
+    /// Makes the changes, stamped as made now by <paramref name="author"/>, and returns the pages changed. Throws
+    /// <see cref="ArgumentException"/>, saying what is wrong, if any change can't be made: then none are.
+    /// </summary>
+    public static List<int> UpdateMarkups(LoadedPdf loaded, IReadOnlyList<MarkupChange> changes, string author)
+    {
+        var found = Find(loaded, changes.Select(change => change.Id));
+        // Changed copies first, so a bad change leaves every markup as it was.
+        var changed = changes.Select((change, i) =>
+        {
+            var (pageIndex, index) = found[change.Id];
+            try
+            {
+                return (pageIndex, index, Changed(loaded.MarkupsByPage[pageIndex][index], change, loaded.Pages[pageIndex], author));
+            }
+            catch (ArgumentException exception)
+            {
+                throw new ArgumentException($"Change {i + 1} ({change.Id}): {exception.Message}");
+            }
+        }).ToList();
+        foreach (var (pageIndex, index, markup) in changed)
+        {
+            Ids.AddOrUpdate(markup, IdOf(loaded.MarkupsByPage[pageIndex][index])); // the copy keeps the id
+            loaded.MarkupsByPage[pageIndex][index] = markup;
+        }
+        return changed.Select(change => change.pageIndex).Distinct().ToList();
+    }
+
+    static Markup Changed(Markup original, MarkupChange change, PageGeometry page, string author)
+    {
+        var markup = original.Clone(); // still the same file annotation
+        if (change.Color != null) markup.Color = Regex.IsMatch(change.Color, "^#[0-9A-Fa-f]{6}$") ? change.Color.ToUpperInvariant() : throw new ArgumentException("color must be #RRGGBB.");
+        if (change.LineWidth is { } lineWidth) markup.LineWidth = Check(lineWidth, 0.1, 20, "lineWidth");
+        if (change.Subject != null) markup.Subject = change.Subject.Length == 0 ? null : change.Subject.Length <= 100 ? change.Subject : throw new ArgumentException("subject is longer than 100 characters.");
+        if (change.Text != null)
+        {
+            if (change.Text.Length > 2000) throw new ArgumentException("text is longer than 2000 characters.");
+            if (markup is TextMarkup text) text.Text = change.Text.Length > 0 ? change.Text : throw new ArgumentException("text can't be empty: delete the markup instead.");
+            else if (markup is CloudMarkup cloud) cloud.Text = change.Text;
+            else throw new ArgumentException("only text and clouds have text.");
+        }
+        if (change.FontSize is { } fontSize)
+        {
+            if (markup is TextMarkup text) text.FontSize = Check(fontSize, 2, 200, "fontSize");
+            else if (markup is CloudMarkup cloud) cloud.FontSize = Check(fontSize, 2, 200, "fontSize");
+            else throw new ArgumentException("only text and clouds have a font size.");
+        }
+        if (change.MoveBy != null)
+        {
+            if (change.MoveBy is not [var dx, var dy] || !double.IsFinite(dx) || !double.IsFinite(dy)) throw new ArgumentException("moveBy must be [dx, dy].");
+            markup.Map(point =>
+            {
+                var moved = page.ToView(point);
+                ToPoint([moved.X + dx, moved.Y + dy], page); // still on the page
+                return page.ToPdf(new ViewPoint(moved.X + dx, moved.Y + dy));
+            });
+        }
+        markup.ModifiedBy = author;
+        markup.Modified = DateTime.Now;
+        markup.StampedFingerprint = markup.Fingerprint(); // so saving keeps the assistant as the one who changed it
+        return markup;
+    }
+
+    /// <summary>Removes the markups and returns the pages they were on. Throws <see cref="ArgumentException"/> for an id not found: then none go.</summary>
+    public static List<int> DeleteMarkups(LoadedPdf loaded, IReadOnlyList<string> ids)
+    {
+        var found = Find(loaded, ids);
+        foreach (var (pageIndex, index) in found.Values.OrderByDescending(place => place.Index)) loaded.MarkupsByPage[pageIndex].RemoveAt(index);
+        return found.Values.Select(place => place.PageIndex).Distinct().ToList();
+    }
+
+    static Dictionary<string, (int PageIndex, int Index)> Find(LoadedPdf loaded, IEnumerable<string> ids)
+    {
+        var places = loaded.MarkupsByPage.SelectMany(entry => entry.Value.Select((markup, index) => (Id: IdOf(markup), Place: (entry.Key, index))))
+            .ToDictionary(entry => entry.Id, entry => entry.Place);
+        var found = new Dictionary<string, (int PageIndex, int Index)>();
+        foreach (string id in ids)
+        {
+            if (found.ContainsKey(id)) throw new ArgumentException($"{id} is asked for twice.");
+            found[id] = places.TryGetValue(id ?? "", out var place) ? place
+                : throw new ArgumentException($"There is no markup {id}: it was deleted, or the user undid or redid since it was listed. List the markups again.");
+        }
+        return found;
+    }
 
     /// <summary>A highlighter stroke over a box of text: along its long side (text on turned sheets runs up the page), inset so the round ends stay on it.</summary>
     public static HighlightMarkup Highlight(ViewRect line, PageGeometry page)

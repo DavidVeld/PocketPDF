@@ -177,25 +177,68 @@ public partial class MainWindow
             "If any markup is wrong, none are added and the error says which. " + Positions)]
         public Task<string> AddMarkups(
             [Description("The markups to add.")] List<AssistantTools.MarkupSpec> markups,
-            [Description("Page number from 1; the page on screen if left out.")] int? page = null) => window.OnAssistantRequest(doc =>
+            [Description("Page number from 1; the page on screen if left out.")] int? page = null) => EditMarkups(doc =>
         {
-            if (doc.Loaded.ViewOnlyReason is { } reason) throw new McpException($"Markups can't be added: {reason}");
-            if (doc.ComparePdf != null) throw new McpException("Markups can't be added while the user is comparing revisions.");
             int pageIndex = window.AssistantPageIndex(doc, page);
-            List<Markup> added;
+            var added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], Author);
+            doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
+            return ([pageIndex], $"added {Count(added.Count)} to page {pageIndex + 1}");
+        });
+
+        [McpServerTool(Name = "list_markups", ReadOnly = true)]
+        [Description("The markups on the drawing, the user's and other people's, in stacking order: id, page, type, colour, subject (what it means, such as \"Delete\" or \"Comment\"), text, " +
+            "who drew and last changed it and when, its bounds, and its points (in the order add_markups takes them, for the types it knows). " +
+            "Ids stay the same until the user undoes or redoes: then list again. At most 500 are returned. " + Positions)]
+        public Task<object> ListMarkups(
+            [Description("Page number from 1; every page if left out.")] int? page = null,
+            [Description("Only this type: highlight, rectangle, cloud, line, arrow, pen, text, measure, cadLine, cadCircle, cadDimension, cadHatch or placedSheet.")] string? type = null,
+            [Description("Only markups with this subject.")] string? subject = null,
+            [Description("Only markups drawn or last changed by someone whose name contains this.")] string? author = null) => window.OnAssistantRequest(doc =>
+        {
+            var markups = AssistantTools.ListMarkups(doc.Loaded, page == null ? null : window.AssistantPageIndex(doc, page), type, subject, author);
+            return (object)new { count = markups.Count, markups = markups.Take(500) };
+        });
+
+        [McpServerTool(Name = "update_markups", Destructive = true)]
+        [Description("Changes markups by id (from list_markups), all as one step the user can undo. Only the values given change: color (#RRGGBB), lineWidth (points), " +
+            "subject (empty to clear it), text and fontSize (text and clouds only), moveBy ([dx, dy] in page points, y down). " +
+            "To reshape a markup, delete it and add a new one. If any change is wrong, none are made and the error says which. " + Positions)]
+        public Task<string> UpdateMarkups([Description("The changes, one per markup.")] List<AssistantTools.MarkupChange> changes) => EditMarkups(doc =>
+        {
+            var pages = AssistantTools.UpdateMarkups(doc.Loaded, changes ?? [], Author);
+            return (pages, $"changed {Count(changes?.Count ?? 0)}");
+        });
+
+        [McpServerTool(Name = "delete_markups", Destructive = true)]
+        [Description("Deletes markups by id (from list_markups), all as one step the user can undo. If any id is not found, none are deleted.")]
+        public Task<string> DeleteMarkups([Description("The ids of the markups to delete.")] List<string> ids) => EditMarkups(doc =>
+        {
+            var pages = AssistantTools.DeleteMarkups(doc.Loaded, ids ?? []);
+            return (pages, $"deleted {Count(ids?.Count ?? 0)}");
+        });
+
+        static string Author => $"{Environment.UserName} (AI)";
+
+        static string Count(int count) => $"{count} markup{(count == 1 ? "" : "s")}";
+
+        /// <summary>Makes a change to the markups as one undo step, and tells the user in the status bar.</summary>
+        Task<string> EditMarkups(Func<DocumentTab, (List<int> Pages, string Done)> edit) => window.OnAssistantRequest(doc =>
+        {
+            if (doc.Loaded.ViewOnlyReason is { } reason) throw new McpException($"Markups can't be changed: {reason}");
+            if (doc.ComparePdf != null) throw new McpException("Markups can't be changed while the user is comparing revisions.");
+            window.MarkupLayer.FinishTextEditing();
+            (List<int> Pages, string Done) result;
             try
             {
-                added = AssistantTools.ToMarkups(markups ?? [], doc.Loaded.Pages[pageIndex], $"{Environment.UserName} (AI)");
+                result = edit(doc);
             }
             catch (ArgumentException exception)
             {
                 throw new McpException(exception.Message);
             }
-            window.MarkupLayer.FinishTextEditing();
-            doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
-            window.CommitPages([pageIndex]);
-            window.NoticeStatus.Text = $"An AI assistant added {added.Count} markup{(added.Count == 1 ? "" : "s")} to page {pageIndex + 1}: Undo takes {(added.Count == 1 ? "it" : "them")} off";
-            return $"Added {added.Count} markup{(added.Count == 1 ? "" : "s")} to page {pageIndex + 1}.";
+            window.CommitPages(result.Pages);
+            window.NoticeStatus.Text = $"An AI assistant {result.Done}: Undo takes it back";
+            return $"{char.ToUpperInvariant(result.Done[0])}{result.Done[1..]}.";
         });
     }
 }
