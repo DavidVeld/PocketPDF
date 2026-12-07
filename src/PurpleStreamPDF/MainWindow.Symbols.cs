@@ -53,7 +53,11 @@ public partial class MainWindow
             if (shown.Count == 0 && section.Files.Count == 0) continue; // every tile in it switched off in Settings
             var items = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             foreach (var group in shown) items.Children.Add(SymbolGroupTile(section.Title, group));
-            foreach (var file in section.Files) items.Children.Add(SymbolButton(file));
+            foreach (var file in section.Files)
+            {
+                if (file.Drawing is { Length: not null } or { Depth: not null }) _symbolLengthKeys[file.Path] = $@"{section.Title}\{file.Name}"; // a target's size, typed while placing
+                items.Children.Add(SymbolButton(file));
+            }
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
         }
     }
@@ -273,9 +277,10 @@ public partial class MainWindow
         if (!_symbolLengthKeys.TryGetValue(file.Path, out var key) || (drawing.Length, drawing.Depth) is (null, null)) return;
         _sizingSymbol = file;
         CadInputBar.Visibility = Visibility.Visible;
+        CadChainOptions.Visibility = Visibility.Collapsed;
         CadCircleSizeKind.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
-        CadInputLabel.Text = drawing.Length != null ? "Length" : "Depth";
+        CadInputLabel.Text = drawing.Length != null ? Capitalized(drawing.LengthName ?? "length") : "Depth";
         CadPickFirst.Visibility = Visibility.Visible;
         CadInputFirst.Text = FormatMm(drawing.Length is { } length ? _settings.SymbolLengths.GetValueOrDefault(key, length) : _settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value));
         bool both = drawing is { Length: not null, Depth: not null };
@@ -286,6 +291,8 @@ public partial class MainWindow
         _symbolSizeApplied = SymbolSizeTyped;
         MeasureStatus.Text = "Type a size, then press Enter or move the mouse: the symbol is redrawn at it";
     }
+
+    static string Capitalized(string word) => char.ToUpperInvariant(word[0]) + word[1..];
 
     /// <summary>The symbol size boxes as they read now, and as the symbol under the cursor was last drawn at.</summary>
     string SymbolSizeTyped => $"{CadInputFirst.Text}|{CadInputSecond.Text}";

@@ -30,14 +30,14 @@ sealed class SystemFontSource : IFontSource
         return text.BuildGeometry(new Point(x, baselineY - text.Baseline));
     }
 
-    /// <summary>All lines of a label, its top-left corner at (0, 0).</summary>
-    public static Geometry Letters(string family, string text, double fontSize, TextAlign align)
+    /// <summary>All lines of a label, its top-left corner at (0, 0); centred or right-aligned in <paramref name="alignWidth"/> if given.</summary>
+    public static Geometry Letters(string family, string text, double fontSize, TextAlign align, double? alignWidth = null)
     {
         var letters = new GeometryGroup { FillRule = FillRule.Nonzero };
         var lines = TextLayout.Lines(text);
         double baseline = new SystemFontSource().BaselinePerFontSize(family);
         for (int i = 0; i < lines.Length; i++)
-            letters.Children.Add(Letters(family, lines[i], fontSize, TextLayout.AlignOffset(text, lines[i], fontSize, family, align), (i * TextLayout.LineHeightPerFontSize + baseline) * fontSize));
+            letters.Children.Add(Letters(family, lines[i], fontSize, TextLayout.AlignOffset(text, lines[i], fontSize, family, align, alignWidth),(i * TextLayout.LineHeightPerFontSize + baseline) * fontSize));
         return letters;
     }
 

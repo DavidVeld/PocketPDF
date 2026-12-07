@@ -99,18 +99,51 @@ public class SymbolScriptTests
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => SymbolScript.Run(script, "S")).Message);
 
     [Theory]
-    [InlineData("Breakline", 0)]
-    [InlineData("Section", 1)]
-    [InlineData("Round target", 2)]
-    [InlineData("Square target", 2)]
-    [InlineData("Gridline", 0)]
-    public void The_shipped_annotation_symbols_are_paper_sized_and_placed_as_drawn(string file, int fills)
+    [InlineData("Breakline", 0, 0)]
+    [InlineData("Elevation", 1, 2)] // the pointer; its ref and drawing
+    [InlineData("Section", 2, 2)] // the pointer and the tail
+    [InlineData("Gridline", 0, 1)] // its grid ref
+    public void The_shipped_annotation_symbols_are_paper_sized_and_placed_as_drawn(string file, int fills, int texts)
     {
         var (name, drawing) = Assert.Single(SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", file + ".script")));
         Assert.Equal(file, name);
         Assert.True(drawing.Paper);
         Assert.Equal(fills, drawing.Polylines.Count(polyline => polyline.Filled && polyline.Closed));
+        Assert.Equal(texts, drawing.Texts.Count);
         Assert.Same(drawing, DxfPlacement.AsSymbol(drawing)); // no centre lines or hatch added
+    }
+
+    [Fact]
+    public void A_gridline_is_dash_dot_and_a_sections_cut_line_dashed()
+    {
+        static AreaLineStyle[] Styles(string file) =>
+            [.. Assert.Single(SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", file + ".script"))).Drawing.Polylines.Select(polyline => polyline.Style)];
+        Assert.Equal([AreaLineStyle.DashDot], Styles("Gridline"));
+        Assert.Equal([AreaLineStyle.Solid, AreaLineStyle.Solid, AreaLineStyle.Dashed, AreaLineStyle.Solid], Styles("Section")); // split, pointer, cut line, tail
+    }
+
+    [Theory]
+    [InlineData("Round target")]
+    [InlineData("Square target")]
+    public void A_target_is_drawn_its_size_across_at_the_sheets_scale(string file)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Symbols", file + ".script");
+        var (_, drawing) = Assert.Single(SymbolScript.Read(path, 250));
+        Assert.False(drawing.Paper);
+        Assert.Equal("size", drawing.LengthName);
+        Assert.Same(drawing, DxfPlacement.AsSymbol(drawing));
+        Assert.Equal(2, drawing.Polylines.Count(polyline => polyline.Filled));
+        var corners = drawing.Polylines.Where(polyline => !polyline.Filled && polyline.Closed).SelectMany(polyline => polyline.Points)
+            .Concat(drawing.Circles.Select(circle => new DxfPoint(circle.Radius, 0))).ToList();
+        Assert.Equal(125, corners.Max(point => point.X), 6); // 250 across
+    }
+
+    [Fact]
+    public void Dashed_dash_dot_and_text_lines()
+    {
+        var drawing = Assert.Single(SymbolScript.Run("dashdot\nmove 0 0\nline 1 0\nmove 0 1\nline 1 1\ndashed\nmove 0 2\nline 1 2\ntext 3 4 5", "S")).Drawing;
+        Assert.Equal([AreaLineStyle.DashDot, AreaLineStyle.Solid, AreaLineStyle.Dashed], drawing.Polylines.Select(polyline => polyline.Style));
+        Assert.Equal(new DxfTextSlot(new(3, 4), 5), Assert.Single(drawing.Texts));
     }
 
     [Fact]

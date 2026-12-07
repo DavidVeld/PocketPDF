@@ -401,7 +401,7 @@ public partial class MainWindow
         {
             if (!double.IsFinite(ratio) || ratio < 0.01 || ratio > 100000) throw new McpException("ratio must be from 0.01 to 100000.");
             int pageIndex = window.AssistantPageIndex(doc, page);
-            window.SetScale(DrawingScale.FromRatio(ratio), allPages, pageIndex, askAboutDimensions: false);
+            window.SetScale(DrawingScale.FromRatio(ratio), allPages, pageIndex);
             string done = $"set the scale to {DrawingScale.Describe(DrawingScale.FromRatio(ratio))} on {(allPages ? "every page" : $"page {pageIndex + 1}")}";
             window.NoticeStatus.Text = $"An AI assistant {done}";
             return $"{char.ToUpperInvariant(done[0])}{done[1..]}.";

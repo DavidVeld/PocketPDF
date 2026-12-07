@@ -93,11 +93,14 @@ public static class TextLayout
         return joined.ToString();
     }
 
-    /// <summary>How far a line of <paramref name="text"/> starts right of the text's left edge: 0, or all (right-aligned) or half (centred) of the room the widest line leaves it.</summary>
-    public static double AlignOffset(string text, string line, double fontSize, string? font, TextAlign align) => align switch
+    /// <summary>
+    /// How far a line of <paramref name="text"/> starts right of the text's left edge: 0, or all (right-aligned) or half (centred)
+    /// of the room the widest line leaves it, or a box <paramref name="width"/> wide if given (a dragged text box).
+    /// </summary>
+    public static double AlignOffset(string text, string line, double fontSize, string? font, TextAlign align, double? width = null) => align switch
     {
-        TextAlign.Right => Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font),
-        TextAlign.Center => (Measure(text, fontSize, font).Width - LineWidth(line, fontSize, font)) / 2,
+        TextAlign.Right => (width ?? Measure(text, fontSize, font).Width) - LineWidth(line, fontSize, font),
+        TextAlign.Center => ((width ?? Measure(text, fontSize, font).Width) - LineWidth(line, fontSize, font)) / 2,
         _ => 0,
     };
 

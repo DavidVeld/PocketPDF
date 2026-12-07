@@ -74,6 +74,7 @@ public partial class MainWindow : Window
             SpreadAcrossButton.IsEnabled = SpreadDownButton.IsEnabled = MarkupLayer.Selection.Count > 2;
             AlignWidthsButton.IsEnabled = MarkupLayer.Selection.Count(markup => markup is TextMarkup or CloudMarkup { TextPosition: not null }) > 1;
             RemoveLeaderButton.IsEnabled = MarkupLayer.Selection.Any(markup => markup is TextMarkup); // a leader may be dragged out while selected
+            MatchPropertiesButton.IsEnabled = MarkupLayer.Selection is [var only] && StyleMatch.CanMatch(only);
         };
         LoadShortcuts();
         _keyPause.Tick += OnShortcutPause;
@@ -418,6 +419,8 @@ public partial class MainWindow : Window
         SelectByTag(ShapePicker, tag => tag == _settings.AreaShape);
         SelectByTag(LineStylePicker, tag => tag == _settings.AreaOutline);
         SelectByTag(HatchPicker, tag => tag == _settings.HatchPattern);
+        (CadChainBox.IsChecked, CadChainFillBox.IsChecked) = (_settings.CadChain, _settings.CadChainFill);
+        (MarkupLayer.CadChain, MarkupLayer.CadChainFill) = (_settings.CadChain, _settings.CadChainFill);
         ShowTemplateButtons();
         UpdateToolPalette();
         ShowSymbols();
@@ -849,6 +852,8 @@ public partial class MainWindow : Window
 
     void OnCreateSimilar(object sender, RoutedEventArgs e) => CreateSimilar();
 
+    void OnMatchProperties(object sender, RoutedEventArgs e) => MarkupLayer.StartMatchProperties();
+
     /// <summary>
     /// Starts the tool that draws the (first) selected markup, with its colour, weight, line style, fill and shape picked, as
     /// a tool palette template of it would. A dimension's tool keeps the dimension style from Settings.
@@ -877,9 +882,9 @@ public partial class MainWindow : Window
     // ---- Scale --------------------------------------------------------------------------------
 
     void OnRescaleDashes(object sender, RoutedEventArgs e) =>
-        NoticeStatus.Text = MarkupLayer.RescaleDashes()
-            ? $"Dashed lines on this page refreshed to {DrawingScale.Describe(CurrentMmPerPoint)}"
-            : "Every dashed line on this page is already at this scale";
+        NoticeStatus.Text = MarkupLayer.RefreshToScale()
+            ? $"Dashed lines and dimensions on this page refreshed to {DrawingScale.Describe(CurrentMmPerPoint)}"
+            : "Every dashed line and dimension on this page is already at this scale";
 
     /// <summary>The page's scale: the one set (by the user, or saved with the file), else the one written on the sheet, else 1:1.</summary>
     double CurrentMmPerPoint =>
@@ -930,6 +935,7 @@ public partial class MainWindow : Window
         bool circle = tool == MarkupTool.CadCircle, offset = tool == MarkupTool.CadOffset;
         if (CadInputBar.IsKeyboardFocusWithin) Focus();
         CadInputBar.Visibility = line || rectangle || circle || offset ? Visibility.Visible : Visibility.Collapsed;
+        CadChainOptions.Visibility = tool == MarkupTool.CadLine ? Visibility.Visible : Visibility.Collapsed;
         CadCircleSizeKind.Visibility = circle ? Visibility.Visible : Visibility.Collapsed;
         CadInputLabel.Visibility = circle ? Visibility.Collapsed : Visibility.Visible;
         CadInputLabel.Text = line ? "Length" : rectangle ? "Width" : "Offset";
@@ -943,6 +949,8 @@ public partial class MainWindow : Window
         string typing = "or type a size in the status bar and press Enter (it goes towards the cursor)";
         MeasureStatus.Text = tool switch
         {
+            MarkupTool.CadLine when MarkupLayer.CadChain =>
+                $"Polyline: click its points, or type a length, then click or Enter. Shift: 0, 30, 45, 60, 90°…. Esc ends it at the last point; Enter or Space closes it{(MarkupLayer.CadChainFill ? " and fills it" : "")}",
             MarkupTool.CadLine => "Line: click the start, then the end. Or type a length, then click or Enter: it goes towards the cursor. Shift: 0, 30, 45, 60, 90°…",
             MarkupTool.CadPolyline => "Polyline: click its points, or type a length, then click or Enter. Shift: 0, 30, 45, 60, 90°…. Double-click or Enter ends it",
             MarkupTool.CadRectangle => "Rectangle: click a corner, then the opposite one. Or type the width, Enter or Tab, the height, then click or Enter: it goes towards the cursor. Shift: whole mm (to 1:20) or tens",
@@ -953,6 +961,14 @@ public partial class MainWindow : Window
             MarkupTool.CadDimension => "Dimension: click two points, then where the dimension line goes. Double-click one with the Select tool to type a new length: the shape it ends on changes to fit",
             _ => "",
         };
+    }
+
+    /// <summary>The line tool's Polyline and Fill boxes: kept for next time, and the hint follows them.</summary>
+    void OnCadChainChanged(object sender, RoutedEventArgs e)
+    {
+        (_settings.CadChain, _settings.CadChainFill) = (CadChainBox.IsChecked == true, CadChainFillBox.IsChecked == true);
+        (MarkupLayer.CadChain, MarkupLayer.CadChainFill) = (_settings.CadChain, _settings.CadChainFill);
+        if (MarkupLayer.Tool == MarkupTool.CadLine) ShowCadInput(MarkupTool.CadLine);
     }
 
     string OffsetHint() =>
@@ -1190,6 +1206,7 @@ public partial class MainWindow : Window
             return;
         }
         CadInputBar.Visibility = Visibility.Visible;
+        CadChainOptions.Visibility = Visibility.Collapsed;
         CadCircleSizeKind.Visibility = CadInputSecondLabel.Visibility = CadInputSecond.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
         CadInputLabel.Text = command == TransformCommand.Rotate ? "Angle °" : "Distance";
@@ -1249,9 +1266,12 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    /// <summary>
+    /// Sets the drawing scale. Dimensions and dashed lines keep the scale they were drawn at; the refresh button beside the
+    /// scale brings a page's up to it.
+    /// </summary>
     /// <param name="pageIndex">The sheet to set; null for the one on screen.</param>
-    /// <param name="askAboutDimensions">False keeps dimensions at the scale they were drawn at, without asking.</param>
-    void SetScale(double mmPerPoint, bool allSheets = false, int? pageIndex = null, bool askAboutDimensions = true)
+    void SetScale(double mmPerPoint, bool allSheets = false, int? pageIndex = null)
     {
         if (_doc == null || CurrentPageIndex < 0) return;
         List<int> pages = allSheets ? [.. Enumerable.Range(0, _doc.Loaded.Pages.Count)] : [pageIndex ?? CurrentPageIndex];
@@ -1260,15 +1280,6 @@ public partial class MainWindow : Window
         if (!IsViewOnly) _doc.ScaleChanged = true;
         UpdateTitle();
         ShowScale();
-        // Dimensions keep the scale they were drawn at, unless the user says to update them.
-        var dimensions = pages.SelectMany(index => _doc.Loaded.MarkupsByPage[index].OfType<CadDimensionMarkup>().Select(dimension => (pageIndex: index, dimension)))
-            .Where(item => Math.Abs(item.dimension.MmPerPoint / mmPerPoint - 1) > 1e-4).ToList(); // saved scales come back rounded
-        if (dimensions.Count == 0 || !askAboutDimensions || !CanEditMarkups || MessageBox.Show(this,
-                $"Update {(dimensions.Count == 1 ? "the dimension" : $"the {dimensions.Count} dimensions")} to the new scale?\n\n"
-                + "Yes: they show their length at the new scale. No: they keep their values, and only new dimensions use the new scale.",
-                "Update dims", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        foreach (var (_, dimension) in dimensions) dimension.MmPerPoint = mmPerPoint;
-        CommitPages(dimensions.Select(item => item.pageIndex));
     }
 
     void OnCalibrate(object sender, RoutedEventArgs e) => StartCalibration();
@@ -1400,6 +1411,11 @@ public partial class MainWindow : Window
             return;
         }
         if (_transformAfterSelect != null) (_transformAfterSelect, NoticeStatus.Text) = (null, "");
+        if (MarkupLayer.EscapeEndsPolyline)
+        {
+            MarkupLayer.HandleKey(Key.Escape); // the polyline ends at its last point; the line tool stays on for the next one
+            return;
+        }
         MarkupLayer.HandleKey(Key.Escape); // the drawing in progress, or else the selection
         if (MarkupLayer.Tool != MarkupTool.Select && SelectTool.IsEnabled) SelectTool.IsChecked = true; // OnToolChecked switches the tool
     }
@@ -2736,6 +2752,7 @@ public partial class MainWindow : Window
             PickFill(shape.FillColor);
             if (shape.FillColor != null) SelectByTag(HatchPicker, tag => tag == shape.FillPattern.ToString());
         }
+        if (FillOpacityOf(markup) is { } opacity) PickFillOpacity(opacity);
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
         if (markup is TextMarkup label) (label.Align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
@@ -2874,6 +2891,36 @@ public partial class MainWindow : Window
             return;
         }
         if (FillPicker.SelectedItem is FrameworkElement { Tag: string fill }) MarkupLayer.ApplyFill(fill == "None" ? null : fill);
+    }
+
+    void OnFillOpacityChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MarkupLayer != null && FillOpacityPicker.SelectedItem is FrameworkElement { Tag: string percent })
+            MarkupLayer.ApplyFillOpacity(double.Parse(percent, CultureInfo.InvariantCulture) / 100);
+    }
+
+    /// <summary>The opacity of a markup's fill or hatch, or null if it has none.</summary>
+    static double? FillOpacityOf(Markup markup) => markup switch
+    {
+        CadHatchMarkup hatch => hatch.FillOpacity,
+        IFillable { CanFill: true, FillColor: not null } shape => shape.FillOpacity,
+        _ => null,
+    };
+
+    static string Percent(double opacity) => Math.Round(opacity * 100).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Shows an opacity in its picker, adding it in order if the list lacks it (a markup's own).</summary>
+    void PickFillOpacity(double opacity)
+    {
+        string tag = Percent(opacity);
+        var items = FillOpacityPicker.Items.Cast<ComboBoxItem>().ToList();
+        var item = items.FirstOrDefault(listed => (string)listed.Tag == tag);
+        if (item == null)
+        {
+            item = new ComboBoxItem { Content = $"{tag}%", Tag = tag };
+            FillOpacityPicker.Items.Insert(items.Count(listed => double.Parse((string)listed.Tag, CultureInfo.InvariantCulture) > opacity * 100), item);
+        }
+        FillOpacityPicker.SelectedItem = item;
     }
 
     void OnHatchPatternChanged(object sender, SelectionChangedEventArgs e)

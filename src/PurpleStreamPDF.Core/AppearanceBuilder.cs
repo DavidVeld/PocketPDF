@@ -31,6 +31,24 @@ sealed class AppearanceBuilder
 
     public AppearanceBuilder Fill(string color) => Append($"{ColorComponents(color)} rg");
 
+    public const string FillStateName = "FillOpacity";
+    /// <summary>The opacity a <see cref="SeeThrough"/> fill asked for, for the stream's graphics state; null if none did.</summary>
+    public double? FillOpacity { get; private set; }
+
+    /// <summary>Draws what <paramref name="draw"/> adds at <paramref name="opacity"/> (0 to 1), or as is at 1. One opacity per appearance.</summary>
+    public AppearanceBuilder SeeThrough(double opacity, Action draw)
+    {
+        if (opacity >= 1)
+        {
+            draw();
+            return this;
+        }
+        FillOpacity = opacity;
+        Append($"q /{FillStateName} gs");
+        draw();
+        return Append("Q");
+    }
+
     public AppearanceBuilder Line(ViewPoint from, ViewPoint to) =>
         Append($"{Number(from.X)} {Number(from.Y)} m {Number(to.X)} {Number(to.Y)} l S");
 
@@ -134,21 +152,23 @@ sealed class AppearanceBuilder
 
     /// <summary>
     /// Writes text lines from a top-left corner, in Helvetica, or in <paramref name="font"/> as the outlines of its letters,
-    /// turned <paramref name="angleDegrees"/> clockwise about that corner. Right-aligned and centred lines line up with the widest one.
+    /// turned <paramref name="angleDegrees"/> clockwise about that corner. Right-aligned and centred lines line up with the widest one,
+    /// or in a box <paramref name="alignWidth"/> wide if given.
     /// </summary>
-    public AppearanceBuilder Text(ViewPoint topLeft, string text, double fontSize, string color, string? font = null, double angleDegrees = 0, TextAlign align = TextAlign.Left)
+    public AppearanceBuilder Text(ViewPoint topLeft, string text, double fontSize, string color, string? font = null, double angleDegrees = 0, TextAlign align = TextAlign.Left,
+        double? alignWidth = null)
     {
-        if (angleDegrees == 0) return UprightText(topLeft, text, fontSize, color, font, align);
+        if (angleDegrees == 0) return UprightText(topLeft, text, fontSize, color, font, align, alignWidth);
         double radians = angleDegrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
         var (x, y) = (topLeft.X, topLeft.Y);
         Append($"q {Number(cos)} {Number(sin)} {Number(-sin)} {Number(cos)} {Number(x - cos * x + sin * y)} {Number(y - sin * x - cos * y)} cm");
-        return UprightText(topLeft, text, fontSize, color, font, align).Append("Q");
+        return UprightText(topLeft, text, fontSize, color, font, align, alignWidth).Append("Q");
     }
 
-    AppearanceBuilder UprightText(ViewPoint topLeft, string text, double fontSize, string color, string? font, TextAlign align)
+    AppearanceBuilder UprightText(ViewPoint topLeft, string text, double fontSize, string color, string? font, TextAlign align, double? alignWidth)
     {
         var lines = TextLayout.Lines(text);
-        double LineLeft(string line) => topLeft.X + TextLayout.AlignOffset(text, line, fontSize, font, align);
+        double LineLeft(string line) => topLeft.X + TextLayout.AlignOffset(text, line, fontSize, font, align, alignWidth);
         if (TextLayout.SourceFor(font) is { } fonts)
         {
             bool any = false;

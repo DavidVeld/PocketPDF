@@ -101,6 +101,7 @@ static partial class AnnotationReader
         };
         if (markup == null) return null;
         if (markup is IFillable shape) ReadFill(annotation, shape);
+        if (markup is CadHatchMarkup hatch) hatch.FillOpacity = FillOpacityOf(annotation);
         markup.Color = ColorOf(annotation) ?? "#000000";
         markup.LineWidth = LineWidthOf(annotation);
         if (annotation.Elements.ContainsKey(AnnotationWriter.FontKey)) markup.Font = annotation.Elements.GetString(AnnotationWriter.FontKey); // a dimension's value
@@ -284,6 +285,9 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         return rectangle;
     }
 
+    static double FillOpacityOf(PdfDictionary annotation) =>
+        annotation.Elements.ContainsKey(AnnotationWriter.FillOpacityKey) ? Math.Clamp(annotation.Elements.GetReal(AnnotationWriter.FillOpacityKey), 0, 1) : 1;
+
     /// <summary>A solid fill from /IC, or a patterned one from <see cref="AnnotationWriter.FillKey"/>.</summary>
     static void ReadFill(PdfDictionary annotation, IFillable shape)
     {
@@ -293,6 +297,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             shape.FillPattern = Enum.Parse<HatchPattern>(fill.Elements.GetName("/Pattern").TrimStart('/'));
         }
         else shape.FillColor = HexOf(annotation.Elements.GetObject("/IC"));
+        shape.FillOpacity = FillOpacityOf(annotation);
 
         static string? HexOf(PdfItem? color) => color is PdfArray { Elements.Count: 3 } rgb
             ? ToHex(rgb.Elements.GetReal(0), rgb.Elements.GetReal(1), rgb.Elements.GetReal(2)) : null;

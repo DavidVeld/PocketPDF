@@ -28,6 +28,10 @@ public static class LabelGeometry
         return fit with { Right = Math.Max(fit.Right, topLeft.X + (text.BoxWidth ?? 0)), Bottom = Math.Max(fit.Bottom, topLeft.Y + (text.BoxHeight ?? 0)) };
     }
 
+    /// <summary>The width a dragged text box's lines are centred or right-aligned in, inside its padding; null for a box that fits the text, whose lines line up with the widest.</summary>
+    public static double? AlignWidth(TextMarkup text, PageGeometry page) =>
+        text.BoxWidth == null ? null : Frame(text, page).Width - 2 * TextInset(text.HasBorder, text.LineWidth);
+
     /// <summary>The eight points a leader can start at: the corners and side middles, clockwise from the top left.</summary>
     public static ViewPoint[] BoxPoints(ViewRect box)
     {

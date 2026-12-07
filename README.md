@@ -18,8 +18,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 
 - **Markups**: text, callouts, tags, clouds, pen, highlight, lines, rectangles and masks, in a choice of colour,
   line weight, line end and text size. Select, move, edit, copy and paste them, also between open documents.
-- **Fills**: any closed shape (rectangle, cloud or area, closed CAD polyline or circle) can be filled with a colour
-  as hatch, crosshatch or solid. *Company colours* in the fill picker swaps its colours for the company's material
+- **Fills**: any closed shape (rectangle, cloud or area, text box, closed CAD polyline or circle) can be
+  filled with a colour as hatch, crosshatch or solid, at an opacity of 100, 75, 50 or 25% so the drawing shows through;
+  CAD hatches take the opacity too, masks always stay solid. *Company colours* in the fill picker swaps its colours for the company's material
   colours (existing structure, concrete, steel, timber…), read from `company-colours.txt` in
   `%AppData%\PurpleStreamPDF` (written with the defaults the first time; one `#RRGGBB name` per line, edit it to change
   them). *Standard colours* swaps back. No fill and Custom… are always there.
@@ -37,7 +38,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   structure. Its white paper is see-through; set its opacity, draw it all in one colour, clip it to a rectangle, and
   line it up by clicking two grid crossings on it and the same two on the drawing. Ctrl+V pastes a copied image or
   PDF file the same way. It saves in the PDF, so other viewers show it too.
-- **CAD tools** (experimental, once the sheet has a scale): line, polyline, rectangle, circle, offset, trim,
+- **Match properties**: select a markup, then click others to give them its style: line to line (colour, weight, line
+  style, line end), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border).
+- **CAD tools** (experimental, once the sheet has a scale): line (or polyline), rectangle, circle, offset, trim,
   hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
@@ -72,7 +75,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   - *Placing a symbol*: it comes with a centre line each way through the centroid of its section (easy to snap to;
     the middle for a symmetric section) and its section hatched, as separate lines and a hatch you can delete. It is
     drawn in black, whatever colour is picked, in the line weight picked (its centre lines are always 0.25 pt, thinner
-    than any weight on offer), its hatch in the fill type picked.
+    than any weight on offer, and dash-dot like gridlines), its hatch in the fill type picked.
   - *Steel sections*: shipped in Symbols\Steel as one script per family (Steel\UB\UB.script), drawn with their root
     and corner radii, each placed by its centroid: angles are set out from the heel by their published cy and cz, and
     channels from the back of the web by c, both to 0.1 mm. The full UK ranges of
@@ -113,9 +116,14 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     of it past each side of the mask) and the Depth beside it how far the mask reaches below it (300). The insertion
     point is the middle of the zigzag; R turns it to blank out another side. Like the Mask tool, it only covers: what's
     under it is still in the file.
-  - *Drawing symbols*: the Symbols section has a break line, section mark, round target, square target and grid
-    line. They are drawn in mm on paper, so they come out the same size at any scale and need no sheet scale, and
-    they are placed as drawn, without centre lines or hatch. Add the section letter or grid name with a text markup.
+  - *Drawing symbols*: the Symbols section has a break line, elevation mark, section mark, grid line and round and
+    square targets, all placed as drawn, without centre lines or hatch. The break line, marks and grid line are drawn in
+    mm on paper, so they come out the same size at any scale and need no sheet scale. The grid line's line is dash-dot,
+    and once it is placed a text box opens in its bubble for the grid ref. The elevation mark is a split circle with a
+    pointer; the section mark adds a dashed cut line with a tail. Once either is placed, a text box opens in the top
+    half for its ref and then in the bottom half for the drawing it is on (Enter goes on; leave one empty to stop).
+    The targets are drawn their real size at the sheet's scale: the Size typed in the status bar while placing is how
+    far across they are in mm (100 to start with, remembered).
   - *Scripted symbols*: a .script file in a symbol folder draws its symbols from commands instead of stored lines:
     one `size` line per symbol with its numbers (`size 127x76x13 h=127 b=76 tw=4 tf=7.6 r=7.6`; `size UKB 610x178x82 …`
     names its own family instead of the file's), then `move x y`,
@@ -125,7 +133,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     the hatch and centre lines a section gets, and `nohatch` without just the hatch. A `linewidth 0.5` line places it with lines
     0.5 pt wide at most (thinner if a thinner weight is picked), as the fixings are. A `length 100` line gives the
     symbol a length `L` (100 unless another length was typed while placing it) to draw with, as the bolts do, a
-    `depth 300` line a depth `D` the same way, `mask` closes the line and fills and outlines it white, and
+    `depth 300` line a depth `D` the same way (`length 100 size` calls the length Size in the status bar),
+    `dashed` or `dashdot` makes the next line (from the next `move`) dashed or dash-dot, `text cx cy h` opens a text
+    box centred on cx,cy with letters h mm high once the symbol is placed, `mask` closes the line and fills and outlines it white, and
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
     this way.
   - *DXF*: File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
@@ -208,14 +218,13 @@ line between the points goes in the box as its length, and the command carries o
 
 | Tool | What it does |
 | --- | --- |
-| Line | A line from two clicks, or a typed length towards the cursor. |
-| Polyline | Several points; click the first one again to close it. |
+| Line | Clicks, or typed lengths towards the cursor. With **Polyline** ticked in the status bar (the default) it carries on from point to point: Esc ends it at the last point (open, and the line tool stays on for the next one; Esc again leaves it), Enter, Space or a click on the first point closes it. With **Fill** ticked a closed polyline is filled in the fill colour, type and opacity picked (the line colour while No fill is picked); one ended with Esc stays open, without a fill. Polyline unticked: two points make a line. |
 | Rectangle | Two corners, or a typed width and length. |
 | Circle | The centre, then a point on it, or a typed diameter or radius. |
 | Offset | Copies a CAD line or circle, or a line of the drawing itself (a dashed gridline whole), to one side at the typed distance. |
 | Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Trim and offset show a small square pick cursor. |
 | Hatch | Fills a region closed off by CAD lines, as hatch, crosshatch or solid, in the fill colour. |
-| Dimension | Two points, then where the dimension line goes: drawn as in CAD, with ticks and the length above, in the dimension style set in File ▸ Settings. Double-click it (Select tool) and type a new length: a shape both ends sit on stretches (a circle grows), a shape only the far end sits on moves, and dimensions on them follow. Changing the scale asks whether to update dimensions to it; No keeps their values, and new dimensions use the new scale. |
+| Dimension | Two points, then where the dimension line goes: drawn as in CAD, with ticks and the length above, in the dimension style set in File ▸ Settings. Double-click it (Select tool) and type a new length: a shape both ends sit on stretches (a circle grows), a shape only the far end sits on moves, and dimensions on them follow. Changing the scale leaves dimensions at the scale they were drawn at, and new dimensions use the new scale; the refresh button beside the scale brings a page's dimensions up to it. |
 | Join | Joins the selected CAD lines into one polyline with clean corners. |
 
 ### Style of new markups
@@ -229,12 +238,13 @@ its tool's.
 | --- | --- |
 | Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
-| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill type (hatch, crosshatch, solid) |
+| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25%), fill type (hatch, crosshatch, solid) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;
-the refresh button beside the scale in the status bar (Tools ▸ Refresh lines to scale) sizes every dashed line on the
-page for the current scale.
+the refresh button beside the scale in the status bar (Tools ▸ Refresh to scale) sizes every dashed line on the page
+for the current scale, and brings its dimensions up to it. Symbols' centre lines are dash-dot, sized for the scale
+they are placed at.
 
 ### Menus
 
@@ -243,14 +253,14 @@ page for the current scale.
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG and DXF, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
-| Modify | Select, Select text, Create similar; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
+| Modify | Select, Select text, Create similar, Match properties; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
-| Tools | Measure, Calibrate, Refresh lines to scale; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
+| Tools | Measure, Calibrate, Refresh to scale; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, About |
 
 The status bar has the page list switch, Snap and its settings, rotate page, page buttons, fit and zoom, the cursor position in
-real millimetres, the drawing scale (click it to pick or calibrate one) and the refresh lines button beside it.
+real millimetres, the drawing scale (click it to pick or calibrate one) and the refresh to scale button beside it.
 
 ## Build and run
 
@@ -293,7 +303,7 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | Letters | Does | Letters | Does |
 | --- | --- | --- | --- |
 | FF / FW | Bring to front / forward | BW / BB | Send backward / to back |
-| DL | CAD line | PL | CAD polyline |
+| DL | CAD line (and polyline) | MA | Match properties: click markups to give them the selected one's style; Esc, right-click or empty paper ends it |
 | DR | CAD rectangle | CI | CAD circle |
 | OF | CAD offset | TR | CAD trim |
 | HA | CAD hatch | DI | CAD dimension |
@@ -301,7 +311,7 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | ZF or ZE | Fit the page in the window | PP | Properties |
 | DE | Delete | SA | Select all |
 | SO | Snap on or off | TL | Line weights on or off |
-| CS | Create similar: the tool that draws the selected markup, in its style | RF | Refresh lines to scale |
+| CS | Create similar: the tool that draws the selected markup, in its style | RF | Refresh to scale (dashed lines and dimensions) |
 
 **Double-press Alt** to see every shortcut on its button (and the ones without a button in a list); any key or click
 hides them. Change them in **File ▸ Settings ▸ Shortcuts**, or in the text file `shortcuts.txt` next to the settings

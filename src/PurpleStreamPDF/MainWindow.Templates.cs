@@ -12,7 +12,7 @@ public partial class MainWindow
 {
     /// <summary>The style pickers a template remembers, by name.</summary>
     static readonly string[] TemplatePickers =
-        ["ColorPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "HatchPicker"];
+        ["ColorPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "FillOpacityPicker", "HatchPicker"];
 
     /// <summary>The template buttons on the tool bar and, in the same buttons, in the tool palette.</summary>
     void ShowTemplateButtons()
@@ -181,8 +181,7 @@ public partial class MainWindow
         RectangleMarkup => "RectangleTool",
         MeasureMarkup => "MeasureTool",
         CadLineMarkup { Closed: true, Points: [var a, var b, var c, var d] } when IsUpright(a, b, c, d) => "CadRectangleTool",
-        CadLineMarkup { Points.Count: 2 } => "CadLineTool",
-        CadLineMarkup => "CadPolylineTool",
+        CadLineMarkup => "CadLineTool", // a polyline too: the line tool draws them, its Polyline box ticked
         CadCircleMarkup => "CadCircleTool",
         CadHatchMarkup => "CadHatchTool",
         _ => null, // placed sheets; dimensions take their style from Settings
@@ -203,6 +202,7 @@ public partial class MainWindow
         if (markup is CloudMarkup area) styles["ShapePicker"] = area.Shape.ToString();
         if (markup is IFillable fillable) styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
         if (markup is CadHatchMarkup hatch) styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+        if (FillOpacityOf(markup) is { } opacity) styles["FillOpacityPicker"] = Percent(opacity);
         return styles;
     }
 

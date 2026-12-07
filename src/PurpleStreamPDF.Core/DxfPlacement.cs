@@ -20,18 +20,9 @@ public static class DxfPlacement
     public static List<CadMarkup> ToMarkups(DxfDrawing drawing, PageGeometry page, PdfPoint at, double mmPerPoint, int quarterTurns,
         string color, double lineWidth)
     {
-        var origin = page.ToView(at);
-        PdfPoint Place(DxfPoint point)
-        {
-            var (x, y) = (((quarterTurns % 4) + 4) % 4) switch
-            {
-                1 => (-point.Y, point.X),
-                2 => (-point.X, -point.Y),
-                3 => (point.Y, -point.X),
-                _ => (point.X, point.Y),
-            };
-            return page.ToPdf(new ViewPoint(origin.X + x / mmPerPoint, origin.Y - y / mmPerPoint)); // view y runs down
-        }
+        PdfPoint Place(DxfPoint point) => PlacePoint(point, page, at, mmPerPoint, quarterTurns);
+        // Dashes sized for the scale the line work is placed at; paper symbols' as on paper.
+        double? dashScale = mmPerPoint == DrawingScale.PaperMmPerPoint ? null : mmPerPoint;
         List<PdfPoint> Ring(List<DxfPoint> ring, bool anticlockwise)
         {
             var placed = ring.Select(Place).ToList();
@@ -46,6 +37,7 @@ public static class DxfPlacement
                 Points = [.. polyline.Points.Select(Place)], Closed = polyline.Closed,
                 FillColor = polyline.Mask ? MaskColor : polyline.Filled ? color : null, Color = polyline.Mask ? MaskColor : color,
                 LineWidth = polyline.CentreLine ? CentreLineWidth : lineWidth,
+                Style = polyline.CentreLine ? AreaLineStyle.DashDot : polyline.Style, DashMmPerPoint = dashScale, // centre lines dash-dot, as gridlines
             });
         foreach (var circle in drawing.Circles)
             markups.Add(new CadCircleMarkup { Center = Place(circle.Center), Radius = circle.Radius / mmPerPoint, Color = color, LineWidth = lineWidth });
@@ -63,6 +55,23 @@ public static class DxfPlacement
             });
         }
         return markups;
+    }
+
+    /// <summary>
+    /// Where a point of the drawing lands on the page, the drawing's 0,0 at <paramref name="at"/>, real millimetres turned into
+    /// points at <paramref name="mmPerPoint"/> and turned anticlockwise by <paramref name="quarterTurns"/> × 90°.
+    /// </summary>
+    public static PdfPoint PlacePoint(DxfPoint point, PageGeometry page, PdfPoint at, double mmPerPoint, int quarterTurns)
+    {
+        var origin = page.ToView(at);
+        var (x, y) = (((quarterTurns % 4) + 4) % 4) switch
+        {
+            1 => (-point.Y, point.X),
+            2 => (-point.X, -point.Y),
+            3 => (point.Y, -point.X),
+            _ => (point.X, point.Y),
+        };
+        return page.ToPdf(new ViewPoint(origin.X + x / mmPerPoint, origin.Y - y / mmPerPoint)); // view y runs down
     }
 
     /// <summary>
@@ -84,6 +93,7 @@ public static class DxfPlacement
         var symbol = new DxfDrawing { LineWidth = drawing.LineWidth };
         symbol.Polylines.AddRange(drawing.Polylines);
         symbol.Circles.AddRange(drawing.Circles);
+        symbol.Texts.AddRange(drawing.Texts);
 
         static List<PdfPoint> AsPdf(List<DxfPoint> ring) => ring.Select(p => new PdfPoint(p.X, p.Y)).ToList();
         var rings = drawing.Polylines.Where(polyline => polyline.Closed && polyline.Points.Count >= 3).Select(polyline => polyline.Points)

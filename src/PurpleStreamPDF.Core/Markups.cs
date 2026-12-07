@@ -119,6 +119,7 @@ public sealed class TextMarkup : Markup, IFillable
 {
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
+    public double FillOpacity { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [.. LabelGeometry.Frame(this, page).Corners().Select(page.ToPdf)];
 
     /// <summary>Top-left corner of the box as the user sees it.</summary>
@@ -304,6 +305,7 @@ public sealed class CloudMarkup : Markup, IFillable
 
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
+    public double FillOpacity { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [.. Outline(page).Select(page.ToPdf)];
 
     protected override void CopyLists() => Vertices = [.. Vertices];
@@ -364,6 +366,7 @@ public sealed class RectangleMarkup : Markup, IFillable
     /// <summary>Fill as "#RRGGBB", or null for none.</summary>
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
+    public double FillOpacity { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [Corner1, new(Corner2.X, Corner1.Y), Corner2, new(Corner1.X, Corner2.Y)];
     /// <summary>False for a mask: the corners are then the edge of the fill.</summary>
     public bool HasOutline { get; set; } = true;
@@ -384,6 +387,8 @@ public interface IFillable
     /// <summary>Fill as "#RRGGBB", or null for none.</summary>
     string? FillColor { get; set; }
     HatchPattern FillPattern { get; set; }
+    /// <summary>How solid the fill is, 0 to 1: under 1 the drawing shows through it.</summary>
+    double FillOpacity { get; set; }
     /// <summary>False for a shape that is open just now (an open CAD polyline).</summary>
     bool CanFill => true;
     /// <summary>The edge of the fill, in PDF points.</summary>

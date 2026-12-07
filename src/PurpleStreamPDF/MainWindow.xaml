@@ -213,6 +213,10 @@
                           ToolTip="Create similar: starts the tool that draws the selected markup, in its colour and style">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE710;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="M_atch properties" Tag="MatchPropertiesButton" Click="OnMatchProperties" IsEnabled="{Binding IsEnabled, ElementName=MatchPropertiesButton}"
+                          ToolTip="Match properties: click the markups to give them the selected one&apos;s style, line to line (colour, weight, line style, ending), fill to fill (colour, fill type, opacity), text to text (font, size). Click empty paper or press Esc to end">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE771;" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="M_ove" Tag="Move" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MoveButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7C2;" /></MenuItem.Icon>
                 </MenuItem>
@@ -309,7 +313,7 @@
                 <MenuItem Header="Cali_brate…" Click="OnCalibrate" IsEnabled="{Binding IsEnabled, ElementName=CalibrateButton}">
                     <MenuItem.Icon><Grid><TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" /><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-3" /></Grid></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Re_fresh lines to scale" Tag="RescaleDashesButton" Click="OnRescaleDashes" IsEnabled="{Binding IsEnabled, ElementName=RescaleDashesButton}"
+                <MenuItem Header="Re_fresh to scale" Tag="RescaleDashesButton" Click="OnRescaleDashes" IsEnabled="{Binding IsEnabled, ElementName=RescaleDashesButton}"
                           ToolTip="{Binding ToolTip, ElementName=RescaleDashesButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" /></MenuItem.Icon>
                 </MenuItem>
@@ -360,7 +364,7 @@
                 <MenuItem Header="_Line" Tag="CadLineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CadLineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CadLineTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadLine}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadLineEnds}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Polyline" Tag="CadPolylineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CadPolylineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CadPolylineTool}">
+                <MenuItem Header="_Polyline" Tag="CadPolylineTool" Visibility="Collapsed" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CadPolylineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CadPolylineTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadPolyline}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Rectangle" Tag="CadRectangleTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CadRectangleTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CadRectangleTool}">
@@ -558,6 +562,13 @@
                 <ComboBoxItem Content="Black fill" Tag="#000000" />
                 <ComboBoxItem x:Name="CustomFillItem" Content="Custom…" />
             </ComboBox>
+            <ComboBox x:Name="FillOpacityPicker" Width="70" SelectedIndex="0" SelectionChanged="OnFillOpacityChanged" Margin="4,0,0,0"
+                      ToolTip="Fill opacity: how solid fills and hatches are, so the drawing shows through. For new filled shapes, polygons and hatches, and changes the selected ones too. Masks stay solid">
+                <ComboBoxItem Content="100%" Tag="100" />
+                <ComboBoxItem Content="75%" Tag="75" />
+                <ComboBoxItem Content="50%" Tag="50" />
+                <ComboBoxItem Content="25%" Tag="25" />
+            </ComboBox>
             <ComboBox x:Name="HatchPicker" Width="148" SelectedIndex="0" SelectionChanged="OnHatchPatternChanged" Margin="4,0,0,0" ToolTip="Fill type: hatch lines, crosshatch or solid. For filled rectangles and the CAD hatch tool (which draws in the fill colour), and changes the selected closed shapes and hatches too. Remembered for next time">
                 <ComboBoxItem Tag="Lines">
                     <StackPanel Orientation="Horizontal">
@@ -662,6 +673,9 @@
             <Separator />
             <Button x:Name="RemoveLeaderButton" Click="OnRemoveLeaders" IsEnabled="False" ToolTip="Remove leaders: the selected text keeps its box and loses all its leaders; right-click a leader to delete just that one. To add one, drag out from any point of a selected text&apos;s box">
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" /><Path Style="{StaticResource IconLine}" Data="M11.5,11.5 L17.5,17.5 M17.5,11.5 L11.5,17.5" /></Grid>
+            </Button>
+            <Button x:Name="MatchPropertiesButton" Click="OnMatchProperties" IsEnabled="False" ToolTip="Match properties: click the markups to give them the selected one&apos;s style, line to line (colour, weight, line style, ending), fill to fill (colour, fill type, opacity), text to text (font, size). Click empty paper or press Esc to end">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE771;" />
             </Button>
         </ToolBar>
 
@@ -843,6 +857,13 @@
                             <TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" FontSize="12" />
                         </Button>
                         <TextBlock Text="mm" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        <StackPanel x:Name="CadChainOptions" Orientation="Horizontal" Visibility="Collapsed">
+                        <CheckBox x:Name="CadChainBox" Content="Polyline" IsChecked="True" Focusable="False" MinWidth="0" Margin="12,0,0,0" Click="OnCadChainChanged"
+                                  ToolTip="Polyline: the line carries on from point to point. Esc ends it at the last point, Enter or Space closes it. Unticked: two points make a line" />
+                        <CheckBox x:Name="CadChainFillBox" Content="Fill" Focusable="False" MinWidth="0" Margin="8,0,0,0" Click="OnCadChainChanged"
+                                  IsEnabled="{Binding IsChecked, ElementName=CadChainBox}"
+                                  ToolTip="Fill a polyline once it is closed (Enter, Space or a click on its first point), in the fill colour, type and opacity picked. One ended with Esc stays open, without a fill" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StatusBarItem>
@@ -852,7 +873,7 @@
             </StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right" Padding="0">
                 <Button x:Name="RescaleDashesButton" Click="OnRescaleDashes" Padding="5,1" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                        ToolTip="Refresh lines: size the dashes of every dashed and dash-dot line on this page for the current scale. Lines otherwise keep the scale they were drawn at">
+                        ToolTip="Refresh to scale: redraws the dashed and dash-dot lines and the dimensions on this page at the current scale. Otherwise they keep the scale they were drawn at">
                     <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="12" />
                 </Button>
             </StatusBarItem>
@@ -962,13 +983,14 @@
                 <TextBlock Text="CAD" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,4"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="Experimental CAD tools: on once the sheet has a scale" />
                 <RadioButton x:Name="CadLineTool" Tag="CadLine" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD line (experimental): click the start, then the end, or type its length and press Enter (it goes towards the cursor). Ctrl: horizontal or vertical (like F8). Esc cancels. For more points use the polyline. Needs the sheet's scale">
+                             ToolTip="CAD line (experimental): click its points, or type a length and press Enter (it goes towards the cursor). With Polyline ticked in the status bar it carries on: Esc ends it at the last point, Enter or Space closes it (and fills it, with Fill ticked). Unticked, two points make a line. Ctrl: horizontal or vertical (like F8). Needs the sheet's scale">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadLine}" />
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadLineEnds}" />
                     </Grid>
                 </RadioButton>
-                <RadioButton x:Name="CadPolylineTool" Tag="CadPolyline" Checked="OnToolChecked" IsEnabled="False"
+                <!-- Hidden for now: the line tool draws polylines with its Polyline box ticked. -->
+                <RadioButton x:Name="CadPolylineTool" Tag="CadPolyline" Visibility="Collapsed" Checked="OnToolChecked" IsEnabled="False"
                              ToolTip="CAD polyline (experimental): click its points, or type each length and press Enter; double-click, Enter or right-click ends it, a click on the first point closes it. Ctrl: horizontal or vertical. Esc cancels">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadPolyline}" />

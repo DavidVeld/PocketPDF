@@ -39,6 +39,8 @@ static class AnnotationWriter
 
     /// <summary>A patterned fill: its /Color and /Pattern. A solid fill is the standard /IC instead.</summary>
     internal const string FillKey = "/PocketPDFFill";
+    /// <summary>How solid a fill or hatch is, 0 to 1; left out when solid. The appearance draws it see-through.</summary>
+    internal const string FillOpacityKey = "/PocketPDFFillOpacity";
 
     /// <summary>A placed sheet: its /Source (a one-page PDF stream), /Size, /Corners, /Clip, /Opacity and whether it is /Tinted.</summary>
     internal const string SheetKey = "/PocketPDFSheet";
@@ -113,7 +115,7 @@ static class AnnotationWriter
                 var endings = leaders.SelectMany(leader =>
                     appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
                 if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
-                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
+                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
 
                 drawnArea = leaders.Count > 0 ? ViewRect.Around([.. box.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
@@ -369,9 +371,10 @@ static class AnnotationWriter
                 var boundary = hatch.Boundary.Select(page.ToView).ToList();
                 drawnArea = ViewRect.Around(boundary).Inflate(hatch.LineWidth);
                 annotation.Elements["/C"] = ColorArray(document, hatch.Color);
+                WriteFillOpacity(annotation, hatch.FillOpacity);
                 if (hatch.Pattern == HatchPattern.Solid)
                 {
-                    appearance.Fill(hatch.Color).FilledPolygon(boundary);
+                    appearance.SeeThrough(hatch.FillOpacity, () => appearance.Fill(hatch.Color).FilledPolygon(boundary));
                     annotation.Elements["/Subtype"] = new PdfName("/Polygon"); // viewers that redraw it from /Vertices still fill it (/IC)
                     annotation.Elements["/Vertices"] = Numbers(document, hatch.Boundary);
                     annotation.Elements["/IC"] = ColorArray(document, hatch.Color);
@@ -380,8 +383,11 @@ static class AnnotationWriter
                 else
                 {
                     var lines = CadGeometry.HatchStrokes(hatch);
-                    appearance.Stroke(hatch.Color, hatch.LineWidth);
-                    foreach (var (from, to) in lines) appearance.Line(page.ToView(from), page.ToView(to));
+                    appearance.SeeThrough(hatch.FillOpacity, () =>
+                    {
+                        appearance.Stroke(hatch.Color, hatch.LineWidth);
+                        foreach (var (from, to) in lines) appearance.Line(page.ToView(from), page.ToView(to));
+                    });
                     annotation.Elements["/Subtype"] = new PdfName("/Ink"); // viewers that redraw it from /InkList still get the hatch lines
                     annotation.Elements["/InkList"] = new PdfArray(document, lines.Select(line => (PdfItem)Numbers(document, [line.A, line.B])).ToArray());
                     annotation.Elements.Remove("/Vertices");
@@ -465,20 +471,31 @@ static class AnnotationWriter
     {
         annotation.Elements.Remove("/IC");
         annotation.Elements.Remove(FillKey);
+        WriteFillOpacity(annotation, shape.FillColor == null ? 1 : shape.FillOpacity);
         if (shape.FillColor is not { } color || !shape.CanFill) return;
         var outline = shape.FillOutline(page);
         if (shape.FillPattern == HatchPattern.Solid)
         {
-            appearance.Fill(color).FilledPolygon(outline.Select(page.ToView).ToList());
+            appearance.SeeThrough(shape.FillOpacity, () => appearance.Fill(color).FilledPolygon(outline.Select(page.ToView).ToList()));
             annotation.Elements["/IC"] = ColorArray(document, color);
             return;
         }
-        appearance.Stroke(color, IFillable.PatternLineWidth);
-        foreach (var (from, to) in CadGeometry.HatchStrokes(outline, shape.FillPattern)) appearance.Line(page.ToView(from), page.ToView(to));
+        appearance.SeeThrough(shape.FillOpacity, () =>
+        {
+            appearance.Stroke(color, IFillable.PatternLineWidth);
+            foreach (var (from, to) in CadGeometry.HatchStrokes(outline, shape.FillPattern)) appearance.Line(page.ToView(from), page.ToView(to));
+        });
         annotation.Elements[FillKey] = new PdfDictionary(document)
         {
             Elements = { ["/Color"] = ColorArray(document, color), ["/Pattern"] = new PdfName("/" + shape.FillPattern) },
         };
+    }
+
+    /// <summary>A fill's opacity in <see cref="FillOpacityKey"/>, left out when solid (1).</summary>
+    static void WriteFillOpacity(PdfDictionary annotation, double opacity)
+    {
+        if (opacity < 1) annotation.Elements[FillOpacityKey] = new PdfReal(opacity);
+        else annotation.Elements.Remove(FillOpacityKey);
     }
 
     static void SetFreeTextEntries(PdfDictionary annotation, string text, double fontSize, string color, string? font, PageGeometry page)
@@ -614,6 +631,11 @@ static class AnnotationWriter
                 },
             },
         };
+        if (appearance.FillOpacity is { } opacity)
+            form.Elements.GetDictionary("/Resources")!.Elements.GetDictionary("/ExtGState")!.Elements["/" + AppearanceBuilder.FillStateName] = new PdfDictionary(document)
+            {
+                Elements = { ["/CA"] = new PdfReal(opacity), ["/ca"] = new PdfReal(opacity) },
+            };
         if (sheetImage != null)
             form.Elements.GetDictionary("/Resources")!.Elements["/XObject"] = new PdfDictionary(document) { Elements = { ["/" + AppearanceBuilder.SheetImageName] = sheetImage.Reference } };
         form.CreateStream(appearance.ToBytes());

@@ -241,16 +241,47 @@ public sealed partial class MarkupCanvas : Canvas
         ShowSelectionCursor();
     }
 
-    /// <summary>Select tool with Shift held: + over a markup a click adds to the selection, - over one it takes out.</summary>
+    /// <summary>
+    /// Select tool: over a selected markup the move cross, as it can be dragged; with Shift held, + over a markup a click adds
+    /// to the selection, - over one it takes out.
+    /// </summary>
     void ShowSelectionCursor()
     {
-        if (Tool != MarkupTool.Select) return;
-        Cursor = Keyboard.Modifiers == ModifierKeys.Shift && SelectedSheet == null && Mouse.DirectlyOver is { } over && TagOf(over) is Markup markup
-            ? _selection.Contains(markup) ? RemoveFromSelectionCursor : AddToSelectionCursor
+        if (Tool != MarkupTool.Select || _matchSource != null) return; // matching keeps its own cursor
+        var markup = Mouse.DirectlyOver is { } over && SelectedSheet == null ? TagOf(over) as Markup : null;
+        Cursor = markup == null ? null
+            : Keyboard.Modifiers == ModifierKeys.Shift ? _selection.Contains(markup) ? RemoveFromSelectionCursor : AddToSelectionCursor
+            : _selection.Contains(markup) ? Cursors.SizeAll
             : null;
     }
 
     public void SelectAll() => Select(VisibleMarkups);
+
+    Markup? _matchSource; // while matching properties: the markup whose style a click puts on another
+
+    /// <summary>
+    /// Match properties: the selected markup's style goes onto each markup clicked next (line to line, fill to fill, text
+    /// to text; see <see cref="StyleMatch"/>), each an undo step. A click on empty paper, Esc or another tool ends it.
+    /// </summary>
+    public void StartMatchProperties()
+    {
+        if (SelectedMarkup is not { } source || !StyleMatch.CanMatch(source))
+        {
+            MeasureReadout?.Invoke("Match properties: select one markup first (Select tool), the one whose style to copy");
+            return;
+        }
+        _matchSource = source;
+        Cursor = Cursors.Pen;
+        MeasureReadout?.Invoke("Match properties: click the markups to give them this one's style. Click empty paper or press Esc to end");
+    }
+
+    void EndMatchProperties()
+    {
+        if (_matchSource == null) return;
+        _matchSource = null;
+        Cursor = null;
+        MeasureReadout?.Invoke("");
+    }
 
     /// <summary>Where the mouse is on the page, or null when it isn't over it.</summary>
     public ViewPoint? MousePosition => IsMouseOver ? _rawMousePosition : null;
@@ -265,6 +296,8 @@ public sealed partial class MarkupCanvas : Canvas
     public AreaLineStyle CurrentLineStyle { get; set; } = AreaLineStyle.Cloud;
     /// <summary>Fill of new rectangles and masks, or null for none.</summary>
     public string? CurrentFill { get; set; }
+    /// <summary>How solid new fills and hatches are, 0 to 1. A mask is always solid: it hides what is under it.</summary>
+    public double CurrentFillOpacity { get; set; } = 1;
     /// <summary>Font of new text, callouts, tags and measurements, or null for the default.</summary>
     public string? CurrentFont { get; set; }
     public TextAlign CurrentTextAlign { get; set; }
@@ -386,6 +419,18 @@ public sealed partial class MarkupCanvas : Canvas
                 if (shape.FillColor == null) shape.FillPattern = CurrentHatchPattern; // filling an empty shape takes the fill type picked too
                 shape.FillColor = fill;
             }),
+            _ => false,
+        });
+    }
+
+    /// <summary>Sets how solid new fills and hatches are (0 to 1), and the selected ones'. Masks stay solid.</summary>
+    public void ApplyFillOpacity(double opacity)
+    {
+        CurrentFillOpacity = opacity;
+        ChangeSelected(markup => markup switch
+        {
+            CadHatchMarkup hatch => hatch.FillOpacity != opacity && Do(() => hatch.FillOpacity = opacity),
+            IFillable { FillColor: not null } shape when !Redaction.IsMask(markup) => shape.FillOpacity != opacity && Do(() => shape.FillOpacity = opacity),
             _ => false,
         });
     }
@@ -604,8 +649,11 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>The page's scale for sizing new lines' dashes; null on a page without one (1:1), for dashes as on paper.</summary>
     double? DashScale => MmPerPoint == DrawingScale.PaperMmPerPoint ? null : MmPerPoint;
 
-    /// <summary>Sizes every line's dashes on this page for the page's current scale, in one undo step. False if none changed.</summary>
-    public bool RescaleDashes()
+    /// <summary>
+    /// Brings this page to its current scale, in one undo step: every dashed line's dashes sized for it, and every dimension
+    /// showing its length at it. False if nothing changed.
+    /// </summary>
+    public bool RefreshToScale()
     {
         var scale = DashScale;
         bool changed = false;
@@ -615,6 +663,7 @@ public sealed partial class MarkupCanvas : Canvas
                 // Solid lines would change nothing that shows, only their modified time.
                 LineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
                 CadLineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
+                CadDimensionMarkup dimension => Math.Abs(dimension.MmPerPoint / MmPerPoint - 1) > 1e-4 && Do(() => dimension.MmPerPoint = MmPerPoint), // saved scales come back rounded
                 _ => false,
             };
         if (!changed) return false;
@@ -645,6 +694,11 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>Handles Escape, Delete and F2, and Ctrl+A and Ctrl+C for page text. Returns true if the key was used.</summary>
     public bool HandleKey(Key key)
     {
+        if (key == Key.Escape && _matchSource != null)
+        {
+            EndMatchProperties();
+            return true;
+        }
         if (_lengthPicks != null)
         {
             if (key == Key.Escape) EndLengthPick(null);
@@ -677,7 +731,17 @@ public sealed partial class MarkupCanvas : Canvas
         }
         if (key == Key.Enter && _cadPoints.Count > 0)
         {
-            FinishCadLine();
+            FinishCadLine(closed: Chains); // Enter closes a polyline
+            return true;
+        }
+        if (key == Key.Space && Chains && _cadPoints.Count > 0)
+        {
+            FinishCadLine(closed: true);
+            return true;
+        }
+        if (key == Key.Escape && EscapeEndsPolyline)
+        {
+            FinishCadLine(); // at the last point clicked, open and unfilled
             return true;
         }
         if (key == Key.Escape && IsDrawing)
@@ -713,6 +777,16 @@ public sealed partial class MarkupCanvas : Canvas
         }
 
         var clickPosition = ToViewPoint(e.GetPosition(this));
+        if (_matchSource is { } matchSource)
+        {
+            if (TagOf(e.OriginalSource) is not Markup target) EndMatchProperties();
+            else if (StyleMatch.Apply(matchSource, target))
+            {
+                MarkupsChanged?.Invoke();
+                Redraw();
+            }
+            return;
+        }
         if (_lengthPicks is { } lengthPicks)
         {
             lengthPicks.Add(Snapped(clickPosition, lengthPicks.Count > 0 ? lengthPicks[0] : null));
@@ -751,7 +825,7 @@ public sealed partial class MarkupCanvas : Canvas
                 SelectOrEdit(TagOf(e.OriginalSource), clickPosition, e.ClickCount);
                 break;
 
-            case MarkupTool.CadLine when _cadPoints.Count > 0: // two points make the line; the polyline takes more
+            case MarkupTool.CadLine when _cadPoints.Count > 0 && !CadChain: // two points make the line; a polyline takes more
                 if (CloudGeometry.Distance(_cadPoints[0], snapped) >= 0.5) AddMarkup(new CadLineMarkup { Points = [_page.ToPdf(_cadPoints[0]), _page.ToPdf(snapped)] });
                 _cadPoints.Clear();
                 break;
@@ -761,11 +835,11 @@ public sealed partial class MarkupCanvas : Canvas
                 _cadPoints.Clear();
                 break;
 
-            case MarkupTool.CadPolyline when e.ClickCount == 2:
+            case MarkupTool.CadLine or MarkupTool.CadPolyline when Chains && e.ClickCount == 2:
                 FinishCadLine(); // the first click of the double-click already added the last point
                 break;
 
-            case MarkupTool.CadPolyline when _cadPoints.Count >= 3 && CloudGeometry.Distance(snapped, _cadPoints[0]) <= SnapRadius:
+            case MarkupTool.CadLine or MarkupTool.CadPolyline when Chains && _cadPoints.Count >= 3 && CloudGeometry.Distance(snapped, _cadPoints[0]) <= SnapRadius:
                 FinishCadLine(closed: true); // back on the first point: closed
                 break;
 
@@ -1595,6 +1669,8 @@ public sealed partial class MarkupCanvas : Canvas
             cadLine.DashMmPerPoint = DashScale; // its dashes keep the scale it was drawn at, until Refresh lines
             if (Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle) cadLine.Style = lineStyle; // an offset copy keeps its own
         }
+        if (markup is CadHatchMarkup newHatch) newHatch.FillOpacity = CurrentFillOpacity;
+        else if (markup is IFillable { FillColor: not null } filled && !Redaction.IsMask(markup)) filled.FillOpacity = CurrentFillOpacity;
         markup.Subject = CurrentSubject;
         markup.StampNew();
         _markups.Add(markup);
@@ -1614,6 +1690,7 @@ public sealed partial class MarkupCanvas : Canvas
         (_typedFirstMm, _typedSecondMm) = (null, null);
         _offsetSource = null;
         _snapMarker = null;
+        EndMatchProperties();
         CancelPicking();
     }
 
@@ -1696,7 +1773,12 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     public void StartPlacing(DxfDrawing drawing, string? color = null)
     {
-        StartPicking(1, PickPreview.LineWork, points => AddLineWork(LineWorkAt(_placing ?? drawing, points[0], _placingTurns, color)));
+        StartPicking(1, PickPreview.LineWork, points =>
+        {
+            var (placed, turns) = (_placing ?? drawing, _placingTurns);
+            AddLineWork(LineWorkAt(placed, points[0], turns, color));
+            TypeSymbolTexts(placed, points[0], turns, color);
+        });
         (_placing, _placingTurns, _placingColor) = (drawing, 0, color); // after StartPicking, which drops whatever was being drawn
         RedrawOverlay();
     }
@@ -1742,6 +1824,37 @@ public sealed partial class MarkupCanvas : Canvas
         if (_page == null) return;
         CancelDrawing();
         AddLineWork(LineWorkAt(drawing, at, 0, color));
+        TypeSymbolTexts(drawing, at, 0, color);
+    }
+
+    /// <summary>
+    /// A placed symbol's text boxes (a grid bubble's grid ref, a section mark's two), typed one after the other, each centred
+    /// on its spot and upright however the symbol turned. Enter (or Esc, or a click away) keeps the text and goes on to the next; one left empty ends it there.
+    /// </summary>
+    void TypeSymbolTexts(DxfDrawing drawing, ViewPoint at, int quarterTurns, string? color, int index = 0)
+    {
+        if (_page == null || index >= drawing.Texts.Count) return;
+        var (center, height) = drawing.Texts[index];
+        double mmPerPoint = drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint;
+        var middle = _page.ToView(DxfPlacement.PlacePoint(center, _page, _page.ToPdf(at), mmPerPoint, quarterTurns));
+        double fontSize = height / mmPerPoint, lineHeight = fontSize * TextLayout.LineHeightPerFontSize;
+        double width = 4 * fontSize; // room for a few letters each side of the middle, which the text is centred on
+        var topLeft = new ViewPoint(middle.X - width / 2, middle.Y - lineHeight / 2);
+        var label = new TextMarkup
+        {
+            TextPosition = _page.ToPdf(topLeft), FontSize = fontSize, Color = color ?? CurrentColor, Font = CurrentFont,
+            Align = TextAlign.Center, BoxWidth = width, BoxHeight = lineHeight,
+        };
+        OpenTextEditor(topLeft, fontSize, label.Color, label.Font, "", text =>
+        {
+            if (text.Length == 0) return;
+            label.Text = text;
+            label.StampNew();
+            _markups.Add(label);
+            MarkupsChanged?.Invoke();
+            Dispatcher.BeginInvoke(() => TypeSymbolTexts(drawing, at, quarterTurns, color, index + 1)); // after this editor has gone
+        }, preview: label, singleLine: true);
+        if (_textEditor != null) (_textEditor.Width, _textEditor.TextAlignment) = (width + 2 * TextBoxTextMargin, TextAlignment.Center); // the caret where the letters go
     }
 
     void AddLineWork(List<CadMarkup> placed)
@@ -1959,13 +2072,32 @@ public sealed partial class MarkupCanvas : Canvas
 
     // ---- CAD tools ----------------------------------------------------------------------------
 
-    /// <summary>Ends a CAD line chain, or adds the polyline drawn so far (two points or more).</summary>
+    /// <summary>The line tool's Polyline box: the line carries on from point to point until Esc (open) or Enter (closed).</summary>
+    public bool CadChain { get; set; } = true;
+    /// <summary>The line tool's Fill box: a polyline closed with Enter, Space or a click on its first point is filled.</summary>
+    public bool CadChainFill { get; set; }
+
+    /// <summary>The tool draws a polyline: the polyline tool, or the line tool with its Polyline box ticked.</summary>
+    bool Chains => Tool == MarkupTool.CadPolyline || Tool == MarkupTool.CadLine && CadChain;
+
+    /// <summary>Esc now ends a polyline at its last point, rather than dropping what is drawn.</summary>
+    public bool EscapeEndsPolyline => Chains && _cadPoints.Count >= 2;
+
+    /// <summary>
+    /// Ends a polyline: adds what is drawn so far, open (two points or more), or closed (three or more) and then filled
+    /// in the fill picked if the Fill box is ticked ("No fill" picked: in the line colour). Too few points: nothing.
+    /// </summary>
     void FinishCadLine(bool closed = false)
     {
         var points = _cadPoints.ToList();
         _cadPoints.Clear();
-        if (Tool == MarkupTool.CadPolyline && points.Count >= (closed ? 3 : 2))
-            AddMarkup(new CadLineMarkup { Points = points.Select(_page!.ToPdf).ToList(), Closed = closed });
+        closed &= points.Count >= 3; // two points closed would be a line drawn twice: it stays open
+        if (Chains && points.Count >= 2)
+            AddMarkup(new CadLineMarkup
+            {
+                Points = points.Select(_page!.ToPdf).ToList(), Closed = closed,
+                FillColor = closed && CadChainFill ? CurrentFill ?? CurrentColor : null, FillPattern = CurrentHatchPattern,
+            });
         Redraw();
     }
 
@@ -1983,7 +2115,7 @@ public sealed partial class MarkupCanvas : Canvas
         {
             case MarkupTool.CadLine or MarkupTool.CadPolyline:
                 var end = NextCadLinePoint(from, toward, firstMm);
-                if (Tool == MarkupTool.CadPolyline) _cadPoints.Add(end);
+                if (Chains) _cadPoints.Add(end);
                 else
                 {
                     AddMarkup(new CadLineMarkup { Points = [_page.ToPdf(from), _page.ToPdf(end)] });
@@ -2314,6 +2446,12 @@ public sealed partial class MarkupCanvas : Canvas
 
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     {
+        if (_matchSource != null)
+        {
+            EndMatchProperties(); // right-click ends matching, as Esc does
+            e.Handled = true;
+            return;
+        }
         if (_cadPoints.Count > 0 && Tool is MarkupTool.CadLine or MarkupTool.CadPolyline)
         {
             FinishCadLine(); // right-click ends the line
@@ -2340,6 +2478,12 @@ public sealed partial class MarkupCanvas : Canvas
                     else AddLeader(labelled, LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(labelled, _page!), click));
                 };
                 menu.Items.Add(item);
+            }
+            if (_selection.Count == 1 && StyleMatch.CanMatch(SelectedMarkup))
+            {
+                var match = new MenuItem { Header = "Match properties" };
+                match.Click += (_, _) => StartMatchProperties();
+                menu.Items.Add(match);
             }
             if (CanSaveToPalette?.Invoke(SelectedMarkup) == true)
             {
@@ -2739,9 +2883,14 @@ public sealed partial class MarkupCanvas : Canvas
             var fillBrush = BrushFromHex(fillColor);
             var fillArea = CreateOutline(fillOutline.Select(_page!.ToView).ToList(), AreaLineStyle.None, fillBrush, 0);
             fillArea.Fill = filled.FillPattern == HatchPattern.Solid ? fillBrush : Brushes.Transparent;
+            fillArea.Opacity = filled.FillOpacity; // still clickable: opacity doesn't change hit testing
             yield return fillArea;
             if (filled.FillPattern != HatchPattern.Solid)
-                yield return CreateHatchLines(CadGeometry.HatchStrokes(fillOutline, filled.FillPattern), fillBrush, IFillable.PatternLineWidth);
+            {
+                var hatchLines = CreateHatchLines(CadGeometry.HatchStrokes(fillOutline, filled.FillPattern), fillBrush, IFillable.PatternLineWidth);
+                hatchLines.Opacity = filled.FillOpacity;
+                yield return hatchLines;
+            }
         }
         switch (markup)
         {
@@ -2749,7 +2898,7 @@ public sealed partial class MarkupCanvas : Canvas
                 var frame = LabelGeometry.Frame(text, _page!);
                 foreach (var leader in LabelGeometry.Leaders(text, _page!))
                     foreach (var shape in CreateLeader(leader[0], leader[^1], text.Ending, brush, text.LineWidth, leader.Length == 3 ? leader[1] : null)) yield return shape;
-                yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame);
+                yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame, LabelGeometry.AlignWidth(text, _page!));
                 break;
 
             case CloudMarkup cloud:
@@ -2848,11 +2997,14 @@ public sealed partial class MarkupCanvas : Canvas
             case CadHatchMarkup { Pattern: HatchPattern.Solid } solid:
                 var fill = CreateOutline(solid.Boundary.Select(_page!.ToView).ToList(), AreaLineStyle.None, brush, 0);
                 fill.Fill = brush;
+                fill.Opacity = solid.FillOpacity;
                 yield return fill;
                 break;
 
             case CadHatchMarkup hatch:
-                yield return CreateHatchLines(CadGeometry.HatchStrokes(hatch), brush, hatch.LineWidth);
+                var lines = CreateHatchLines(CadGeometry.HatchStrokes(hatch), brush, hatch.LineWidth);
+                lines.Opacity = hatch.FillOpacity;
+                yield return lines;
                 yield return CreateOutline(hatch.Boundary.Select(_page!.ToView).ToList(), AreaLineStyle.None, brush, 0); // clickable inside
                 break;
         }
@@ -3000,7 +3152,7 @@ public sealed partial class MarkupCanvas : Canvas
             var mouse = line ? NextCadLinePoint(_cadPoints[^1], _mousePosition, _typedFirstMm) : OppositeCorner(origin, _mousePosition);
             List<ViewPoint> points = Tool switch
             {
-                MarkupTool.CadLine => [origin, mouse],
+                MarkupTool.CadLine when !CadChain => [origin, mouse],
                 MarkupTool.CadRectangle => [origin, new(mouse.X, origin.Y), mouse, new(origin.X, mouse.Y), origin],
                 _ => [.. _cadPoints, mouse],
             };
@@ -3081,11 +3233,13 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>A label: its text in a box that fits it, or in <paramref name="frame"/> if given (the text stays at its top left).</summary>
-    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left, ViewRect? frame = null)
+    static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left, ViewRect? frame = null,
+        double? alignWidth = null)
     {
         var box = frame ?? LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
-        var content = LabelText(text, fontSize, brush, font, align);
-        content.HorizontalAlignment = HorizontalAlignment.Left; // lines up on its widest line, as in the file, not on a wider box
+        var content = LabelText(text, fontSize, brush, font, align, alignWidth);
+        content.HorizontalAlignment = HorizontalAlignment.Left; // lines up on its widest line (or in a dragged box), as in the file, not on a wider box
+        if (alignWidth is { } width && content is TextBlock) content.Width = width;
         content.VerticalAlignment = VerticalAlignment.Top;
         double borderWidth = hasBorder ? lineWidth : 0;
         var label = new Border
@@ -3108,7 +3262,7 @@ public sealed partial class MarkupCanvas : Canvas
     /// A label's text: Arial as a text block, any other font as the outlines of its letters, the same ones the saved
     /// file fills, so the two match.
     /// </summary>
-    static FrameworkElement LabelText(string text, double fontSize, Brush brush, string? font, TextAlign align = TextAlign.Left) => font == null
+    static FrameworkElement LabelText(string text, double fontSize, Brush brush, string? font, TextAlign align = TextAlign.Left, double? alignWidth = null) => font == null
         ? new TextBlock
         {
             Text = text,
@@ -3119,7 +3273,7 @@ public sealed partial class MarkupCanvas : Canvas
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             TextAlignment = align switch { TextAlign.Right => TextAlignment.Right, TextAlign.Center => TextAlignment.Center, _ => TextAlignment.Left },
         }
-        : new Path { Data = SystemFontSource.Letters(font, text, fontSize, align), Fill = brush };
+        : new Path { Data = SystemFontSource.Letters(font, text, fontSize, align, alignWidth), Fill = brush };
 
     /// <summary>
     /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at

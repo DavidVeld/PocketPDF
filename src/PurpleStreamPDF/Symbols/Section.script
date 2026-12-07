@@ -1,12 +1,23 @@
-# Section mark: a 12 mm circle split across the middle, with a solid pointer looking the way the section is seen
-# (R turns it). Insertion point at the centre of the circle. In mm on paper.
+# Section mark: the elevation mark's 12 mm split circle and pointer, with a dashed cut line running down from it to a
+# solid tail that looks the same way (R turns it). Its ref goes in the top half and the drawing it is on in the bottom
+# half, typed once placed. Insertion point at the centre of the circle. In mm on paper.
 paper
 circle 0 0 6
 move -6 0
 line 6 0
-# The pointer: tangent to the circle at 45° each side of its tip.
+# The pointer: tangent to the circle at 45 degrees each side of its tip.
 move 4.2426 4.2426
 line 8.4853 0
 line 4.2426 -4.2426
 arc 0 0 6 -45 90
 fill
+# The cut line and its tail.
+dashed
+move 0 -6
+line 0 -33.5
+move 0 -30
+line 0 -33.5
+line 9 -33.5
+fill
+text 0 2.7 3.5
+text 0 -2.7 3.5

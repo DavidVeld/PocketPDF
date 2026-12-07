@@ -9,9 +9,14 @@ public readonly record struct DxfPoint(double X, double Y);
 /// <param name="CentreLine">A symbol's centre line (DxfPlacement.AsSymbol): always drawn thin, whatever line weight is picked.</param>
 /// <param name="Filled">Closed and filled solid in the line colour (a script's <c>fill</c>), like a section mark's arrow.</param>
 /// <param name="Mask">Closed, filled and outlined white (a script's <c>mask</c>): blanks out what is under it, like an opaque break line's.</param>
-public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false, bool Filled = false, bool Mask = false);
+/// <param name="Style">Solid, or dashed or dash-dot (a script's <c>dashed</c> or <c>dashdot</c>): a grid line's, a section's cut line.</param>
+public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool CentreLine = false, bool Filled = false, bool Mask = false,
+    AreaLineStyle Style = AreaLineStyle.Solid);
 
 public readonly record struct DxfCircle(DxfPoint Center, double Radius);
+
+/// <summary>A text box typed in when the symbol is placed (a script's <c>text</c>): a grid bubble's grid ref. Centred on <paramref name="Center"/>, letters <paramref name="Height"/> mm high.</summary>
+public readonly record struct DxfTextSlot(DxfPoint Center, double Height);
 
 /// <summary>The line work of a DXF in millimetres, y up as in the file, blocks exploded.</summary>
 public sealed class DxfDrawing
@@ -34,6 +39,10 @@ public sealed class DxfDrawing
     public double? Length { get; set; }
     /// <summary>The depth D a script's <c>depth</c> line drew it at (an opaque break line's mask), which the palette can set; null when it has none.</summary>
     public double? Depth { get; set; }
+    /// <summary>What the palette calls the length while placing (a script's <c>length 100 size</c>); null for "Length".</summary>
+    public string? LengthName { get; set; }
+    /// <summary>Text boxes typed in one after the other once it is placed (a script's <c>text</c> lines).</summary>
+    public List<DxfTextSlot> Texts { get; } = [];
 }
 
 /// <summary>

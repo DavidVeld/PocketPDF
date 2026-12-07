@@ -51,6 +51,9 @@ public sealed class AppSettings
     public static readonly string DefaultLocalSymbolFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PurpleStreamPDF", "Symbols");
     public bool Snap { get; set; } = true;
+    /// <summary>The CAD line tool's Polyline box: carry on from point to point. Its Fill box: fill a polyline once closed.</summary>
+    public bool CadChain { get; set; } = true;
+    public bool CadChainFill { get; set; }
     /// <summary>The snaps switched off next to the Snap box, by name, so snaps added later start on.</summary>
     public List<string> SnapsOff { get; set; } = [];
     /// <summary>False shows the drawing's lines one pixel wide.</summary>

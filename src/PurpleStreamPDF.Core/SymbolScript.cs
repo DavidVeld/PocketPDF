@@ -24,6 +24,9 @@ namespace PurpleStreamPDF.Core;
 /// mask                          closes the line and fills and outlines it white: blanks out the drawing under it
 /// depth 300                     the symbol has a depth D, set like a length: an opaque break line's mask
 /// length 100                    the symbol has a length L (here 100 by default, or a sum of the size's numbers) that the palette can set: a bolt's
+/// length 100 size               the same, called "size" in the palette: a target's
+/// dashed, dashdot               the next line (from the next move) is dashed or dash-dot: a grid line, a section's cut line
+/// text cx cy h                  a text box centred on cx,cy, letters h mm high, typed in when the symbol is placed: a grid bubble's grid ref
 /// </code>
 /// Any number can be a sum of the size's numbers, written without spaces: b/2-tw, -(h/2-tf).
 /// </summary>
@@ -83,15 +86,21 @@ public static class SymbolScript
             c = end;
         }
         List<DxfPoint>? points = null;
+        AreaLineStyle style = AreaLineStyle.Solid, next = AreaLineStyle.Solid; // of the line being drawn, and of the next one moved to
         foreach (var (number, words, pass) in steps)
         {
             if (pass is { } i) values["i"] = i;
+            if (words[0] is "length" or "depth") continue; // read by Given, before any line uses them
             var n = words.Skip(1).Select(word => Evaluate(word, values, number)).ToArray();
-            int needs = words[0] switch { "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" => 0, "length" or "depth" or "linewidth" => 1, "circle" => 3, _ => throw Error(number, $"{words[0]} isn't a command") };
+            int needs = words[0] switch
+            {
+                "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" or "dashed" or "dashdot" => 0,
+                "linewidth" => 1, "circle" or "text" => 3, _ => throw Error(number, $"{words[0]} isn't a command"),
+            };
             if (n.Length != needs) throw Error(number, $"{words[0]} takes {needs} numbers");
             switch (words[0])
             {
-                case "move": End(false); points = [new(n[0], n[1])]; break;
+                case "move": End(false); (style, next) = (next, AreaLineStyle.Solid); points = [new(n[0], n[1])]; break;
                 case "line": (points ??= []).Add(new(n[0], n[1])); break;
                 case "arc": (points ??= []).AddRange(DxfReader.ArcPoints(new(n[0], n[1]), n[2], n[3], n[4])); break;
                 case "close": End(true); break;
@@ -102,23 +111,28 @@ public static class SymbolScript
                 case "nohatch": drawing.NoHatch = true; break;
                 case "linewidth": drawing.LineWidth = n[0]; break;
                 case "circle": drawing.Circles.Add(new(new(n[0], n[1]), n[2])); break;
+                case "dashed": next = AreaLineStyle.Dashed; break;
+                case "dashdot": next = AreaLineStyle.DashDot; break;
+                case "text": drawing.Texts.Add(new(new(n[0], n[1]), n[2])); break;
             }
         }
         End(false);
         return drawing;
 
-        // A length or depth line's variable, set before any line uses it: the number given, or the line's default.
+        // A length or depth line's variable, set before any line uses it: the number given, or the line's default. A length can
+        // be given a name for the palette: "length 100 size".
         double? Given(string command, string variable, double? given)
         {
             if (commands.FirstOrDefault(c => c.Words[0] == command) is not { Words: not null } line) return null;
-            if (line.Words.Length != 2) throw Error(line.Number, $"{command} takes 1 number");
+            if (line.Words.Length != 2 && !(command == "length" && line.Words.Length == 3)) throw Error(line.Number, $"{command} takes 1 number");
+            if (line.Words.Length == 3) drawing.LengthName = line.Words[2];
             return values[variable] = given ?? Evaluate(line.Words[1], values, line.Number);
         }
 
         void End(bool closed, bool filled = false, bool mask = false)
         {
-            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed, Filled: filled, Mask: mask));
-            points = null;
+            if (points is { Count: > 1 }) drawing.Polylines.Add(new(points, closed, Filled: filled, Mask: mask, Style: style));
+            (points, style) = (null, AreaLineStyle.Solid);
         }
     }
 

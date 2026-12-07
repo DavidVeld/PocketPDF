@@ -13,6 +13,16 @@ public class LabelAndCloudGeometryTests
     }
 
     [Fact]
+    public void Centred_text_in_a_dragged_box_is_centred_in_the_box()
+    {
+        var page = new PageGeometry(0, 0, 595, 842, 0);
+        var text = new TextMarkup { Text = "AB", FontSize = 10, Align = TextAlign.Center, TextPosition = new(100, 500), BoxWidth = 100 };
+        Assert.Equal((100 - 13.34) / 2, TextLayout.AlignOffset(text.Text, "AB", 10, null, text.Align, LabelGeometry.AlignWidth(text, page)), 6);
+        text.BoxWidth = null; // a box that fits the text: lines up with its widest line, as before
+        Assert.Null(LabelGeometry.AlignWidth(text, page));
+    }
+
+    [Fact]
     public void Callout_box_adds_padding_and_border_around_the_text()
     {
         var box = LabelGeometry.Box(new ViewPoint(10, 20), "AB", 10, hasBorder: true, lineWidth: 1);

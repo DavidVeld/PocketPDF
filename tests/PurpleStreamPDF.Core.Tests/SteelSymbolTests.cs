@@ -143,6 +143,8 @@ public class SteelSymbolTests
         var lines = DxfPlacement.ToMarkups(DxfPlacement.AsSymbol(SteelSections.Shs(100, 5)), page, new(300, 400), 1, 0, "#000000", 2)
             .OfType<CadLineMarkup>().ToList();
         Assert.Equal([2, 2, 0.25, 0.25], lines.Select(line => line.LineWidth)); // outer and inner faces, then the two centre lines
+        Assert.Equal([AreaLineStyle.Solid, AreaLineStyle.Solid, AreaLineStyle.DashDot, AreaLineStyle.DashDot], lines.Select(line => line.Style)); // centre lines as gridlines
+        Assert.All(lines, line => Assert.Equal(1, line.DashMmPerPoint)); // dashes sized for the scale placed at
     }
 
     [Fact]

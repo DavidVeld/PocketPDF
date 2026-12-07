@@ -1,6 +1,8 @@
-# Grid line: a 10 mm bubble with a 60 mm line running down from it (R turns it). Insertion point at the centre of the
-# bubble. In mm on paper.
+# Grid line: a 10 mm bubble with the grid ref typed into it once placed, and a 60 mm dash-dot line running down from it
+# (R turns it). Insertion point at the centre of the bubble. In mm on paper.
 paper
 circle 0 0 5
+text 0 0 5
+dashdot
 move 0 -5
 line 0 -65
