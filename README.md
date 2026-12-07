@@ -42,8 +42,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
 - **Settings** (File ▸ Settings): a list per tab, one row per setting, edited in place. *General*: the colour, line
-  weight and other looks of QA boxes, compare clouds and new CAD dimensions. *Tool palette*: the work-in-progress
-  switch, the symbol folders, and a tick for each folder row (Steel\UB) to show or leave out of the palette.
+  weight and other looks of QA boxes, compare clouds and new CAD dimensions. *Tool palette*: the
+  symbol folders, and a tick for each folder row (Steel\UB) to show or leave out of the palette.
   *Shortcuts*: every command's letters, with a search box.
 - **Side panel**: one panel on the right with a tab each for the tool palette, the layers and search. View ▸ Tool
   palette and View ▸ Layers show or hide their tabs, Shift+F search; each tab's ✕ hides it, and the panel goes with
@@ -52,8 +52,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   it and the markups on it go. + adds a layer under the picked one, the bin deletes it (what was on it stays, on no
   layer, and always shows), the arrows move it up or down the list, and the last button puts the selected markups on
   it. Saving writes the layers into the file, which opens with them as you left them in any viewer.
-- **Tool palette (work in progress)**: a tab of ready-made tools, off until File ▸ Settings ▸ Show tool
-  palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
+- **Tool palette**: a tab of ready-made tools, open from the start.
+  View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
   The gear button at its top opens Settings ▸ Tool palette, to pick which steel families and other folder rows it shows.
   Drag its left edge to make it wider or narrower; the width is kept for next time.
 
@@ -128,7 +128,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     `depth 300` line a depth `D` the same way, `mask` closes the line and fills and outlines it white, and
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
     this way.
-  - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
+  - *DXF*: File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
     the page at its scale (R or Space turns it, a click places it), and File ▸ Export ▸ DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
@@ -235,9 +235,9 @@ its tool's.
 
 | Menu | Has |
 | --- | --- |
-| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF (with the tool palette switched on), Export ▸ PNG and DXF (DXF with the tool palette switched on), Print, Settings, Exit |
+| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG and DXF, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
-| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Layers, Dark mode |
+| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
 | Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |

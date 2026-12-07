@@ -116,12 +116,10 @@ public partial class MainWindow
         if (_settings.ToolStyles.TryGetValue(MarkupLayer.Tool.ToString(), out var styles)) ApplyPickerStyles(styles);
     }
 
-    /// <summary>Shows the tool palette and its View menu item as the WIP switch in Settings and View ▸ Tool palette say.</summary>
+    /// <summary>Shows the tool palette and its View menu item as View ▸ Tool palette says.</summary>
     void UpdateToolPalette()
     {
-        MarkupLayer.CanSaveToPalette = _settings.ShowToolPalette ? markup => ToolThatDraws(markup) != null : null;
-        ToolPaletteMenuItem.Visibility = ImportDxfMenuItem.Visibility = ExportDxfMenuItem.Visibility =
-            _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
+        MarkupLayer.CanSaveToPalette = markup => ToolThatDraws(markup) != null;
         ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
         UpdateSidePanel();
     }
@@ -133,7 +131,7 @@ public partial class MainWindow
     void UpdateSidePanel(TabItem? pick = null)
     {
         static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
-        ToolPalette.Visibility = Shown(_settings is { ShowToolPalette: true, ToolPaletteOpen: true });
+        ToolPalette.Visibility = Shown(_settings.ToolPaletteOpen);
         LayersTab.Visibility = Shown(_settings.LayersOpen);
         LayersMenuItem.IsChecked = _settings.LayersOpen;
         SearchTab.Visibility = Shown(_searchOpen);

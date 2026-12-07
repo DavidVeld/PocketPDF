@@ -57,8 +57,6 @@ public partial class SettingsWindow : Window
         ];
         List<SettingRow> palette =
         [
-            new CheckRow("Tool palette", "Show tool palette (WIP)", settings.ShowToolPalette, value => settings.ShowToolPalette = value)
-                { Note = "A side panel of ready-made tools, still being built. View ▸ Tool palette shows and hides it" },
             new FolderRow("Tool palette", "Shared symbol folder", settings.SharedSymbolFolder, "None", "Clear", value => settings.SharedSymbolFolder = value)
                 { Note = "A folder of symbols on a shared drive. It is only read, never written to" },
             new FolderRow("Tool palette", "Local symbol folder", settings.LocalSymbolFolder, AppSettings.DefaultLocalSymbolFolder, "Default", value => settings.LocalSymbolFolder = value)

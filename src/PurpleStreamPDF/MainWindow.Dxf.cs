@@ -5,7 +5,7 @@ using PurpleStreamPDF.Core;
 
 namespace PurpleStreamPDF;
 
-/// <summary>File ▸ Import DXF… and Export DXF… (work in progress, with the tool palette): CAD line work in and out in real mm.</summary>
+/// <summary>File ▸ Import DXF… and Export DXF… : CAD line work in and out in real mm.</summary>
 public partial class MainWindow
 {
     const string NoScaleMessage = "This page has no scale yet, so real millimetres can't be put on it. Set one first: "

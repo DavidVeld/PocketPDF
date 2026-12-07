@@ -37,7 +37,7 @@ public partial class MainWindow
             (SidePanel, "Side panel",
                 "Tabs for the tool palette, the layers and search; View ▸ Tool palette and View ▸ Layers show or hide them, Shift+F search. Each ✕ hides its tab, and the panel goes with the last one. "
                 + "Layers: tick to show or hide one, and add, delete or move them; the last button puts the selected markups on the picked layer. "
-                + "The tool palette (work in progress) has ready-made tools, one click each; right-click a markup ▸ Save to tool palette… keeps its style under My tools."),
+                + "The tool palette has ready-made tools, one click each; right-click a markup ▸ Save to tool palette… keeps its style under My tools."),
             (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them."),
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "

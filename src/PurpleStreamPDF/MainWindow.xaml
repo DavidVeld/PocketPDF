@@ -115,8 +115,8 @@
                 <MenuItem x:Name="CloseMenuItem" Header="_Close" InputGestureText="Ctrl+W" Click="OnCloseDocument" IsEnabled="False">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem x:Name="ImportDxfMenuItem" Header="_Import DXF…" Click="OnImportDxf" Visibility="Collapsed" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}"
-                          ToolTip="Work in progress: place the lines, polylines, arcs and circles of an ASCII DXF on this page at its scale, as CAD line work">
+                <MenuItem x:Name="ImportDxfMenuItem" Header="_Import DXF…" Click="OnImportDxf" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}"
+                          ToolTip="Place the lines, polylines, arcs and circles of an ASCII DXF on this page at its scale, as CAD line work">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B5;" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Export" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}">
@@ -124,8 +124,8 @@
                     <MenuItem Header="_PNG…" Click="OnExportPng" ToolTip="Save this page, with its markups as shown, as a 300 dpi PNG picture">
                         <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xEB9F;" /></MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem x:Name="ExportDxfMenuItem" Header="_DXF…" Click="OnExportDxf" Visibility="Collapsed"
-                              ToolTip="Work in progress: save this page's CAD lines and circles (or the selected ones) as a DXF in real millimetres">
+                    <MenuItem x:Name="ExportDxfMenuItem" Header="_DXF…" Click="OnExportDxf"
+                              ToolTip="Save this page's CAD lines and circles (or the selected ones) as a DXF in real millimetres">
                         <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B5;" /></MenuItem.Icon>
                     </MenuItem>
                 </MenuItem>
@@ -134,7 +134,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE749;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Se_ttings…" Click="OnSettings" ToolTip="The look of QA boxes, compare clouds and new dimensions, and work-in-progress features">
+                <MenuItem Header="Se_ttings…" Click="OnSettings" ToolTip="The look of QA boxes, compare clouds and new dimensions, and the tool palette's symbol folders">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
@@ -188,8 +188,8 @@
                           ToolTip="Shows or hides everything drawn with the CAD tools. It is saved on its own layer named CAD, which other viewers can switch too">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE81E;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem x:Name="ToolPaletteMenuItem" Header="Tool _palette" IsCheckable="True" Click="OnToolPaletteToggled" Visibility="Collapsed"
-                          ToolTip="Work in progress: a side panel of ready-made tools. Switched on in File ▸ Settings">
+                <MenuItem x:Name="ToolPaletteMenuItem" Header="Tool _palette" IsCheckable="True" Click="OnToolPaletteToggled"
+                          ToolTip="A side panel of ready-made tools, one click each, and the symbols">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE90C;" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem x:Name="LayersMenuItem" Header="L_ayers" IsCheckable="True" Click="OnLayersToggled" Tag="LayersMenuItem"
@@ -1017,7 +1017,7 @@
                     </Thumb.Template>
                 </Thumb>
                 <TabControl x:Name="SideTabs" Margin="0,4,0,0" BorderThickness="0" Background="Transparent">
-                    <!-- The tool palette, work in progress: only with File ▸ Settings ▸ Show tool palette (WIP) ticked. -->
+                    <!-- The tool palette: shown while View ▸ Tool palette is ticked. -->
                     <TabItem x:Name="ToolPalette" Header="Tools" Visibility="Collapsed">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="4,2,0,4">

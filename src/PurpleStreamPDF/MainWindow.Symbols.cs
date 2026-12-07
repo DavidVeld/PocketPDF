@@ -11,7 +11,7 @@ using Path = System.IO.Path;
 namespace PurpleStreamPDF;
 
 /// <summary>
-/// The tool palette's symbols (work in progress): the DXF and .script files (SymbolScript) of the program's own Symbols folder, the shared folder
+/// The tool palette's symbols: the DXF and .script files (SymbolScript) of the program's own Symbols folder, the shared folder
 /// (only ever read) and the local folder, one palette section per subfolder; a folder inside that is one tile with a menu
 /// of its symbols. Click one to carry it onto the page, or drag it there.
 /// </summary>
@@ -34,14 +34,13 @@ public partial class MainWindow
 
     void OnRefreshSymbols(object sender, RoutedEventArgs e) => ShowSymbols();
 
-    /// <summary>Reads the symbol folders in the background and shows them in the palette. Nothing is read while the palette is switched off.</summary>
+    /// <summary>Reads the symbol folders in the background and shows them in the palette.</summary>
     async void ShowSymbols()
     {
         int version = ++_symbolsVersion;
         PaletteSymbols.Children.Clear();
         _symbols.Clear();
         _symbolLengthKeys.Clear();
-        if (!_settings.ShowToolPalette) return;
         // In the background: a shared drive that is offline can take many seconds to say so.
         var places = SymbolPlaces();
         var sections = await Task.Run(() => places.SelectMany(place => ReadSymbolFolder(place.Root, place.Name, place.Suffix)).ToList());
