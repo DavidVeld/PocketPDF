@@ -30,14 +30,50 @@ public partial class MainWindow
     /// <summary>The tools the window offered last time, for the bridge to list while it isn't open.</summary>
     static readonly string AssistantToolsFile = Path.Combine(AppData, "PurpleStreamPDF", "assistant-tools.json");
 
-    /// <summary>"--mcp": relays the Claude desktop app's messages to the open window until Claude closes the connection.</summary>
+    /// <summary>
+    /// "--mcp": relays the Claude desktop app's messages to the open window until Claude closes the connection, or the
+    /// window it has reached closes. Started before the window opens, it waits for it. Once it has gone, Claude shows the
+    /// connector as stopped until Claude is started again.
+    /// </summary>
     public static int RunAssistantBridge()
     {
-        using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-        using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { NewLine = "\n" };
+        // Not disposed: on the window closing, the read still waiting on Claude would hold up the exit.
+        var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+        var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { NewLine = "\n" };
         // Off the UI thread: awaiting on it while it waits here would never finish.
-        Task.Run(() => AssistantBridge.RunAsync(input, output, new Uri(AssistantAddress), AssistantToolsFile)).GetAwaiter().GetResult();
+        var relay = Task.Run(() => AssistantBridge.RunAsync(input, output, new Uri(AssistantAddress), AssistantToolsFile));
+        Task.WaitAny(relay, Task.Run(WaitForWindowToClose));
         return 0;
+    }
+
+    /// <summary>Returns once the window's connection for assistants has been open and then is gone (missed twice running, so a busy moment doesn't count).</summary>
+    static async Task WaitForWindowToClose()
+    {
+        bool seen = false;
+        int misses = 0;
+        while (true)
+        {
+            bool open = await IsWindowListening();
+            seen |= open;
+            misses = open ? 0 : misses + 1;
+            if (seen && misses >= 2) return;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    static async Task<bool> IsWindowListening()
+    {
+        using var client = new System.Net.Sockets.TcpClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        try
+        {
+            await client.ConnectAsync(System.Net.IPAddress.Loopback, AssistantPort, timeout.Token);
+            return true;
+        }
+        catch (Exception exception) when (exception is System.Net.Sockets.SocketException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
