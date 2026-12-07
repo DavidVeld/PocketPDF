@@ -18,6 +18,9 @@ public abstract class Markup
     /// <summary>What the markup means (for example "Delete"), from the tool template it was drawn with; the annotation's /Subj. Null for none.</summary>
     public string? Subject { get; set; }
 
+    /// <summary>The name of the layer it is on (the annotation's /OC), or null for none. CAD entities with none are on the CAD layer.</summary>
+    public string? Layer { get; set; }
+
     // Who did what and when, kept in the file for tracking work (and later, for working on one file together).
     // Not part of the fingerprint: stamping them is not a change to the markup.
 

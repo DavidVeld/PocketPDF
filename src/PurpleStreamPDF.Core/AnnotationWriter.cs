@@ -408,7 +408,8 @@ static class AnnotationWriter
             default:
                 throw new ArgumentException($"Unknown markup type {markup.GetType().Name}", nameof(markup));
         }
-        if (markup is CadMarkup) annotation.Elements["/OC"] = CadLayer(document).Reference;
+        if (PdfLayers.LayerOf(markup) is { } layerName) annotation.Elements["/OC"] = Layer(document, layerName).Reference;
+        else if ((annotation.Elements.GetObject("/OC") as PdfDictionary)?.Elements.GetName("/Type") == "/OCG") annotation.Elements.Remove("/OC"); // taken off its layer
         if (markup.Font != null) annotation.Elements[FontKey] = new PdfString(markup.Font, PdfStringEncoding.Unicode);
         else annotation.Elements.Remove(FontKey);
         // Only when it changed, so another viewer's subject stays as written; null leaves it too.
@@ -468,8 +469,8 @@ static class AnnotationWriter
         else annotation.Elements.Remove("/Rotate"); // a page turned back upright
     }
 
-    /// <summary>The document's CAD layer, added to its layers (on, and listed in the layer panel) the first time.</summary>
-    static PdfDictionary CadLayer(PdfDocument document)
+    /// <summary>The document's layer of that name (the CAD layer, say), added to its layers (on, and listed in the layer panel) the first time.</summary>
+    static PdfDictionary Layer(PdfDocument document, string name)
     {
         var catalog = document.Internals.Catalog;
         if (catalog.Elements.GetObject("/OCProperties") is not PdfDictionary properties)
@@ -478,9 +479,9 @@ static class AnnotationWriter
             properties.Elements["/OCGs"] = groups = new PdfArray(document);
         foreach (var item in groups.Elements)
             if (AnnotationReader.Resolve(item) is PdfDictionary group
-                && group.Elements.GetString("/Name") == CadLayerName) return group;
+                && group.Elements.GetString("/Name") == name) return group;
 
-        var layer = new PdfDictionary(document) { Elements = { ["/Type"] = new PdfName("/OCG"), ["/Name"] = new PdfString(CadLayerName) } };
+        var layer = new PdfDictionary(document) { Elements = { ["/Type"] = new PdfName("/OCG"), ["/Name"] = new PdfString(name, PdfStringEncoding.Unicode) } };
         document.Internals.AddObject(layer);
         groups.Elements.Add(layer.Reference!);
         if (properties.Elements.GetObject("/D") is not PdfDictionary defaults)

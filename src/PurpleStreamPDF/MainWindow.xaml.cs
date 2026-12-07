@@ -208,7 +208,7 @@ public partial class MainWindow : Window
         {
             fileTime = File.GetLastWriteTimeUtc(filePath); // before reading: a change while reading then counts as a change
             loaded = MarkupFile.Load(filePath);
-            renderer = new PdfRenderer(loaded.OriginalBytes);
+            renderer = new PdfRenderer(MarkupFile.RenderBytes(loaded, new HashSet<string>())); // the file itself, unless it has layers off
         }
         catch (Exception ex)
         {
@@ -308,6 +308,7 @@ public partial class MainWindow : Window
         UpdateEditingState();
         UpdateMarkupLayerVisibility();
         UpdatePagePanel();
+        ShowLayers();
         if (doc == null) return;
         CompareView.SelectedIndex = doc.CompareView;
         PageList.SelectedIndex = doc.PageIndex; // shows the page
@@ -644,6 +645,7 @@ public partial class MainWindow : Window
         _doc.IsOnlyInMemory = false;
         _doc.ScaleChanged = false;
         _doc.PageTurned = false;
+        _doc.LayersChanged = false;
         _doc.PagesChanged = false;
         UpdateUndoState();
         return true;
@@ -1563,12 +1565,13 @@ public partial class MainWindow : Window
     /// layer draws it, so the page must be redrawn without the file's version.
     /// </summary>
     /// <param name="turnedPage">A page just turned: it is redrawn even if no markup changed, and so is its thumbnail.</param>
-    async void HideChangedFileMarkups(int? turnedPage = null)
+    /// <param name="layersChanged">A layer switched on or off, or deleted: the page is redrawn even if no markup changed.</param>
+    async void HideChangedFileMarkups(int? turnedPage = null, bool layersChanged = false)
     {
         if (_doc is not { } doc) return;
         var loaded = doc.Loaded;
         var annotationsToHide = MarkupFile.AnnotationsToHide(loaded);
-        if (turnedPage == null && annotationsToHide.SetEquals(doc.HiddenAnnotations)) return;
+        if (turnedPage == null && !layersChanged && annotationsToHide.SetEquals(doc.HiddenAnnotations)) return;
         doc.HiddenAnnotations = annotationsToHide;
         try
         {

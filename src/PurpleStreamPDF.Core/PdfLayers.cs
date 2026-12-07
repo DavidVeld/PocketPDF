@@ -1,0 +1,99 @@
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
+
+namespace PurpleStreamPDF.Core;
+
+/// <summary>
+/// A layer of the PDF (an optional content group): its name, whether it shows, and the object number of the group in
+/// the file it was read from (null for a layer added since).
+/// </summary>
+public sealed record PdfLayer(string Name, bool Visible, int? FileObject = null);
+
+/// <summary>Reads and writes the document's layers: the list, their order and which are on, as the file opens.</summary>
+public static class PdfLayers
+{
+    /// <summary>The layer CAD entities are on.</summary>
+    public const string CadLayerName = AnnotationWriter.CadLayerName;
+
+    /// <summary>The layer a markup is on: its own, or for a CAD entity the CAD layer. Null for none.</summary>
+    public static string? LayerOf(Markup markup) => markup.Layer ?? (markup is CadMarkup ? AnnotationWriter.CadLayerName : null);
+
+    /// <summary>The document's layers in the order its layer list shows them.</summary>
+    internal static List<PdfLayer> Read(PdfDocument document)
+    {
+        if (document.Internals.Catalog.Elements.GetObject("/OCProperties") is not PdfDictionary properties
+            || properties.Elements.GetObject("/OCGs") is not PdfArray groupArray) return [];
+        var groups = Groups(groupArray);
+        var defaults = properties.Elements.GetObject("/D") as PdfDictionary;
+        bool startOff = defaults?.Elements.GetName("/BaseState") == "/OFF";
+        var on = Numbers(defaults?.Elements.GetObject("/ON") as PdfArray);
+        var off = Numbers(defaults?.Elements.GetObject("/OFF") as PdfArray);
+        var order = Numbers(defaults?.Elements.GetObject("/Order") as PdfArray).Where(groups.ContainsKey).Distinct().ToList();
+        return order.Concat(groups.Keys.Except(order))
+            .Select(number => new PdfLayer(NameOf(groups[number], number), startOff ? on.Contains(number) : !off.Contains(number), number))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Makes the document's layers <paramref name="layers"/>: new ones added, missing ones taken out of the list (what
+    /// is drawn on them stays, and then always shows), and each on or off. The layer order is rewritten, flat, only
+    /// when it changed: otherwise the file's own grouping is kept.
+    /// </summary>
+    internal static void Write(PdfDocument document, IReadOnlyList<PdfLayer> layers, IReadOnlyList<PdfLayer> layersFromFile)
+    {
+        var catalog = document.Internals.Catalog;
+        if (catalog.Elements.GetObject("/OCProperties") is not PdfDictionary properties)
+        {
+            if (layers.Count == 0) return;
+            catalog.Elements["/OCProperties"] = properties = new PdfDictionary(document);
+        }
+        var oldGroups = properties.Elements.GetObject("/OCGs") as PdfArray;
+        var groups = oldGroups == null ? [] : Groups(oldGroups);
+        PdfArray kept = new(document), on = new(document), off = new(document), order = new(document);
+        foreach (var layer in layers)
+        {
+            if (layer.FileObject is not { } number || !groups.TryGetValue(number, out var group))
+            {
+                group = new PdfDictionary(document) { Elements = { ["/Type"] = new PdfName("/OCG"), ["/Name"] = new PdfString(layer.Name, PdfStringEncoding.Unicode) } };
+                document.Internals.AddObject(group);
+            }
+            kept.Elements.Add(group.Reference!);
+            (layer.Visible ? on : off).Elements.Add(group.Reference!);
+            order.Elements.Add(group.Reference!);
+        }
+        // Groups written straight into the list (not as objects of their own, against the standard) stay as they are.
+        foreach (var item in oldGroups?.Elements.Where(item => item is not PdfReference) ?? []) kept.Elements.Add(item);
+        properties.Elements["/OCGs"] = kept;
+
+        if (properties.Elements.GetObject("/D") is not PdfDictionary defaults)
+            properties.Elements["/D"] = defaults = new PdfDictionary(document);
+        defaults.Elements.Remove("/BaseState"); // on, so /ON and /OFF alone say it
+        defaults.Elements["/ON"] = on;
+        defaults.Elements["/OFF"] = off;
+        bool sameOrder = layers.Select(layer => layer.FileObject).SequenceEqual(layersFromFile.Select(layer => layer.FileObject));
+        if (!sameOrder || defaults.Elements.GetObject("/Order") is not PdfArray) defaults.Elements["/Order"] = order;
+    }
+
+    /// <summary>The group objects in /OCGs by object number.</summary>
+    static Dictionary<int, PdfDictionary> Groups(PdfArray groups) => groups.Elements.OfType<PdfReference>()
+        .Where(reference => reference.Value is PdfDictionary)
+        .DistinctBy(reference => reference.ObjectNumber)
+        .ToDictionary(reference => reference.ObjectNumber, reference => (PdfDictionary)reference.Value);
+
+    /// <summary>The object numbers in an /ON, /OFF or /Order array; /Order nests groups of layers in arrays.</summary>
+    static List<int> Numbers(PdfArray? array, int depth = 0)
+    {
+        var numbers = new List<int>();
+        if (array == null || depth > 8) return numbers; // a loop of arrays in a broken file
+        foreach (var item in array.Elements)
+        {
+            if (item is PdfReference { Value: PdfArray nested }) numbers.AddRange(Numbers(nested, depth + 1));
+            else if (item is PdfReference reference) numbers.Add(reference.ObjectNumber);
+            else if (item is PdfArray inner) numbers.AddRange(Numbers(inner, depth + 1));
+        }
+        return numbers;
+    }
+
+    static string NameOf(PdfDictionary group, int number) =>
+        group.Elements.GetString("/Name") is { Length: > 0 } name ? name : $"Layer {number}";
+}

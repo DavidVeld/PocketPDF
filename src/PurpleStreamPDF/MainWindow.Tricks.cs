@@ -34,9 +34,10 @@ public partial class MainWindow
                 "One at a time. Each command has a shortcut of two letters typed quickly one after the other: MD select, TX text, MV move, CO copy and so on. "
                 + "Double-press Alt to see them all on the buttons; File ▸ Settings ▸ Shortcuts changes them. "
                 + "Shift keeps lines straight; Ctrl places a point without snapping. The CAD tools below come on once the sheet has a scale."),
-            (ToolPalette, "Tool palette (work in progress)",
-                "Ready-made tools, one click each. The review tools draw callouts whose colour says delete, edit or add, for review markups a script or AI can act on. "
-                + "Right-click a markup ▸ Save to tool palette… keeps its style under My tools. View ▸ Tool palette or the ✕ hides it; File ▸ Settings switches it off."),
+            (SidePanel, "Side panel",
+                "Tabs for the tool palette, the layers and search; View ▸ Tool palette and View ▸ Layers show or hide them, Shift+F search. Each ✕ hides its tab, and the panel goes with the last one. "
+                + "Layers: tick to show or hide one, and add, delete or move them; the last button puts the selected markups on the picked layer. "
+                + "The tool palette (work in progress) has ready-made tools, one click each; right-click a markup ▸ Save to tool palette… keeps its style under My tools."),
             (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them."),
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "

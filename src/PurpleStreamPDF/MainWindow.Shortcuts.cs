@@ -119,6 +119,11 @@ public partial class MainWindow
                 ["CadDimension"] = Pick(CadDimensionTool),
                 ["CadJoin"] = Press(CadJoinButton),
                 ["Search"] = (ToggleSearch, null),
+                ["Layers"] = (() =>
+                {
+                    LayersMenuItem.IsChecked = !LayersMenuItem.IsChecked;
+                    OnLayersToggled(LayersMenuItem, new RoutedEventArgs());
+                }, LayersMenuItem),
                 ["Fit"] = (FitPage, FitButton),
                 ["Properties"] = (ShowMarkupProperties, null),
                 ["Delete"] = (DeleteSelection, null),

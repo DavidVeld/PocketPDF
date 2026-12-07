@@ -123,17 +123,35 @@ public partial class MainWindow
         ToolPaletteMenuItem.Visibility = ImportDxfMenuItem.Visibility = ExportDxfMenuItem.Visibility =
             _settings.ShowToolPalette ? Visibility.Visible : Visibility.Collapsed;
         ToolPaletteMenuItem.IsChecked = _settings.ToolPaletteOpen;
-        ToolPalette.Visibility = _settings is { ShowToolPalette: true, ToolPaletteOpen: true } ? Visibility.Visible : Visibility.Collapsed;
-        ToolPalette.Width = _settings.ToolPaletteWidth;
+        UpdateSidePanel();
     }
 
-    /// <summary>The palette's left edge dragged: wider or narrower, kept for next time once let go.</summary>
+    /// <summary>
+    /// Shows the side panel's tabs that are switched on (the tool palette, layers, search), and the panel only while
+    /// one is. <paramref name="pick"/> is brought to the front.
+    /// </summary>
+    void UpdateSidePanel(TabItem? pick = null)
+    {
+        static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        ToolPalette.Visibility = Shown(_settings is { ShowToolPalette: true, ToolPaletteOpen: true });
+        LayersTab.Visibility = Shown(_settings.LayersOpen);
+        LayersMenuItem.IsChecked = _settings.LayersOpen;
+        SearchTab.Visibility = Shown(_searchOpen);
+        var shown = SideTabs.Items.OfType<TabItem>().Where(tab => tab.Visibility == Visibility.Visible).ToList();
+        SidePanel.Visibility = Shown(shown.Count > 0);
+        SidePanel.Width = _settings.ToolPaletteWidth;
+        // A hidden tab that stays picked would keep showing its page.
+        if (pick is { Visibility: Visibility.Visible }) SideTabs.SelectedItem = pick;
+        else if (SideTabs.SelectedItem is not TabItem { Visibility: Visibility.Visible }) SideTabs.SelectedItem = shown.FirstOrDefault();
+    }
+
+    /// <summary>The side panel's left edge dragged: wider or narrower, kept for next time once let go.</summary>
     void OnToolPaletteResize(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e) =>
-        ToolPalette.Width = Math.Clamp(ToolPalette.Width - e.HorizontalChange, ToolPalette.MinWidth, Math.Max(ToolPalette.MinWidth, ActualWidth / 2));
+        SidePanel.Width = Math.Clamp(SidePanel.Width - e.HorizontalChange, SidePanel.MinWidth, Math.Max(SidePanel.MinWidth, ActualWidth / 2));
 
     void OnToolPaletteResized(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
     {
-        _settings.ToolPaletteWidth = ToolPalette.Width;
+        _settings.ToolPaletteWidth = SidePanel.Width;
         _settings.Save();
     }
 
@@ -141,6 +159,7 @@ public partial class MainWindow
     {
         _settings.ToolPaletteOpen = ToolPaletteMenuItem.IsChecked;
         UpdateToolPalette();
+        if (_settings.ToolPaletteOpen) UpdateSidePanel(pick: ToolPalette);
     }
 
     void OnCloseToolPalette(object sender, RoutedEventArgs e)

@@ -89,6 +89,7 @@ public sealed partial class MarkupCanvas : Canvas
     readonly List<ViewPoint> _cadPoints = []; // a CAD line's start, a polyline's points so far, or a circle's centre
     CadMarkup? _offsetSource; // the entity the Offset tool copies, once picked
     bool _showCadLayer = true;
+    IReadOnlySet<string> _hiddenLayers = new HashSet<string>();
     bool _cadHairlines;
 
     public MarkupCanvas()
@@ -120,8 +121,35 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>True when every markup shown on the page is selected (and there is at least one).</summary>
     public bool IsAllSelected => _selection.Count > 0 && _selection.Count == VisibleMarkups.Count();
 
-    /// <summary>The page's markups, less the CAD entities while the CAD layer is switched off.</summary>
-    IEnumerable<Markup> VisibleMarkups => _showCadLayer ? _markups : _markups.Where(markup => markup is not CadMarkup);
+    /// <summary>The page's markups, less the CAD entities while the CAD layer is switched off, and those on layers that are off.</summary>
+    IEnumerable<Markup> VisibleMarkups => _markups.Where(IsShown);
+
+    bool IsShown(Markup markup) => (_showCadLayer || markup is not CadMarkup)
+        && !(PdfLayers.LayerOf(markup) is { } layer && _hiddenLayers.Contains(layer));
+
+    /// <summary>The names of the document's layers that are off: their markups are not shown, and can't be selected.</summary>
+    public IReadOnlySet<string> HiddenLayers
+    {
+        get => _hiddenLayers;
+        set
+        {
+            _hiddenLayers = value;
+            Select(_selection.Where(IsShown));
+            Redraw();
+        }
+    }
+
+    /// <summary>Puts the selected markups on the layer of that name, as one change. On a layer that is off, they go.</summary>
+    public void PutSelectionOnLayer(string layer)
+    {
+        ChangeSelected(markup =>
+        {
+            // A CAD entity on no layer is on the CAD layer already: kept that way, it reads back the same from the file.
+            string? value = markup is CadMarkup && layer == PdfLayers.CadLayerName ? null : layer;
+            return markup.Layer != value && Do(() => markup.Layer = value);
+        });
+        Select(_selection.Where(IsShown));
+    }
 
     /// <summary>The CAD lines and circles that trim, offset and hatch work with (not hatches or dimensions).</summary>
     IEnumerable<CadMarkup> CadEdges => VisibleMarkups.OfType<CadMarkup>().Where(markup => markup is not (CadHatchMarkup or CadDimensionMarkup));
@@ -133,7 +161,7 @@ public sealed partial class MarkupCanvas : Canvas
         set
         {
             _showCadLayer = value;
-            if (!value) Select(_selection.Where(markup => markup is not CadMarkup));
+            if (!value) Select(_selection.Where(IsShown));
             Redraw();
         }
     }

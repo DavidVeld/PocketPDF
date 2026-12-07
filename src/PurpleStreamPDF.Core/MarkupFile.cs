@@ -32,6 +32,15 @@ public sealed record LoadedPdf(
     public void RotatePage(int pageIndex, int degrees) =>
         Pages[pageIndex] = Pages[pageIndex] with { Rotation = PageGeometry.NormalizeRotation(Pages[pageIndex].Rotation + degrees) };
 
+    /// <summary>The document's layers as the user has them now (see <see cref="PdfLayers"/>): saving writes them.</summary>
+    public List<PdfLayer> Layers { get; init; } = [];
+
+    /// <summary>The layers as read from the file.</summary>
+    internal IReadOnlyList<PdfLayer> LayersFromFile { get; init; } = [];
+
+    /// <summary>True when a layer was added, deleted, moved, or switched on or off since the file was read.</summary>
+    public bool HasChangedLayers => !Layers.SequenceEqual(LayersFromFile);
+
     /// <summary>True when a page was turned since the file was read.</summary>
     public bool HasTurnedPages => Pages.Where((page, pageIndex) => page.Rotation != _rotationsFromFile[pageIndex]).Any();
 }
@@ -80,7 +89,8 @@ public static class MarkupFile
             markupsByPage[pageIndex] = ReadEditableMarkups(document.Pages[pageIndex], pageIndex, geometry);
             if (ViewportScale(document.Pages[pageIndex]) is { } scale) scales[pageIndex] = scale;
         }
-        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales };
+        var layers = PdfLayers.Read(document);
+        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales, Layers = [.. layers], LayersFromFile = layers };
     }
 
     /// <summary>
@@ -101,11 +111,17 @@ public static class MarkupFile
             .ToHashSet();
     }
 
-    /// <summary>The file's bytes for drawing the pages, turned as the user turned them, without the annotations in <paramref name="annotationsToHide"/>.</summary>
+    /// <summary>
+    /// The file's bytes for drawing the pages, turned as the user turned them, its layers on or off as the user has
+    /// them, without the annotations in <paramref name="annotationsToHide"/>. PDFium draws annotations on layers that
+    /// are off all the same, so those are left out too.
+    /// </summary>
     public static byte[] RenderBytes(LoadedPdf loaded, IReadOnlySet<string> annotationsToHide)
     {
-        if (annotationsToHide.Count == 0 && !loaded.HasTurnedPages) return loaded.OriginalBytes;
+        var hiddenLayers = loaded.Layers.Where(layer => !layer.Visible).Select(layer => layer.FileObject).OfType<int>().ToHashSet();
+        if (annotationsToHide.Count == 0 && !loaded.HasTurnedPages && !loaded.HasChangedLayers && hiddenLayers.Count == 0) return loaded.OriginalBytes;
         using var document = OpenForEditing(loaded.OriginalBytes);
+        if (loaded.HasChangedLayers) PdfLayers.Write(document, loaded.Layers, loaded.LayersFromFile);
         for (int pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
         {
             WriteRotation(document.Pages[pageIndex], loaded.Pages[pageIndex]);
@@ -113,7 +129,9 @@ public static class MarkupFile
             var removedAnnotations = new HashSet<PdfDictionary>();
             for (int i = annotations.Elements.Count - 1; i >= 0; i--)
             {
-                if (!annotationsToHide.Contains(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue;
+                bool onHiddenLayer = Resolve(annotations.Elements[i]) is PdfDictionary { } shown
+                    && shown.Elements["/OC"] is PdfReference layer && hiddenLayers.Contains(layer.ObjectNumber);
+                if (!onHiddenLayer && !annotationsToHide.Contains(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue;
                 if (Resolve(annotations.Elements[i]) is PdfDictionary annotation) removedAnnotations.Add(annotation);
                 annotations.Elements.RemoveAt(i);
             }
@@ -169,6 +187,8 @@ public static class MarkupFile
         var document = OpenForEditing(loaded.OriginalBytes);
         try
         {
+            // Layers first: the markups find theirs by name.
+            if (loaded.HasChangedLayers) PdfLayers.Write(document, loaded.Layers, loaded.LayersFromFile);
             WriteMarkups(document, loaded, markupsByPage);
             return document;
         }

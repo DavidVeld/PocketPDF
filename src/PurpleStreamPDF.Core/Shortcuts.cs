@@ -54,6 +54,7 @@ public sealed class ShortcutMap
         new("CadDimension", "CAD dimension", "DI"),
         new("CadJoin", "Join CAD lines", "JN"),
         new("Search", "Search", "FR"),
+        new("Layers", "Layers", "LA"),
         new("Fit", "Fit the page in the window", "ZF, ZE"),
         new("Properties", "Properties", "PP"),
         new("Delete", "Delete", "DE"),

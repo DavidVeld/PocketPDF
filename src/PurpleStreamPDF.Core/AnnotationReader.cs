@@ -18,6 +18,10 @@ static partial class AnnotationReader
         markup.Created = DateOf(annotation, "/CreationDate");
         markup.Modified = DateOf(annotation, "/M");
         markup.ModifiedBy = annotation.Elements.ContainsKey(AnnotationWriter.ModifiedByKey) ? annotation.Elements.GetString(AnnotationWriter.ModifiedByKey) : null;
+        if (annotation.Elements.GetObject("/OC") is PdfDictionary layer && layer.Elements.GetName("/Type") == "/OCG"
+            && layer.Elements.GetString("/Name") is { Length: > 0 } layerName
+            && !(markup is CadMarkup && layerName == AnnotationWriter.CadLayerName)) // that one goes without saying
+            markup.Layer = layerName;
         markup.StampedFingerprint = markup.Fingerprint(); // as read: the next change stamps it again
         return markup;
     }

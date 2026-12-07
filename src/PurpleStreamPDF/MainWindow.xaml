@@ -186,6 +186,10 @@
                           ToolTip="Work in progress: a side panel of ready-made tools. Switched on in File ▸ Settings">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE90C;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="LayersMenuItem" Header="L_ayers" IsCheckable="True" Click="OnLayersToggled" Tag="LayersMenuItem"
+                          ToolTip="The side panel's Layers tab: the document's layers, to show or hide, add, delete, move, or put markups on">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE81E;" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem x:Name="DarkModeMenuItem" Header="_Dark mode" IsCheckable="True" Click="OnDarkModeToggled"
                           ToolTip="The window in dark colours. The drawing itself stays white">
@@ -994,86 +998,127 @@
             </ToolBar>
         </ToolBarTray>
 
-        <!-- The tool palette, work in progress: only with File ▸ Settings ▸ Show tool palette (WIP) ticked. -->
-        <Border x:Name="ToolPalette" DockPanel.Dock="Right" Width="220" MinWidth="160" Visibility="Collapsed"
+        <!-- The side panel: the tool palette, the document's layers and search, each a tab switched on in the View menu
+             (search with Shift+F). With every tab off, the panel goes. -->
+        <Border x:Name="SidePanel" DockPanel.Dock="Right" Width="220" MinWidth="160" Visibility="Collapsed"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
             <DockPanel>
-                <!-- Its left edge: drag to make the palette wider or narrower. -->
+                <!-- Its left edge: drag to make the panel wider or narrower. -->
                 <Thumb DockPanel.Dock="Left" Width="5" Cursor="SizeWE" DragDelta="OnToolPaletteResize" DragCompleted="OnToolPaletteResized"
-                       ToolTip="Drag to make the tool palette wider or narrower">
+                       ToolTip="Drag to make the side panel wider or narrower">
                     <Thumb.Template>
                         <ControlTemplate><Border Background="Transparent" /></ControlTemplate>
                     </Thumb.Template>
                 </Thumb>
-                <DockPanel DockPanel.Dock="Top" Margin="10,6,4,4">
-                    <Button DockPanel.Dock="Right" Click="OnCloseToolPalette" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                            ToolTip="Hide the tool palette. View ▸ Tool palette shows it again">
-                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
-                    </Button>
-                    <Button DockPanel.Dock="Right" Click="OnToolPaletteSettings" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                            ToolTip="Pick what the tool palette shows (Settings ▸ Tool palette)">
-                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" FontSize="11" />
-                    </Button>
-                    <Button DockPanel.Dock="Right" Click="OnRefreshSymbols" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                            ToolTip="Read the symbol folders again">
-                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="11" />
-                    </Button>
-                    <TextBlock Text="Tool palette" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </DockPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="6,0,6,6">
-                        <Expander Header="Review tools" IsExpanded="True"
-                                  ToolTip="Callouts whose colour says what to do with what they point at, for review markups a script or AI can act on">
-                            <StackPanel x:Name="PaletteReviewTools" Margin="0,4,0,0" />
-                        </Expander>
-                        <Expander Header="My tools" IsExpanded="True" Margin="0,6,0,0" ToolTip="Styles you saved: right-click a markup ▸ Save to tool palette…">
-                            <StackPanel Margin="0,4,0,0">
-                                <TextBlock x:Name="PaletteMyToolsHint" TextWrapping="Wrap" Margin="4,0,4,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           Text="Right-click a markup and pick Save to tool palette… to keep its style here." />
-                                <StackPanel x:Name="PaletteMyTools" />
+                <TabControl x:Name="SideTabs" Margin="0,4,0,0" BorderThickness="0" Background="Transparent">
+                    <!-- The tool palette, work in progress: only with File ▸ Settings ▸ Show tool palette (WIP) ticked. -->
+                    <TabItem x:Name="ToolPalette" Header="Tools" Visibility="Collapsed">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="4,2,0,4">
+                                <Button DockPanel.Dock="Right" Click="OnCloseToolPalette" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Hide the tool palette. View ▸ Tool palette shows it again">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
+                                </Button>
+                                <Button DockPanel.Dock="Right" Click="OnToolPaletteSettings" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Pick what the tool palette shows (Settings ▸ Tool palette)">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" FontSize="11" />
+                                </Button>
+                                <Button DockPanel.Dock="Right" Click="OnRefreshSymbols" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Read the symbol folders again">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="11" />
+                                </Button>
+                                <Border />
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="6,0,6,6">
+                                    <Expander Header="Review tools" IsExpanded="True"
+                                              ToolTip="Callouts whose colour says what to do with what they point at, for review markups a script or AI can act on">
+                                        <StackPanel x:Name="PaletteReviewTools" Margin="0,4,0,0" />
+                                    </Expander>
+                                    <Expander Header="My tools" IsExpanded="True" Margin="0,6,0,0" ToolTip="Styles you saved: right-click a markup ▸ Save to tool palette…">
+                                        <StackPanel Margin="0,4,0,0">
+                                            <TextBlock x:Name="PaletteMyToolsHint" TextWrapping="Wrap" Margin="4,0,4,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Text="Right-click a markup and pick Save to tool palette… to keep its style here." />
+                                            <StackPanel x:Name="PaletteMyTools" />
+                                        </StackPanel>
+                                    </Expander>
+                                    <!-- One expander per symbol folder: filled by ShowSymbols from the program's, the shared and the local folder. -->
+                                    <StackPanel x:Name="PaletteSymbols" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </TabItem>
+                    <!-- The document's layers: tick to show, and add, delete, move up or down, or put the selected markups on one. -->
+                    <TabItem x:Name="LayersTab" Header="Layers" Visibility="Collapsed">
+                        <DockPanel Margin="4,2,4,6">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Click="OnCloseLayers" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Hide the layers. View ▸ Layers shows them again">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
+                                </Button>
+                                <Button x:Name="NewLayerButton" DockPanel.Dock="Left" Click="OnNewLayer" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="New layer">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE710;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="DeleteLayerButton" DockPanel.Dock="Left" Click="OnDeleteLayer" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Delete the picked layer. What is on it stays, on no layer: always shown">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE74D;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="LayerUpButton" DockPanel.Dock="Left" Click="OnLayerUp" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Move the picked layer up the list">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE70E;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="LayerDownButton" DockPanel.Dock="Left" Click="OnLayerDown" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Move the picked layer down the list">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE70D;" FontSize="11" />
+                                </Button>
+                                <Button x:Name="PutOnLayerButton" DockPanel.Dock="Left" Click="OnPutOnLayer" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Put the selected markups on the picked layer">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8DE;" FontSize="11" />
+                                </Button>
+                                <Border />
+                            </DockPanel>
+                            <TextBlock x:Name="LayersHint" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="4,0,4,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ListBox x:Name="LayerList" BorderThickness="0" Background="Transparent" SelectionChanged="OnLayerPicked"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                        </DockPanel>
+                    </TabItem>
+                    <!-- Search (Shift+F): the page text of the document in view, and optionally its markups' text. Click a match to go to it. -->
+                    <TabItem x:Name="SearchTab" Header="Search" Visibility="Collapsed">
+                        <DockPanel Margin="6,2,4,8">
+                            <DockPanel DockPanel.Dock="Top">
+                                <Button DockPanel.Dock="Right" Click="OnCloseSearch" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                                        ToolTip="Hide search (Shift+F or Esc)">
+                                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
+                                </Button>
+                                <Border />
+                            </DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+                                <Button DockPanel.Dock="Right" Content="Search" Click="OnSearch" Margin="6,0,0,0" />
+                                <TextBox x:Name="SearchBox" KeyDown="OnSearchBoxKeyDown" ToolTip="Enter searches, Esc closes" />
+                            </DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                                <CheckBox x:Name="SearchMarkups" Content="Search markups" ToolTip="Also the text of text boxes, callouts, tags and cloud tags" />
+                                <CheckBox x:Name="SearchMatchCase" Content="Case sensitive" />
+                                <CheckBox x:Name="SearchWholeWords" Content="Whole words only" />
                             </StackPanel>
-                        </Expander>
-                        <!-- One expander per symbol folder: filled by ShowSymbols from the program's, the shared and the local folder. -->
-                        <StackPanel x:Name="PaletteSymbols" />
-                    </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
-
-        <!-- Search (Shift+F): the page text of the document in view, and optionally its markups' text. Click a match to go to it. -->
-        <Border x:Name="SearchPanel" DockPanel.Dock="Left" Width="300" Visibility="Collapsed"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="10,6,8,8">
-                <DockPanel DockPanel.Dock="Top">
-                    <Button DockPanel.Dock="Right" Click="OnCloseSearch" Padding="6,4" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                            ToolTip="Hide search (Shift+F or Esc)">
-                        <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE711;" FontSize="10" />
-                    </Button>
-                    <TextBlock Text="Search" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
-                    <Button DockPanel.Dock="Right" Content="Search" Click="OnSearch" Margin="6,0,0,0" />
-                    <TextBox x:Name="SearchBox" KeyDown="OnSearchBoxKeyDown" ToolTip="Enter searches, Esc closes" />
-                </DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="0,8,0,0">
-                    <CheckBox x:Name="SearchMarkups" Content="Search markups" ToolTip="Also the text of text boxes, callouts, tags and cloud tags" />
-                    <CheckBox x:Name="SearchMatchCase" Content="Case sensitive" />
-                    <CheckBox x:Name="SearchWholeWords" Content="Whole words only" />
-                </StackPanel>
-                <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,8,0,4" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ListBox x:Name="SearchResults" SelectionChanged="OnSearchResultPicked" BorderThickness="0" Background="Transparent"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="local:SearchHit">
-                            <TextBlock TextWrapping="Wrap">
-                                <Run Text="{Binding Where, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /><Run
-                                     Text="{Binding Before, Mode=OneWay}" /><Run
-                                     Text="{Binding Match, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" /><Run
-                                     Text="{Binding After, Mode=OneWay}" />
-                            </TextBlock>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                            <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,8,0,4" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ListBox x:Name="SearchResults" SelectionChanged="OnSearchResultPicked" BorderThickness="0" Background="Transparent"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="local:SearchHit">
+                                        <TextBlock TextWrapping="Wrap">
+                                            <Run Text="{Binding Where, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /><Run
+                                                 Text="{Binding Before, Mode=OneWay}" /><Run
+                                                 Text="{Binding Match, Mode=OneWay}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" /><Run
+                                                 Text="{Binding After, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
             </DockPanel>
         </Border>
 

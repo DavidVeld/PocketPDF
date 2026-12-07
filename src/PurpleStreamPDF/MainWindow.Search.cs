@@ -14,15 +14,18 @@ public partial class MainWindow
 {
     const int ExcerptLength = 30; // characters shown either side of a match
     DocumentTab? _searchedDoc; // the document the results are from
+    bool _searchOpen; // the side panel's Search tab is shown: for this session only
 
     void OnSearchMenu(object sender, RoutedEventArgs e) => ToggleSearch();
 
     void OnCloseSearch(object sender, RoutedEventArgs e) => ToggleSearch();
 
+    /// <summary>Shows the Search tab, or brings it to the front; hides it if it is in front already.</summary>
     void ToggleSearch()
     {
-        bool show = SearchPanel.Visibility != Visibility.Visible;
-        SearchPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        bool show = !_searchOpen || SideTabs.SelectedItem != SearchTab;
+        _searchOpen = show;
+        UpdateSidePanel(pick: SearchTab);
         if (show)
         {
             SearchBox.Focus();

@@ -223,7 +223,7 @@ public partial class MainWindow
         {
             var bytes = change(MarkupFile.SaveToBytes(doc.Loaded));
             loaded = MarkupFile.Load(bytes);
-            renderer = new PdfRenderer(bytes);
+            renderer = new PdfRenderer(MarkupFile.RenderBytes(loaded, new HashSet<string>())); // without annotations on layers that are off
         }
         catch (Exception ex)
         {

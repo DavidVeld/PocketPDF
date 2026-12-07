@@ -45,7 +45,14 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   weight and other looks of QA boxes, compare clouds and new CAD dimensions. *Tool palette*: the work-in-progress
   switch, the symbol folders, and a tick for each folder row (Steel\UB) to show or leave out of the palette.
   *Shortcuts*: every command's letters, with a search box.
-- **Tool palette (work in progress)**: a side panel of ready-made tools, off until File ▸ Settings ▸ Show tool
+- **Side panel**: one panel on the right with a tab each for the tool palette, the layers and search. View ▸ Tool
+  palette and View ▸ Layers show or hide their tabs, Shift+F search; each tab's ✕ hides it, and the panel goes with
+  the last one. Drag its left edge to make it wider.
+- **Layers** (View ▸ Layers, LA): the PDF's layers, as the file lists them. Tick to show or hide one: the drawing on
+  it and the markups on it go. + adds a layer under the picked one, the bin deletes it (what was on it stays, on no
+  layer, and always shows), the arrows move it up or down the list, and the last button puts the selected markups on
+  it. Saving writes the layers into the file, which opens with them as you left them in any viewer.
+- **Tool palette (work in progress)**: a tab of ready-made tools, off until File ▸ Settings ▸ Show tool
   palette (WIP) is ticked. View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
   The gear button at its top opens Settings ▸ Tool palette, to pick which steel families and other folder rows it shows.
   Drag its left edge to make it wider or narrower; the width is kept for next time.
@@ -227,7 +234,7 @@ its tool's.
 | --- | --- |
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
-| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Dark mode |
+| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Layers, Dark mode |
 | Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leader |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
