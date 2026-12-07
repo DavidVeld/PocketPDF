@@ -242,7 +242,7 @@ its tool's.
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
-| Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, Check for updates, About |
+| Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, About |
 
 The status bar has the page list switch, Snap and its settings, rotate page, page buttons, fit and zoom, the cursor position in
 real millimetres, and the drawing scale (click it to pick or calibrate one).
@@ -276,10 +276,6 @@ PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and ed
 The version is `0.x.y`, made at build time from the number of git commits since the versioning started: every
 commit is a new version. 0.0.98 was followed by 0.1.0, and each 0.x.999 by the next 0.x.0. Nothing needs bumping by hand. It shows in the title
 bar and under Help ▸ About. A build without git (from a downloaded zip) shows the .NET default, 1.0.0.
-
-At startup PurpleStreamPDF asks GitHub for the latest release and, when it is newer, offers to open its download page
-(Help ▸ Check for updates does the same on demand). Tag releases with the version they were built from, as
-`v0.x.y`; with no release published, the startup check stays quiet.
 
 ## Keyboard and mouse
 
