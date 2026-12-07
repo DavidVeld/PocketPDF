@@ -53,6 +53,8 @@ static partial class AnnotationReader
                 "/Ink" => ReadPen(annotation),
                 "/Line" when annotation.Elements.GetName("/IT") == "/LineDimension" => ReadMeasure(annotation, MeasureKind.Distance, "/L"),
                 "/Line" when !annotation.Elements.ContainsKey("/IT") => ReadLine(annotation),
+                // A pasted picture is a rectangle whose appearance shows it: it becomes a sheet of that appearance.
+                "/Square" when DrawsImage(annotation) => IsCloud(annotation) ? null : ReadPicture(annotation, page),
                 // Cloudy or see-through rectangles stay untouched: redrawing them here would lose the bumps or make them opaque.
                 "/Square" when !IsCloud(annotation) && !IsSeeThrough(annotation) => ReadRectangle(annotation),
                 "/PolyLine" when annotation.Elements.GetName("/IT") == "/PolyLineDimension" => ReadMeasure(annotation, MeasureKind.Length, "/Vertices"),
@@ -111,7 +113,29 @@ static partial class AnnotationReader
             Source = source.UnfilteredValue, SourceWidth = size.Elements.GetReal(0), SourceHeight = size.Elements.GetReal(1),
             TopLeft = topLeft, BottomRight = bottomRight,
             ClipLeft = clip.Elements.GetReal(0), ClipTop = clip.Elements.GetReal(1), ClipRight = clip.Elements.GetReal(2), ClipBottom = clip.Elements.GetReal(3),
-            Opacity = sheet.Elements.GetReal("/Opacity"), Tinted = sheet.Elements.GetBoolean("/Tinted"),
+            Opacity = sheet.Elements.GetReal("/Opacity"), Tinted = sheet.Elements.GetBoolean("/Tinted"), KeepsWhite = sheet.Elements.GetBoolean("/KeepsWhite"),
+            Color = ColorOf(annotation) ?? "#1E88E5",
+        };
+    }
+
+    /// <summary>
+    /// A picture pasted in another viewer, where it shows, its <see cref="PlacedSheetMarkup.Source"/> still empty:
+    /// <see cref="MarkupFile.Load(byte[])"/> fills it in with <see cref="PlacedSheet.FromAppearance"/>.
+    /// </summary>
+    static PlacedSheetMarkup ReadPicture(PdfDictionary annotation, PageGeometry page)
+    {
+        var form = (PdfDictionary)((PdfDictionary)annotation.Elements.GetObject("/AP")!).Elements.GetObject("/N")!;
+        var box = PlacedSheet.AppearanceBox(form);
+        var (width, height) = page.Rotation % 180 == 0 ? (box.Right - box.Left, box.Top - box.Bottom) : (box.Top - box.Bottom, box.Right - box.Left);
+        var rect = annotation.Elements.GetRectangle("/Rect");
+        var shown = page.ToView( // viewers stretch the appearance over /Rect
+new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rect.X1, rect.X2), Math.Max(rect.Y1, rect.Y2)));
+        return new PlacedSheetMarkup
+        {
+            SourceWidth = width, SourceHeight = height,
+            TopLeft = page.ToPdf(shown.TopLeft), BottomRight = page.ToPdf(new ViewPoint(shown.Right, shown.Bottom)),
+            Opacity = annotation.Elements.ContainsKey("/CA") ? annotation.Elements.GetReal("/CA") : 1,
+            KeepsWhite = true,
             Color = ColorOf(annotation) ?? "#1E88E5",
         };
     }
@@ -282,6 +306,19 @@ static partial class AnnotationReader
 
     static bool IsSeeThrough(PdfDictionary annotation) =>
         annotation.Elements.ContainsKey("/CA") && annotation.Elements.GetReal("/CA") < 1;
+
+    /// <summary>True if the annotation's appearance shows a picture (a pasted image), possibly inside nested forms.</summary>
+    static bool DrawsImage(PdfDictionary annotation) =>
+        (annotation.Elements.GetObject("/AP") as PdfDictionary)?.Elements.GetObject("/N") is PdfDictionary appearance && HasImage(appearance, 4);
+
+    static bool HasImage(PdfDictionary form, int depth)
+    {
+        if (depth == 0 || (form.Elements.GetObject("/Resources") as PdfDictionary)?.Elements.GetObject("/XObject") is not PdfDictionary objects) return false;
+        foreach (var item in objects.Elements.Values)
+            if (Resolve(item) is PdfDictionary inner
+                && (inner.Elements.GetName("/Subtype") == "/Image" || HasImage(inner, depth - 1))) return true;
+        return false;
+    }
 
     /// <summary>The object a reference points to, or the item itself if it is no reference.</summary>
     internal static PdfItem? Resolve(PdfItem? item) => item is PdfSharp.Pdf.Advanced.PdfReference reference ? reference.Value : item;

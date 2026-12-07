@@ -41,6 +41,9 @@ public sealed record LoadedPdf(
     /// <summary>True when a layer was added, deleted, moved, or switched on or off since the file was read.</summary>
     public bool HasChangedLayers => !Layers.SequenceEqual(LayersFromFile);
 
+    /// <summary>Annotations PurpleStreamPDF could read but not copy (a pasted picture, say): saving leaves them as they are.</summary>
+    internal HashSet<string> Untouched { get; init; } = [];
+
     /// <summary>True when a page was turned since the file was read.</summary>
     public bool HasTurnedPages => Pages.Where((page, pageIndex) => page.Rotation != _rotationsFromFile[pageIndex]).Any();
 }
@@ -82,15 +85,17 @@ public static class MarkupFile
         var pages = new List<PageGeometry>();
         var markupsByPage = new Dictionary<int, List<Markup>>();
         var scales = new Dictionary<int, double>();
+        var pictures = new List<(PlacedSheetMarkup Sheet, int PageIndex, int IndexInPage)>();
         for (int pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
         {
             var geometry = PageGeometry.FromPage(document.Pages[pageIndex]);
             pages.Add(geometry);
-            markupsByPage[pageIndex] = ReadEditableMarkups(document.Pages[pageIndex], pageIndex, geometry);
+            markupsByPage[pageIndex] = ReadEditableMarkups(document.Pages[pageIndex], pageIndex, geometry, pictures);
             if (ViewportScale(document.Pages[pageIndex]) is { } scale) scales[pageIndex] = scale;
         }
+        var untouched = FillPictureSources(originalBytes, pictures, markupsByPage);
         var layers = PdfLayers.Read(document);
-        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales, Layers = [.. layers], LayersFromFile = layers };
+        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales, Layers = [.. layers], LayersFromFile = layers, Untouched = untouched };
     }
 
     /// <summary>
@@ -217,7 +222,8 @@ public static class MarkupFile
                 for (int i = annotations.Elements.Count - 1; i >= 0; i--)
                 {
                     if (Resolve(annotations.Elements[i]) is not PdfDictionary annotation) continue;
-                    if (AnnotationReader.TryRead(annotation, geometryInFile) == null) continue; // not ours to touch
+                    if (AnnotationReader.TryRead(annotation, geometryInFile) == null
+                        || loaded.Untouched.Contains(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue; // not ours to touch
 
                     if (!markupsFromFile.TryGetValue(AnnotationKey(annotations.Elements[i], pageIndex, i), out var markup))
                     {
@@ -275,7 +281,37 @@ public static class MarkupFile
     }
 
     /// <summary>Reads the editable annotations on a page into markups. Each markup remembers which annotation it came from.</summary>
-    static List<Markup> ReadEditableMarkups(PdfPage page, int pageIndex, PageGeometry geometry)
+    /// <summary>
+    /// Gives each pasted picture its source: what its annotation shows, on a page of its own. Only a document opened for
+    /// import can hand pages over, so the file is opened once more. A picture that can't be copied stays untouched in the file:
+    /// its key is returned.
+    /// </summary>
+    static HashSet<string> FillPictureSources(byte[] originalBytes, List<(PlacedSheetMarkup Sheet, int PageIndex, int IndexInPage)> pictures, Dictionary<int, List<Markup>> markupsByPage)
+    {
+        var untouched = new HashSet<string>();
+        if (pictures.Count == 0) return untouched;
+        PdfDocument? input = null;
+        try { input = PdfReader.Open(new MemoryStream(originalBytes), PdfDocumentOpenMode.Import); }
+        catch (Exception exception) when (exception is not OutOfMemoryException) { }
+        using var _ = input;
+        foreach (var (sheet, pageIndex, indexInPage) in pictures)
+        {
+            try
+            {
+                var page = input!.Pages[pageIndex];
+                var annotation = (PdfDictionary)Resolve(((PdfArray)page.Elements.GetObject("/Annots")!).Elements[indexInPage])!;
+                sheet.Source = PlacedSheet.FromAppearance(page, annotation);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                markupsByPage[pageIndex].Remove(sheet);
+                untouched.Add(sheet.Origin!.AnnotationKey);
+            }
+        }
+        return untouched;
+    }
+
+    static List<Markup> ReadEditableMarkups(PdfPage page, int pageIndex, PageGeometry geometry, List<(PlacedSheetMarkup, int, int)> pictures)
     {
         var markups = new List<Markup>();
         if (page.Elements.GetObject("/Annots") is not PdfArray annotations) return markups;
@@ -288,6 +324,7 @@ public static class MarkupFile
             var bounds = new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rect.X1, rect.X2), Math.Max(rect.Y1, rect.Y2));
             markup.Origin = new AnnotationOrigin(AnnotationKey(annotations.Elements[i], pageIndex, i), markup.Fingerprint(), bounds);
             markups.Add(markup);
+            if (markup is PlacedSheetMarkup { Source.Length: 0 } picture) pictures.Add((picture, pageIndex, i));
         }
         return markups;
     }

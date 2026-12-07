@@ -8,13 +8,78 @@ public class MarkupFileTests
     {
         [RotatedPage] =
         [
-            new TextMarkup { TextPosition = new(200, 300), Text = "Ø 20 bar – check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Center },
+            new TextMarkup { TextPosition = new(200, 300), Text = "Ã˜ 20 bar â€“ check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Center },
             new TextMarkup { ArrowTip = new(300, 200), Knee = new(350, 260), LeaderStart = 6, TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
         ],
         [PlainPage] = [new CloudMarkup { Vertices = [new(20, 20), new(80, 20), new(50, 80)] }],
     };
+
+    [Fact]
+    public void A_pasted_picture_becomes_a_sheet_of_what_it_shows_and_can_be_resized()
+    {
+        using var file = new TestPdf();
+        using var saved = new TestPdf();
+        using (var document = new PdfSharp.Pdf.PdfDocument())
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 400, 400);
+            PdfSharp.Pdf.PdfDictionary Form(string name, PdfSharp.Pdf.PdfDictionary drawn, string content)
+            {
+                var form = new PdfSharp.Pdf.PdfDictionary(document);
+                form.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/XObject");
+                form.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/Form");
+                form.Elements["/BBox"] = TestPdf.Box(50, 100, 100, 150);
+                form.Elements["/Resources"] = new PdfSharp.Pdf.PdfDictionary(document) { Elements = { ["/XObject"] = new PdfSharp.Pdf.PdfDictionary(document) { Elements = { [name] = drawn.Reference! } } } };
+                form.CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+                document.Internals.AddObject(form);
+                return form;
+            }
+            // A 1 x 1 red picture, one form deep as another viewer may nest it, stretched over the rectangle.
+            var image = new PdfSharp.Pdf.PdfDictionary(document);
+            image.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/XObject");
+            image.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/Image");
+            image.Elements["/Width"] = new PdfSharp.Pdf.PdfInteger(1);
+            image.Elements["/Height"] = new PdfSharp.Pdf.PdfInteger(1);
+            image.Elements["/ColorSpace"] = new PdfSharp.Pdf.PdfName("/DeviceRGB");
+            image.Elements["/BitsPerComponent"] = new PdfSharp.Pdf.PdfInteger(8);
+            image.CreateStream([255, 0, 0]);
+            document.Internals.AddObject(image);
+            var appearance = Form("/Fm0", Form("/Im0", image, "q 50 0 0 50 50 100 cm /Im0 Do Q"), "/Fm0 Do");
+            PdfSharp.Pdf.PdfDictionary Square(double left)
+            {
+                var square = new PdfSharp.Pdf.PdfDictionary(document);
+                square.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/Annot");
+                square.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/Square");
+                square.Elements["/Rect"] = TestPdf.Box(left, 100, left + 50, 150);
+                document.Internals.AddObject(square);
+                return square;
+            }
+            var pasted = Square(50);
+            pasted.Elements["/AP"] = new PdfSharp.Pdf.PdfDictionary(document) { Elements = { ["/N"] = appearance.Reference! } };
+            page.Elements["/Annots"] = new PdfSharp.Pdf.PdfArray(document, pasted.Reference!, Square(200).Reference!);
+            document.Save(file.FilePath);
+        }
+
+        var loaded = MarkupFile.Load(file.FilePath);
+        var markups = loaded.MarkupsByPage[0];
+        Assert.IsType<RectangleMarkup>(markups[1]);
+        var picture = Assert.IsType<PlacedSheetMarkup>(markups[0]);
+        Assert.True(picture.KeepsWhite);
+        Assert.Equal((new PdfPoint(50, 150), new PdfPoint(100, 100)), (picture.TopLeft, picture.BottomRight));
+        var pixels = PlacedSheet.Render(picture.Source, 1, null, keepWhite: true);
+        Assert.Equal((50, 50), (pixels.Width, pixels.Height));
+        int middle = (25 * pixels.Width + 25) * 4;
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, pixels.BgraPixels[middle..(middle + 4)]); // red, solid
+
+        // Twice as wide: it saves as a sheet, the picture stretched, and loads back as one.
+        picture.BottomRight = new PdfPoint(150, 100);
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, saved.FilePath);
+        var reloaded = Assert.IsType<PlacedSheetMarkup>(MarkupFile.Load(saved.FilePath).MarkupsByPage[0][0]);
+        Assert.True(reloaded.KeepsWhite);
+        Assert.Equal(new PdfPoint(150, 100), reloaded.BottomRight);
+    }
 
     [Fact]
     public void Saved_markups_load_back_the_same()

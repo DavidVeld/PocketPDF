@@ -401,6 +401,7 @@ static class AnnotationWriter
                         ["/Clip"] = new PdfArray(document, new PdfReal(sheet.ClipLeft), new PdfReal(sheet.ClipTop), new PdfReal(sheet.ClipRight), new PdfReal(sheet.ClipBottom)),
                         ["/Opacity"] = new PdfReal(sheet.Opacity),
                         ["/Tinted"] = new PdfBoolean(sheet.Tinted),
+                        ["/KeepsWhite"] = new PdfBoolean(sheet.KeepsWhite),
                     },
                 };
                 break;
@@ -509,7 +510,7 @@ static class AnnotationWriter
         double scale = sheet.Placed(page).Width / sheet.SourceWidth * SheetDpi / 72; // pixels per point of the source
         double pixels = sheet.SourceWidth * sheet.SourceHeight * scale * scale;
         if (pixels > MaxSheetPixels) scale *= Math.Sqrt(MaxSheetPixels / pixels);
-        var bitmap = PlacedSheet.Render(sheet.Source, scale, sheet.Tinted ? sheet.Color : null);
+        var bitmap = PlacedSheet.Render(sheet.Source, scale, sheet.Tinted ? sheet.Color : null, sheet.KeepsWhite);
         int left = Math.Clamp((int)Math.Floor(sheet.ClipLeft * bitmap.Width), 0, bitmap.Width - 1);
         int right = Math.Clamp((int)Math.Ceiling(sheet.ClipRight * bitmap.Width), left + 1, bitmap.Width);
         int top = Math.Clamp((int)Math.Floor(sheet.ClipTop * bitmap.Height), 0, bitmap.Height - 1);

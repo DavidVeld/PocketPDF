@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
 using PdfSharp.Pdf.IO;
 
 namespace PurpleStreamPDF.Core;
@@ -35,6 +36,9 @@ public sealed class PlacedSheetMarkup : Markup
 
     /// <summary>Draws every line in <see cref="Markup.Color"/>, to tell it apart from the drawing underneath.</summary>
     public bool Tinted { get; set; }
+
+    /// <summary>Shows its white instead of leaving it out, covering what is underneath: a picture pasted in another viewer.</summary>
+    public bool KeepsWhite { get; set; }
 
     public bool IsClipped => ClipLeft > 0 || ClipTop > 0 || ClipRight < 1 || ClipBottom < 1;
 
@@ -102,6 +106,38 @@ public static class PlacedSheet
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// The area an annotation's appearance form draws on, in page space: its /BBox moved by its /Matrix.
+    /// That is the page <see cref="FromAppearance"/> puts it on.
+    /// </summary>
+    internal static PdfRect AppearanceBox(PdfDictionary form)
+    {
+        var box = form.Elements.GetRectangle("/BBox");
+        double[] m = form.Elements.GetObject("/Matrix") is PdfArray { Elements.Count: 6 } matrix
+            ? Enumerable.Range(0, 6).Select(matrix.Elements.GetReal).ToArray() : [1, 0, 0, 1, 0, 0];
+        return PdfRect.Around(new[] { (box.X1, box.Y1), (box.X1, box.Y2), (box.X2, box.Y1), (box.X2, box.Y2) }
+            .Select(corner => new PdfPoint(m[0] * corner.Item1 + m[2] * corner.Item2 + m[4], m[1] * corner.Item1 + m[3] * corner.Item2 + m[5])));
+    }
+
+    /// <summary>
+    /// What an annotation on <paramref name="page"/> shows (its appearance), on a page of its own turned as that page is.
+    /// <paramref name="page"/> must come from a document opened for import; it is changed in memory to do this.
+    /// </summary>
+    internal static byte[] FromAppearance(PdfPage page, PdfDictionary annotation)
+    {
+        var appearance = (PdfReference)((PdfDictionary)annotation.Elements.GetObject("/AP")!).Elements["/N"]!;
+        var box = AppearanceBox((PdfDictionary)appearance.Value);
+        // Only the picture goes along: the page's own drawing and annotations are left behind.
+        page.Elements["/Resources"] = new PdfDictionary(page.Owner) { Elements = { ["/XObject"] = new PdfDictionary(page.Owner) { Elements = { ["/Picture"] = appearance } } } };
+        foreach (string key in new[] { "/Contents", "/Annots", "/CropBox", "/BleedBox", "/TrimBox", "/ArtBox", "/VP", "/Group" }) page.Elements.Remove(key);
+        page.Elements["/MediaBox"] = new PdfRectangle(new XPoint(box.Left, box.Bottom), new XPoint(box.Right, box.Top));
+        using var output = new PdfDocument();
+        output.AddPage(page).Contents.AppendContent().CreateStream("/Picture Do"u8.ToArray());
+        using var stream = new MemoryStream();
+        output.Save(stream);
+        return stream.ToArray();
+    }
+
     /// <summary>A sheet of <paramref name="onePagePdf"/> at its own size, its top-left corner at <paramref name="topLeft"/> (view space).</summary>
     public static PlacedSheetMarkup Create(byte[] onePagePdf, ViewPoint topLeft, PageGeometry page, double scale = 1)
     {
@@ -128,10 +164,12 @@ public static class PlacedSheet
     /// <summary>
     /// Draws the source page at <paramref name="scale"/> (1 = 72 dpi), its white paper see-through: lighter parts fade out,
     /// so the drawing underneath shows between the lines. With <paramref name="tint"/> ("#RRGGBB"), every line is in that colour.
+    /// With <paramref name="keepWhite"/> and no tint it is drawn as it is.
     /// </summary>
-    public static PageBitmap Render(byte[] source, double scale, string? tint)
+    public static PageBitmap Render(byte[] source, double scale, string? tint, bool keepWhite = false)
     {
         var (pixels, width, height) = new PdfRenderer(source).Render(0, scale);
+        if (keepWhite && tint == null) return new PageBitmap(pixels, width, height);
         var (tintRed, tintGreen, tintBlue) = tint is { Length: 7 }
             ? (Convert.ToByte(tint[1..3], 16), Convert.ToByte(tint[3..5], 16), Convert.ToByte(tint[5..7], 16)) : ((byte)0, (byte)0, (byte)0);
         for (int i = 0; i < pixels.Length; i += 4)

@@ -1836,7 +1836,8 @@ public sealed partial class MarkupCanvas : Canvas
         if (SheetImages.TryGetValue(source, out var known) && known.Tint == tint) return known.Bitmap;
         SheetImages.AddOrUpdate(source, new SheetImage(tint, null));
         double scale = SheetImagePixels / Math.Max(sheet.SourceWidth, sheet.SourceHeight);
-        Task.Run(() => PlacedSheet.Render(source, scale, tint)).ContinueWith(drawn =>
+        bool keepWhite = sheet.KeepsWhite;
+        Task.Run(() => PlacedSheet.Render(source, scale, tint, keepWhite)).ContinueWith(drawn =>
         {
             if (!SheetImages.TryGetValue(source, out var current) || current.Tint != tint) return; // the tint changed meanwhile
             if (drawn.Exception is { } problem)
