@@ -1477,6 +1477,15 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        // A symbol's size typed: Space takes it, as Enter does, and turns the symbol (a unit goes on without a space: "10cm").
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Space && _sizingSymbol != null && CadInputBar.IsKeyboardFocusWithin
+            && (SymbolSizeTyped == _symbolSizeApplied || ApplySymbolSize()))
+        {
+            Focus();
+            MarkupLayer.TurnPlacing();
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.R or Key.Space && !CadInputBar.IsKeyboardFocusWithin && MarkupLayer.TurnPlacing()) // before R picks the rectangle tool; not while typing a size ("10 cm")
         {
             e.Handled = true;
@@ -2628,6 +2637,9 @@ public partial class MainWindow : Window
         // A rectangle starts as an outline, a mask as a white box; the fill picker changes either.
         if (MarkupLayer.Tool is MarkupTool.Rectangle or MarkupTool.Mask)
             PickFill(MarkupLayer.Tool == MarkupTool.Mask ? RectangleMarkup.MaskFill : null);
+        // Lines start solid, not in the callout's dashes.
+        if (MarkupLayer.Tool is MarkupTool.Line or MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle)
+            SelectByTag(LineStylePicker, tag => tag == nameof(AreaLineStyle.Solid));
         RestoreToolStyle(); // the style it was last left in, over those starting ones
         // A tag points at a spot, so it has no area; a cloud is always clouded. The outline picked is the callout's.
         ShapePicker.IsEnabled = MarkupLayer.Tool != MarkupTool.Tag;
@@ -2680,7 +2692,8 @@ public partial class MainWindow : Window
             TextMarkup { Leaders.Count: > 0 } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
             CadDimensionMarkup dimension => dimension.Ending, _ => null,
         };
-        if (markup is CloudMarkup area) SelectByTag(LineStylePicker, tag => tag == area.Style.ToString());
+        AreaLineStyle? lineStyle = markup switch { CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup line => line.Style, _ => null };
+        if (lineStyle is { } style) SelectByTag(LineStylePicker, tag => tag == style.ToString());
         if (markup is CadHatchMarkup hatch) SelectByTag(HatchPicker, tag => tag == hatch.Pattern.ToString());
         if (markup is IFillable { CanFill: true } shape)
         {

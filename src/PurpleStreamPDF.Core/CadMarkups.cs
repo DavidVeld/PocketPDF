@@ -11,6 +11,8 @@ public sealed class CadLineMarkup : CadMarkup, IFillable
 {
     public List<PdfPoint> Points { get; set; } = [];
     public bool Closed { get; set; }
+    /// <summary>Solid, Dashed or DashDot.</summary>
+    public AreaLineStyle Style { get; set; } = AreaLineStyle.Solid;
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public bool CanFill => Closed;

@@ -583,14 +583,23 @@ public sealed partial class MarkupCanvas : Canvas
         Redraw();
     }
 
-    /// <summary>Sets the outline of new areas, and of the selected one.</summary>
+    /// <summary>Sets the outline of new areas and lines, and of the selected ones. Lines take only solid, dashed and dash-dot.</summary>
     public void ApplyLineStyle(AreaLineStyle style)
     {
         CurrentLineStyle = style;
-        if (_selection.Count > 0) ChangeSelected(markup => markup is CloudMarkup area && area.Style != style && Do(() => area.Style = style));
+        bool forLines = IsLineStyle(style);
+        if (_selection.Count > 0) ChangeSelected(markup => markup switch
+        {
+            CloudMarkup area => area.Style != style && Do(() => area.Style = style),
+            LineMarkup line when forLines => line.Style != style && Do(() => line.Style = style),
+            CadLineMarkup line when forLines => line.Style != style && Do(() => line.Style = style),
+            _ => false,
+        });
         else if (_areaAwaitingTag is { } pending) pending.Style = style;
         Redraw();
     }
+
+    static bool IsLineStyle(AreaLineStyle style) => style is AreaLineStyle.Solid or AreaLineStyle.Dashed or AreaLineStyle.DashDot;
 
     /// <summary>Markups whose text F2 or a double-click edits; a dimension's is its length.</summary>
     static bool HasText(Markup? markup) => markup is TextMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
@@ -1010,10 +1019,11 @@ public sealed partial class MarkupCanvas : Canvas
         if (_windowStart is { } windowStart)
         {
             _windowStart = null;
-            var window = ViewRect.Around([windowStart, ToViewPoint(e.GetPosition(this))]);
+            var windowEnd = ToViewPoint(e.GetPosition(this));
+            var window = ViewRect.Around([windowStart, windowEnd]);
             if (Math.Max(window.Width, window.Height) * _screenUnitsPerPoint < 3) { } // a click on empty space
             else if (Tool == MarkupTool.CadTrim) TrimInWindow(window, extend: _windowToggles || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
-            else SelectInWindow(window, _windowToggles);
+            else SelectInWindow(window, _windowToggles, crossing: windowEnd.X < windowStart.X);
             Redraw();
         }
         if (_dragPreviousPosition != null) (_kneeGuides, _snapMarker) = ([], null); // a drag's snap shows only while it is dragged
@@ -1120,17 +1130,24 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>
-    /// Selects every markup the window touches: inside it or crossing its edge. With <paramref name="toggle"/> (Shift),
-    /// those it touches swap: selected ones drop out, the others are added, and the rest of the selection stays.
+    /// Selects the markups in the window: dragged right to left (<paramref name="crossing"/>), every one it touches, inside
+    /// it or crossing its edge; dragged left to right, only those wholly inside it. With <paramref name="toggle"/> (Shift),
+    /// those swap: selected ones drop out, the others are added, and the rest of the selection stays.
     /// </summary>
-    void SelectInWindow(ViewRect window, bool toggle)
+    void SelectInWindow(ViewRect window, bool toggle, bool crossing)
     {
+        var area = new Rect(window.Left, window.Top, window.Width, window.Height);
         var touched = new HashSet<Markup>();
         VisualTreeHelper.HitTest(this, null, result =>
         {
             if (TagOf(result.VisualHit) is Markup markup) touched.Add(markup);
             return HitTestResultBehavior.Continue;
-        }, new GeometryHitTestParameters(new RectangleGeometry(new Rect(window.Left, window.Top, window.Width, window.Height))));
+        }, new GeometryHitTestParameters(new RectangleGeometry(area)));
+        if (!crossing) // every shape drawn for the markup within the window
+            foreach (var shape in Children.OfType<FrameworkElement>())
+                if (shape.Tag is Markup markup && touched.Contains(markup)
+                    && !area.Contains(shape.TransformToAncestor(this).TransformBounds(VisualTreeHelper.GetDescendantBounds(shape))))
+                    touched.Remove(markup);
         Select(_markups.Where(markup => toggle ? touched.Contains(markup) != _selection.Contains(markup) : touched.Contains(markup)));
     }
 
@@ -1549,6 +1566,9 @@ public sealed partial class MarkupCanvas : Canvas
             markup.LineWidth = markup is TextMarkup { Leaders.Count: > 0, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
         }
         if (TakesFont(markup)) markup.Font = CurrentFont;
+        var lineStyle = IsLineStyle(CurrentLineStyle) ? CurrentLineStyle : AreaLineStyle.Solid;
+        if (markup is LineMarkup line) line.Style = lineStyle;
+        else if (markup is CadLineMarkup cadLine && Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle) cadLine.Style = lineStyle; // an offset copy keeps its own
         markup.Subject = CurrentSubject;
         markup.StampNew();
         _markups.Add(markup);
@@ -2533,6 +2553,7 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     static readonly Brush TextSelectionBrush = CreateFrozenBrush(Color.FromArgb(90, 0x1E, 0x88, 0xE5));
+    static readonly Brush CrossingWindowBrush = CreateFrozenBrush(Color.FromArgb(90, 0x43, 0xA0, 0x47));
     static readonly Brush SheetEditWash = CreateFrozenBrush(Color.FromArgb(150, 255, 255, 255));
 
     static Brush CreateFrozenBrush(Color color)
@@ -2683,7 +2704,7 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case LineMarkup line:
-                foreach (var shape in CreateLeader(_page!.ToView(line.End), _page.ToView(line.Start), line.Ending, brush, line.LineWidth)) yield return shape;
+                foreach (var shape in CreateLeader(_page!.ToView(line.End), _page.ToView(line.Start), line.Ending, brush, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth))) yield return shape;
                 break;
 
             case RectangleMarkup rectangle:
@@ -2718,6 +2739,7 @@ public sealed partial class MarkupCanvas : Canvas
                 Shape path = line.Closed ? new Polygon { Points = linePoints } : new Polyline { Points = linePoints };
                 path.Stroke = brush;
                 path.StrokeThickness = CadStroke(line);
+                path.StrokeDashArray = WpfDashes(CloudMarkup.DashLengths(line.Style, line.LineWidth), path.StrokeThickness);
                 path.StrokeLineJoin = PenLineJoin.Round;
                 yield return path;
                 break;
@@ -2948,10 +2970,11 @@ public sealed partial class MarkupCanvas : Canvas
         if (_windowStart is { } windowStart)
         {
             var window = ViewRect.Around([windowStart, _mousePosition]);
+            bool crossing = _mousePosition.X < windowStart.X && Tool != MarkupTool.CadTrim; // right to left: dashed green, as it takes what it touches
             var rectangle = new Rectangle
             {
-                Width = window.Width, Height = window.Height, Stroke = Brushes.DodgerBlue, StrokeThickness = 1 / _screenUnitsPerPoint,
-                StrokeDashArray = [4, 3], Fill = TextSelectionBrush,
+                Width = window.Width, Height = window.Height, Stroke = crossing ? Brushes.ForestGreen : Brushes.DodgerBlue, StrokeThickness = 1 / _screenUnitsPerPoint,
+                StrokeDashArray = crossing ? [4, 3] : null, Fill = crossing ? CrossingWindowBrush : TextSelectionBrush,
             };
             SetLeft(rectangle, window.Left);
             SetTop(rectangle, window.Top);
@@ -3033,12 +3056,12 @@ public sealed partial class MarkupCanvas : Canvas
     /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
     /// <paramref name="to"/> in a filled arrow, dot or tick if asked.
     /// </summary>
-    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth, ViewPoint? knee = null)
+    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth, ViewPoint? knee = null, double[]? dashes = null)
     {
         var start = from;
         if (knee is { } bend) from = bend; // the ending points along the last stretch
         var lineEnd = ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to; // the line's square end stays inside the head
-        var line = new Polyline { Stroke = brush, StrokeThickness = lineWidth };
+        var line = new Polyline { Stroke = brush, StrokeThickness = lineWidth, StrokeDashArray = WpfDashes(dashes, lineWidth) };
         foreach (var point in knee == null ? new[] { start, lineEnd } : new[] { start, from, lineEnd }) line.Points.Add(ToWpfPoint(point));
         yield return line;
         if (ending == LineEnding.Arrow)
@@ -3123,13 +3146,17 @@ public sealed partial class MarkupCanvas : Canvas
         {
             Stroke = style == AreaLineStyle.None ? null : brush,
             StrokeThickness = lineWidth,
-            StrokeDashArray = style == AreaLineStyle.Dashed ? new DoubleCollection(CloudMarkup.Dashes) : null,
+            StrokeDashArray = WpfDashes(CloudMarkup.DashLengths(style, lineWidth), lineWidth),
             StrokeLineJoin = PenLineJoin.Round,
             Fill = Brushes.Transparent,
         };
         foreach (var corner in corners) outline.Points.Add(ToWpfPoint(corner));
         return outline;
     }
+
+    /// <summary>Dash lengths in points as WPF takes them: in stroke thicknesses.</summary>
+    static DoubleCollection? WpfDashes(double[]? dashes, double thickness) =>
+        dashes == null || thickness <= 0 ? null : new(dashes.Select(dash => dash / thickness));
 
     static SolidColorBrush BrushFromHex(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
     static ViewPoint ToViewPoint(Point point) => new(point.X, point.Y);

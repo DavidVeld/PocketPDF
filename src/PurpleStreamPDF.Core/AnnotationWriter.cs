@@ -144,7 +144,7 @@ static class AnnotationWriter
                 WriteFill(document, annotation, appearance, cloud, page);
                 appearance.Stroke(cloud.Color, cloud.LineWidth);
                 if (cloud.Style == AreaLineStyle.Cloud) appearance.Cloud(vertices[0], CloudGeometry.Arcs(vertices, arcLength));
-                else if (cloud.Style != AreaLineStyle.None) appearance.ClosedOutline(vertices, cloud.LineWidth, cloud.Style == AreaLineStyle.Dashed ? CloudMarkup.Dashes : null);
+                else if (cloud.Style != AreaLineStyle.None) appearance.ClosedOutline(vertices, CloudMarkup.DashLengths(cloud.Style, cloud.LineWidth));
 
                 drawnArea = ViewRect.Around(vertices).Inflate(CloudGeometry.BumpMargin(arcLength) + cloud.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName("/Polygon");
@@ -215,7 +215,7 @@ static class AnnotationWriter
             case LineMarkup line:
             {
                 var (start, end) = (page.ToView(line.Start), page.ToView(line.End));
-                var arrowHead = appearance.Leader(end, start, line.Ending, line.Color, line.LineWidth);
+                var arrowHead = appearance.Leader(end, start, line.Ending, line.Color, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth));
 
                 drawnArea = ViewRect.Around([start, end, .. arrowHead]).Inflate(line.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName("/Line");
@@ -299,24 +299,27 @@ static class AnnotationWriter
                 var points = line.Points.Select(page.ToView).ToList();
                 WriteFill(document, annotation, appearance, line, page);
                 appearance.Stroke(line.Color, line.LineWidth);
-                if (line.Closed) appearance.ClosedOutline(points, line.LineWidth, null);
-                else appearance.Polyline(points);
+                var lineDashes = CloudMarkup.DashLengths(line.Style, line.LineWidth);
+                if (line.Closed) appearance.ClosedOutline(points, lineDashes);
+                else appearance.Polyline(points, lineDashes);
 
                 drawnArea = ViewRect.Around(points).Inflate(line.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName(line.Closed ? "/Polygon" : "/PolyLine");
                 annotation.Elements["/Vertices"] = Numbers(document, line.Points);
                 annotation.Elements["/C"] = ColorArray(document, line.Color);
-                annotation.Elements[CadKey] = new PdfDictionary(document)
+                var cadLine = new PdfDictionary(document)
                 {
                     Elements = { ["/Kind"] = new PdfName("/Line"), ["/Points"] = Numbers(document, line.Points), ["/Closed"] = new PdfBoolean(line.Closed) },
                 };
+                if (line.Style != AreaLineStyle.Solid) cadLine.Elements["/Style"] = new PdfName("/" + line.Style);
+                annotation.Elements[CadKey] = cadLine;
                 break;
             }
             case CadCircleMarkup circle:
             {
                 var outline = CadGeometry.PathOf(circle)!.Value.Points.Select(page.ToView).ToList();
                 WriteFill(document, annotation, appearance, circle, page);
-                appearance.Stroke(circle.Color, circle.LineWidth).ClosedOutline(outline, circle.LineWidth, null);
+                appearance.Stroke(circle.Color, circle.LineWidth).ClosedOutline(outline, null);
 
                 drawnArea = ViewRect.Around(outline).Inflate(circle.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName("/Circle");
@@ -437,13 +440,14 @@ static class AnnotationWriter
         if (!annotation.Elements.ContainsKey("/F")) annotation.Elements["/F"] = new PdfInteger(4); // print
         annotation.Elements["/M"] = new PdfString($"D:{DateTime.UtcNow:yyyyMMddHHmmss}Z");
         double borderWidth = markup switch { HighlightMarkup marker => marker.Thickness, RectangleMarkup { HasOutline: false } or PlacedSheetMarkup => 0, _ => markup.LineWidth };
-        annotation.Elements["/BS"] = markup is CloudMarkup { Style: AreaLineStyle.Dashed }
+        var style = markup switch { CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup cadLine => cadLine.Style, _ => AreaLineStyle.Solid };
+        annotation.Elements["/BS"] = CloudMarkup.DashLengths(style, borderWidth) is { } dashes
             ? new PdfDictionary(document)
             {
                 Elements =
                 {
                     ["/W"] = new PdfReal(borderWidth), ["/S"] = new PdfName("/D"),
-                    ["/D"] = new PdfArray(document, CloudMarkup.Dashes.Select(dash => (PdfItem)new PdfReal(dash * borderWidth)).ToArray()),
+                    ["/D"] = new PdfArray(document, dashes.Select(dash => (PdfItem)new PdfReal(dash)).ToArray()),
                 },
             }
             : new PdfDictionary(document) { Elements = { ["/W"] = new PdfReal(borderWidth), ["/S"] = new PdfName("/S") } };

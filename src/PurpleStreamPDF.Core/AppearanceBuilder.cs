@@ -34,21 +34,24 @@ sealed class AppearanceBuilder
     public AppearanceBuilder Line(ViewPoint from, ViewPoint to) =>
         Append($"{Number(from.X)} {Number(from.Y)} m {Number(to.X)} {Number(to.Y)} l S");
 
-    /// <summary>A stroke through the points with round ends, like a pen.</summary>
-    public AppearanceBuilder Polyline(IReadOnlyList<ViewPoint> points)
+    /// <summary>A stroke through the points with round ends, like a pen; dashed if <paramref name="dashes"/> (in points) are given.</summary>
+    public AppearanceBuilder Polyline(IReadOnlyList<ViewPoint> points, double[]? dashes = null)
     {
-        Append($"1 J {Number(points[0].X)} {Number(points[0].Y)} m");
+        Append($"{DashOperator(dashes)} 1 J {Number(points[0].X)} {Number(points[0].Y)} m");
         foreach (var point in points.Skip(1)) Append($"{Number(point.X)} {Number(point.Y)} l");
-        return Append("S");
+        return Append("S Q");
     }
+
+    /// <summary>Saves the graphics state and sets the dash pattern, so the closing Q ends it.</summary>
+    string DashOperator(double[]? dashes) => dashes == null ? "q" : $"q [{string.Join(' ', dashes.Select(Number))}] 0 d";
 
     /// <summary>
     /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
     /// <paramref name="to"/> as asked. Returns the points the ending reaches.
     /// </summary>
-    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth, ViewPoint? knee = null)
+    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth, ViewPoint? knee = null, double[]? dashes = null)
     {
-        Stroke(color, lineWidth);
+        Stroke(color, lineWidth).Append(DashOperator(dashes));
         if (knee is { } bend)
         {
             Append($"{Number(from.X)} {Number(from.Y)} m");
@@ -56,7 +59,7 @@ sealed class AppearanceBuilder
         }
         var end = ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to;
         Append(knee == null ? $"{Number(from.X)} {Number(from.Y)} m" : $"{Number(from.X)} {Number(from.Y)} l");
-        Append($"{Number(end.X)} {Number(end.Y)} l S");
+        Append($"{Number(end.X)} {Number(end.Y)} l S Q"); // the ending is never dashed
         switch (ending)
         {
             case LineEnding.Arrow:
@@ -120,10 +123,10 @@ sealed class AppearanceBuilder
         return Append("h S");
     }
 
-    /// <summary>A closed outline through the corners, solid or dashed (<paramref name="dashes"/> in line widths).</summary>
-    public AppearanceBuilder ClosedOutline(IReadOnlyList<ViewPoint> corners, double lineWidth, double[]? dashes)
+    /// <summary>A closed outline through the corners, solid or dashed (<paramref name="dashes"/> in points).</summary>
+    public AppearanceBuilder ClosedOutline(IReadOnlyList<ViewPoint> corners, double[]? dashes)
     {
-        Append(dashes == null ? "q" : $"q [{string.Join(' ', dashes.Select(dash => Number(dash * lineWidth)))}] 0 d");
+        Append(DashOperator(dashes));
         Append($"{Number(corners[0].X)} {Number(corners[0].Y)} m");
         foreach (var corner in corners.Skip(1)) Append($"{Number(corner.X)} {Number(corner.Y)} l");
         return Append("h S Q");

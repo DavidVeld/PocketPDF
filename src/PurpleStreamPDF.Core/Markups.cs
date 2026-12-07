@@ -234,7 +234,8 @@ public sealed class MeasureMarkup : Markup
 
 public enum AreaShape { Polygon, Box, Circle }
 
-public enum AreaLineStyle { Cloud, Dashed, Solid, None }
+/// <summary>How a line or an area's outline is drawn. Lines take only Solid, Dashed and DashDot (as for gridlines).</summary>
+public enum AreaLineStyle { Cloud, Dashed, Solid, None, DashDot }
 
 /// <summary>
 /// An area (polygon, box or circle) outlined as a revision cloud, dashes, a solid line or nothing, optionally with a
@@ -242,8 +243,21 @@ public enum AreaLineStyle { Cloud, Dashed, Solid, None }
 /// </summary>
 public sealed class CloudMarkup : Markup, IFillable
 {
-    /// <summary>Dash and gap lengths of a dashed outline, in line widths (as WPF counts them).</summary>
+    /// <summary>Dash and gap lengths of a dashed outline, in line widths of at least a point.</summary>
     public static readonly double[] Dashes = [6, 3];
+    /// <summary>Long dash, gap, dot, gap: a gridline's, in line widths of at least a point.</summary>
+    public static readonly double[] DashDots = [16, 3, 2, 3];
+
+    /// <summary>
+    /// Dash and gap lengths in points for a stroke of <paramref name="lineWidth"/>, or null for an unbroken one. Thin lines
+    /// get the dashes of a 1 pt line, so a hairline gridline still reads as dash-dot.
+    /// </summary>
+    public static double[]? DashLengths(AreaLineStyle style, double lineWidth) => style switch
+    {
+        AreaLineStyle.Dashed => [.. Dashes.Select(dash => dash * Math.Max(lineWidth, 1))],
+        AreaLineStyle.DashDot => [.. DashDots.Select(dash => dash * Math.Max(lineWidth, 1))],
+        _ => null,
+    };
 
     /// <summary>A polygon's corners, or two opposite corners of a box or of the box round a circle.</summary>
     public List<PdfPoint> Vertices { get; set; } = [];
@@ -312,6 +326,8 @@ public sealed class LineMarkup : Markup
     public PdfPoint Start { get; set; }
     public PdfPoint End { get; set; }
     public LineEnding Ending { get; set; } = LineEnding.None;
+    /// <summary>Solid, Dashed or DashDot.</summary>
+    public AreaLineStyle Style { get; set; } = AreaLineStyle.Solid;
 
     public override void Map(Func<PdfPoint, PdfPoint> map)
     {

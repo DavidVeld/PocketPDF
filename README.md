@@ -66,7 +66,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     colour, so a leader reads as a leader.
   - *Symbols*: DXF and scripted symbols (drawn 1:1 in mm, insertion point at 0,0) from the program's Symbols folder, a shared
     folder (only ever read) and a local folder, both set in File ▸ Settings, one section per subfolder. Click one to
-    carry it onto the page (R or Space turns it), or drag it there. A folder inside a section (Steel\UB) is one row:
+    carry it onto the page (R or Space turns it; Space also takes a length typed for it), or drag it there. A folder inside a section (Steel\UB) is one row:
     the small button at its right end lists the folder's symbols, and picking one carries it onto the page and makes it
     the row's symbol (remembered), so clicking the row places it again.
   - *Placing a symbol*: it comes with a centre line each way through the centroid of its section (easy to snap to;
@@ -173,7 +173,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| Select | MD | Click to select, drag a window to select what it touches, drag to move. Double-click or F2 edits text. |
+| Select | MD | Click to select; drag a window left to right to select what is wholly inside it, right to left to select what it touches; drag to move. Double-click or F2 edits text. |
 | Move | MV | The selected markups: click a base point, then where it goes, or type a distance and press Enter (it goes towards the cursor). Shift: 0, 20, 30, 45, 60, 70 or 90°. Ctrl: copy instead. |
 | Copy | CO | As Move, but keeps the original. Ctrl: move instead. |
 | Rotate | RO | The selected markups: click the centre, a reference point, then where the reference turns to, or type an angle and press Enter (it turns the way the cursor does). Ctrl: 5° steps. Shift: copy. |
@@ -229,7 +229,7 @@ its tool's.
 | --- | --- |
 | Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
-| Box | Shape of clouds and callouts (box, circle, polygon), outline (cloud, dashed, solid, none), fill colour, fill type (hatch, crosshatch, solid) |
+| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill type (hatch, crosshatch, solid) |
 
 ### Menus
 
@@ -334,7 +334,8 @@ the boxes in the status bar, and Enter applies it.
 - **Wheel**: zoom, keeping the point under the cursor in place.
 - **Middle button drag**: pan.
 - **Middle button double-click**: fit the page in the window.
-- **Select tool**: click to select, drag a window over empty space to select what it touches, Shift+click to
+- **Select tool**: click to select; drag a window over empty space left to right (solid blue) to select what lies wholly
+  inside it, or right to left (dashed green) to select everything it touches; Shift+click to
   add or remove, drag to move, double-click to edit text. Dragged text snaps its box's edges and middles in line with
   other text boxes nearby, shown by dashed guides (Ctrl or Snap off: no snap). Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge

@@ -355,6 +355,25 @@ public class MarkupFileTests
     }
 
     [Fact]
+    public void Dashed_and_dash_dot_lines_load_back_in_their_style()
+    {
+        using var source = TestPdf.Create();
+        using var saved = new TestPdf();
+        List<Markup> original =
+        [
+            new LineMarkup { Start = new(100, 100), End = new(300, 100), Style = AreaLineStyle.Dashed },
+            new LineMarkup { Start = new(100, 150), End = new(300, 150), Style = AreaLineStyle.DashDot, LineWidth = 0.25 },
+            new CadLineMarkup { Points = [new(100, 200), new(300, 200)], Style = AreaLineStyle.DashDot, LineWidth = 0.25 },
+            new CadLineMarkup { Points = [new(100, 250), new(300, 250)] },
+        ];
+        MarkupFile.Save(MarkupFile.Load(source.FilePath), new Dictionary<int, List<Markup>> { [RotatedPage] = original }, saved.FilePath);
+
+        var reloaded = MarkupFile.Load(saved.FilePath).MarkupsByPage[RotatedPage];
+        Assert.Equal([AreaLineStyle.Dashed, AreaLineStyle.DashDot, AreaLineStyle.DashDot, AreaLineStyle.Solid],
+            reloaded.Select(markup => markup switch { LineMarkup line => line.Style, CadLineMarkup line => line.Style, _ => AreaLineStyle.None }));
+    }
+
+    [Fact]
     public void Can_save_over_the_file_that_was_opened()
     {
         using var source = TestPdf.Create();
