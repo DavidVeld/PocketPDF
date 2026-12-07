@@ -1483,7 +1483,8 @@ public sealed partial class MarkupCanvas : Canvas
             }
             else if (markup is TextMarkup text) KeepKneeSquared(text, () => text.Text = wrapWidth is { } width ? TextLayout.Wrap(newText, text.FontSize, width, text.Font) : newText);
             MarkupsChanged?.Invoke();
-        }, wrapWidth, preview: markup.Clone()); // the original stays hidden and untouched until the text is done
+        }, wrapWidth, preview: markup.CopyMapped(point => point, keepAuthor: true)); // the original stays hidden and untouched until the text is done.
+        // The copy is unlinked from the file: a file markup unchanged is only a click target, which would leave the text unseen.
         Redraw();
     }
 
