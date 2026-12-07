@@ -597,10 +597,10 @@ static class AnnotationWriter
         return form;
     }
 
-    /// <summary>/RD: how far the text box sits inside /Rect, as [left top right bottom].</summary>
+    /// <summary>/RD: how far the text box sits inside /Rect, as [left bottom right top], the order other viewers read.</summary>
     static PdfArray RectDifferences(PdfDocument document, PdfRect outer, PdfRect inner) => new(document,
-        new PdfReal(inner.Left - outer.Left), new PdfReal(outer.Top - inner.Top),
-        new PdfReal(outer.Right - inner.Right), new PdfReal(inner.Bottom - outer.Bottom));
+        new PdfReal(inner.Left - outer.Left), new PdfReal(inner.Bottom - outer.Bottom),
+        new PdfReal(outer.Right - inner.Right), new PdfReal(outer.Top - inner.Top));
 
     static PdfArray Numbers(PdfDocument document, IEnumerable<PdfPoint> points) =>
         new(document, points.SelectMany(point => new PdfItem[] { new PdfReal(point.X), new PdfReal(point.Y) }).ToArray());

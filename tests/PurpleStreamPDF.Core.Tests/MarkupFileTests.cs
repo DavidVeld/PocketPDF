@@ -16,6 +16,37 @@ public class MarkupFileTests
         [PlainPage] = [new CloudMarkup { Vertices = [new(20, 20), new(80, 20), new(50, 80)] }],
     };
 
+    [Theory]
+    [InlineData(43.847, 5, 5, 209.109)] // left, bottom, right, top: as other viewers write it
+    [InlineData(43.847, 209.109, 5, 5)] // left, top, right, bottom: as PurpleStreamPDF once wrote it
+    public void A_callouts_box_is_where_its_leader_starts_whichever_way_its_insets_are_written(double left, double second, double right, double fourth)
+    {
+        using var file = new TestPdf();
+        using (var document = new PdfSharp.Pdf.PdfDocument())
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 1200, 1200);
+            var callout = new PdfSharp.Pdf.PdfDictionary(document);
+            callout.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/Annot");
+            callout.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/FreeText");
+            callout.Elements["/IT"] = new PdfSharp.Pdf.PdfName("/FreeTextCallout");
+            callout.Elements["/Contents"] = new PdfSharp.Pdf.PdfString("Note");
+            callout.Elements["/DA"] = new PdfSharp.Pdf.PdfString("0.5 0 0 rg /Helv 9 Tf");
+            callout.Elements["/Rect"] = TestPdf.Box(276.202, 742.34, 451.049, 985.799);
+            callout.Elements["/RD"] = new PdfSharp.Pdf.PdfArray(document, new PdfSharp.Pdf.PdfReal(left), new PdfSharp.Pdf.PdfReal(second), new PdfSharp.Pdf.PdfReal(right), new PdfSharp.Pdf.PdfReal(fourth));
+            // Tip, break point, and where it leaves the box: the middle of its top side.
+            callout.Elements["/CL"] = new PdfSharp.Pdf.PdfArray(document, new[] { 281.914, 980.299, 383.049, 795.04, 383.049, 776.69 }.Select(n => (PdfSharp.Pdf.PdfItem)new PdfSharp.Pdf.PdfReal(n)).ToArray());
+            document.Internals.AddObject(callout);
+            page.Elements["/Annots"] = new PdfSharp.Pdf.PdfArray(document, callout.Reference!);
+            document.Save(file.FilePath);
+        }
+
+        var text = Assert.IsType<TextMarkup>(Assert.Single(MarkupFile.Load(file.FilePath).MarkupsByPage[0]));
+        Assert.Equal(320.049, text.TextPosition.X, 3);
+        Assert.Equal(776.69, text.TextPosition.Y, 2);
+        Assert.Equal(new PdfPoint(281.914, 980.299), text.ArrowTip);
+    }
+
     [Fact]
     public void A_pasted_picture_becomes_a_sheet_of_what_it_shows_and_can_be_resized()
     {

@@ -146,11 +146,10 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         string defaultAppearance = annotation.Elements.GetString("/DA");
         double fontSize = FontSizeIn(defaultAppearance) ?? 12;
         string color = FillColorIn(defaultAppearance) ?? ColorOf(annotation) ?? "#E53935";
-        var textBox = page.ToView(TextBox(annotation));
-
         var calloutLine = annotation.Elements.GetName("/IT") == "/FreeTextCallout" && annotation.Elements.GetObject("/CL") is PdfArray { Elements.Count: 4 or 6 } line
             ? Enumerable.Range(0, line.Elements.Count / 2).Select(i => new PdfPoint(line.Elements.GetReal(2 * i), line.Elements.GetReal(2 * i + 1))).ToList()
             : null;
+        var textBox = page.ToView(TextBox(annotation, calloutLine?[^1]));
         // A callout another viewer wrote has a box unless marked otherwise; text without a leader has one only when marked.
         bool hasBorder = annotation.Elements.ContainsKey(AnnotationWriter.BorderKey) || (calloutLine != null && !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey));
         double lineWidth = LineWidthOf(annotation);
@@ -327,20 +326,30 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         annotation.Elements.GetName("/IT") == "/PolygonCloud"
         || (annotation.Elements.GetObject("/BE") as PdfDictionary)?.Elements.GetName("/S") == "/C";
 
-    /// <summary>/Rect shrunk by /RD: the box around the text, without the callout line.</summary>
-    static PdfRect TextBox(PdfDictionary annotation)
+    /// <summary>
+    /// /Rect shrunk by /RD: the box around the text, without the callout line. Viewers write /RD as left, bottom, right, top;
+    /// PurpleStreamPDF once wrote left, top, right, bottom. A callout's leader starts on its box (<paramref name="leaderStart"/>),
+    /// which tells the two apart.
+    /// </summary>
+    static PdfRect TextBox(PdfDictionary annotation, PdfPoint? leaderStart = null)
     {
         var rect = annotation.Elements.GetRectangle("/Rect");
         double left = Math.Min(rect.X1, rect.X2), right = Math.Max(rect.X1, rect.X2);
         double bottom = Math.Min(rect.Y1, rect.Y2), top = Math.Max(rect.Y1, rect.Y2);
-        if (annotation.Elements.GetObject("/RD") is PdfArray { Elements.Count: 4 } differences)
-        {
-            left += differences.Elements.GetReal(0);
-            top -= differences.Elements.GetReal(1);
-            right -= differences.Elements.GetReal(2);
-            bottom += differences.Elements.GetReal(3);
-        }
-        return new PdfRect(left, bottom, right, top);
+        if (annotation.Elements.GetObject("/RD") is not PdfArray { Elements.Count: 4 } differences) return new PdfRect(left, bottom, right, top);
+        double[] d = [.. Enumerable.Range(0, 4).Select(differences.Elements.GetReal)];
+        var box = new PdfRect(left + d[0], bottom + d[1], right - d[2], top - d[3]);
+        var olderBox = box with { Bottom = bottom + d[3], Top = top - d[1] };
+        return leaderStart is { } start && DistanceToEdge(olderBox, start) < DistanceToEdge(box, start) ? olderBox : box;
+    }
+
+    static double DistanceToEdge(PdfRect box, PdfPoint point)
+    {
+        double outsideX = Math.Max(Math.Max(box.Left - point.X, point.X - box.Right), 0);
+        double outsideY = Math.Max(Math.Max(box.Bottom - point.Y, point.Y - box.Top), 0);
+        return outsideX > 0 || outsideY > 0
+            ? Math.Sqrt(outsideX * outsideX + outsideY * outsideY)
+            : Math.Min(Math.Min(point.X - box.Left, box.Right - point.X), Math.Min(point.Y - box.Bottom, box.Top - point.Y));
     }
 
     static double LineWidthOf(PdfDictionary annotation) =>
