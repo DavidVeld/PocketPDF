@@ -23,6 +23,12 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 
+  <!-- A Release build carries .NET with it, so it runs on a PC without .NET installed (about 210 MB). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- WinForms' implicit usings clash with WPF's names (Point, Brush, KeyEventArgs...); the colour dialog is named in full. -->
     <Using Remove="System.Windows.Forms" />
