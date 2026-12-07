@@ -159,6 +159,9 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             FontSize = fontSize, Color = color, LineWidth = lineWidth, HasBorder = hasBorder,
             Align = annotation.Elements.GetInteger("/Q") switch { 1 => TextAlign.Center, 2 => TextAlign.Right, _ => TextAlign.Left },
         };
+        ReadFill(annotation, label);
+        // Other viewers fill the box with /C. PurpleStreamPDF once wrote a callout's text colour there: that is no fill.
+        if (label.FillColor == null && ColorOf(annotation) is { } background && background != color) label.FillColor = background;
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
         if (calloutLine != null)

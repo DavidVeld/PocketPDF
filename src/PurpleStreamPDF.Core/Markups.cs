@@ -108,9 +108,14 @@ public abstract class Markup
 /// <summary>
 /// Text in a box, its border shown or not. Any text can have a leader: from one of the box's eight points (its corners
 /// and the middles of its sides) through a break point to what it points at. Text with a leader and no border is a tag.
+/// The box can be filled, as callouts from other viewers often are.
 /// </summary>
-public sealed class TextMarkup : Markup
+public sealed class TextMarkup : Markup, IFillable
 {
+    public string? FillColor { get; set; }
+    public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
+    public List<PdfPoint> FillOutline(PageGeometry page) => [.. LabelGeometry.Frame(this, page).Corners().Select(page.ToPdf)];
+
     /// <summary>Top-left corner of the box as the user sees it.</summary>
     public PdfPoint TextPosition { get; set; }
     public string Text { get; set; } = "";

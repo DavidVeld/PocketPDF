@@ -96,6 +96,10 @@ static class AnnotationWriter
             {
                 var box = LabelGeometry.Frame(text, page);
                 double inset = LabelGeometry.TextInset(text.HasBorder, text.LineWidth);
+                WriteFill(document, annotation, appearance, text, page);
+                // Other viewers fill a text box with /C.
+                if (text is { FillColor: { } fill, FillPattern: HatchPattern.Solid }) annotation.Elements["/C"] = ColorArray(document, fill);
+                else annotation.Elements.Remove("/C");
                 var leader = LabelGeometry.Leader(text, page);
                 ViewPoint[] ending = leader.Length > 0
                     ? appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)
@@ -115,7 +119,6 @@ static class AnnotationWriter
                     annotation.Elements["/IT"] = new PdfName("/FreeTextCallout");
                     annotation.Elements["/CL"] = Numbers(document, leader.Reverse().Select(page.ToPdf)); // the standard order: tip, break point, start
                     annotation.Elements["/LE"] = new PdfName(EndingName(text.Ending));
-                    annotation.Elements["/C"] = ColorArray(document, text.Color); // line and border colour
                 }
                 else foreach (var key in new[] { "/IT", "/CL", "/LE" }) annotation.Elements.Remove(key); // its leader taken off
                 // /BS sets both the leader and the border width, so whether the box is drawn is marked with keys of our own.

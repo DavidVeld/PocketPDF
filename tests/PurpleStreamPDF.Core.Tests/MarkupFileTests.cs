@@ -9,7 +9,7 @@ public class MarkupFileTests
         [RotatedPage] =
         [
             new TextMarkup { TextPosition = new(200, 300), Text = "Ã˜ 20 bar â€“ check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Center },
-            new TextMarkup { ArrowTip = new(300, 200), Knee = new(350, 260), LeaderStart = 6, TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true },
+            new TextMarkup { ArrowTip = new(300, 200), Knee = new(350, 260), LeaderStart = 6, TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true, FillColor = "#FFFF80" },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
         ],
@@ -17,9 +17,10 @@ public class MarkupFileTests
     };
 
     [Theory]
-    [InlineData(43.847, 5, 5, 209.109)] // left, bottom, right, top: as other viewers write it
-    [InlineData(43.847, 209.109, 5, 5)] // left, top, right, bottom: as PurpleStreamPDF once wrote it
-    public void A_callouts_box_is_where_its_leader_starts_whichever_way_its_insets_are_written(double left, double second, double right, double fourth)
+    [InlineData(43.847, 5, 5, 209.109, 1, 1, 0.502, "#FFFF80")] // as other viewers write it: insets left, bottom, right, top, and a yellow fill
+    [InlineData(43.847, 209.109, 5, 5, 0.5, 0, 0, null)] // as PurpleStreamPDF once wrote it: left, top, right, bottom, and /C the text colour
+    public void A_callout_reads_with_its_box_where_its_leader_starts_and_its_fill(
+        double left, double second, double right, double fourth, double red, double green, double blue, string? fill)
     {
         using var file = new TestPdf();
         using (var document = new PdfSharp.Pdf.PdfDocument())
@@ -32,6 +33,7 @@ public class MarkupFileTests
             callout.Elements["/IT"] = new PdfSharp.Pdf.PdfName("/FreeTextCallout");
             callout.Elements["/Contents"] = new PdfSharp.Pdf.PdfString("Note");
             callout.Elements["/DA"] = new PdfSharp.Pdf.PdfString("0.5 0 0 rg /Helv 9 Tf");
+            callout.Elements["/C"] = new PdfSharp.Pdf.PdfArray(document, new PdfSharp.Pdf.PdfReal(red), new PdfSharp.Pdf.PdfReal(green), new PdfSharp.Pdf.PdfReal(blue));
             callout.Elements["/Rect"] = TestPdf.Box(276.202, 742.34, 451.049, 985.799);
             callout.Elements["/RD"] = new PdfSharp.Pdf.PdfArray(document, new PdfSharp.Pdf.PdfReal(left), new PdfSharp.Pdf.PdfReal(second), new PdfSharp.Pdf.PdfReal(right), new PdfSharp.Pdf.PdfReal(fourth));
             // Tip, break point, and where it leaves the box: the middle of its top side.
@@ -45,6 +47,7 @@ public class MarkupFileTests
         Assert.Equal(320.049, text.TextPosition.X, 3);
         Assert.Equal(776.69, text.TextPosition.Y, 2);
         Assert.Equal(new PdfPoint(281.914, 980.299), text.ArrowTip);
+        Assert.Equal(fill, text.FillColor);
     }
 
     [Fact]
