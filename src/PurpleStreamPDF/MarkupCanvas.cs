@@ -285,7 +285,7 @@ public sealed partial class MarkupCanvas : Canvas
         {
             _screenUnitsPerPoint = value;
             _selectionGlow.BlurRadius = SelectionGlowScreenSize / value; // the blur is in canvas units, so it would grow with the zoom
-            if (_cadHairlines) Redraw(); // the hairlines keep their width on screen too
+            if (_cadHairlines || _selection.Count > 0) Redraw(); // the hairlines and selection outlines keep their width on screen too
             else RedrawOverlay(); // grips, snap symbols and sizes keep their size on screen
         }
     }
@@ -1145,7 +1145,7 @@ public sealed partial class MarkupCanvas : Canvas
         }, new GeometryHitTestParameters(new RectangleGeometry(area)));
         if (!crossing) // every shape drawn for the markup within the window
             foreach (var shape in Children.OfType<FrameworkElement>())
-                if (shape.Tag is Markup markup && touched.Contains(markup)
+                if (shape.Tag is Markup markup && (shape as Shape)?.Stroke != SelectionBrush && touched.Contains(markup) // not a selection outline, which sticks out
                     && !area.Contains(shape.TransformToAncestor(this).TransformBounds(VisualTreeHelper.GetDescendantBounds(shape))))
                     touched.Remove(markup);
         Select(_markups.Where(markup => toggle ? touched.Contains(markup) != _selection.Contains(markup) : touched.Contains(markup)));
@@ -2513,11 +2513,44 @@ public sealed partial class MarkupCanvas : Canvas
             }
             return;
         }
+        bool selected = _selection.Contains(markup) || markup == _offsetSource;
+        if (selected) AddSelectionOutline(markup);
         foreach (var element in CreateShapes(markup))
         {
             element.Tag = markup; // lets the Select tool find the markup that was clicked
-            if ((_selection.Contains(markup) || markup == _offsetSource) && element is not Image) element.Effect = _selectionGlow; // a glow on a whole sheet's image is slow
+            if (selected && element is not (Image or Shape)) element.Effect = _selectionGlow; // shapes have the outline; a glow on a whole sheet's image is slow
             Children.Insert(_overlayStart++, element);
+        }
+    }
+
+    static readonly Brush SelectionBrush = CreateFrozenBrush(Color.FromRgb(0x1A, 0x73, 0xE8));
+    /// <summary>Screen pixels of blue either side of a selected shape.</summary>
+    const double SelectionOutlineScreenSize = 3;
+
+    /// <summary>A crisp blue outline round a selected markup's shapes: blue copies under them, wider by a few screen pixels.</summary>
+    void AddSelectionOutline(Markup markup)
+    {
+        double extra = 2 * SelectionOutlineScreenSize / _screenUnitsPerPoint;
+        foreach (var shape in CreateShapes(markup).OfType<Shape>())
+        {
+            shape.Tag = markup; // so RedrawMarkups removes it with the markup
+            shape.IsHitTestVisible = false;
+            shape.Stroke = SelectionBrush;
+            shape.Fill = null;
+            shape.Opacity = 1;
+            shape.Effect = null;
+            shape.StrokeDashArray = null;
+            shape.StrokeStartLineCap = shape.StrokeEndLineCap = PenLineCap.Round;
+            shape.StrokeLineJoin = PenLineJoin.Round;
+            shape.StrokeThickness += extra;
+            if (shape is Rectangle or Ellipse) // their stroke lies inside their bounds: grow them, so the outline shows outside too
+            {
+                shape.Width += extra;
+                shape.Height += extra;
+                SetLeft(shape, GetLeft(shape) - extra / 2);
+                SetTop(shape, GetTop(shape) - extra / 2);
+            }
+            Children.Insert(_overlayStart++, shape);
         }
     }
 
