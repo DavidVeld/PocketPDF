@@ -1167,7 +1167,7 @@ public sealed partial class MarkupCanvas : Canvas
         }, new GeometryHitTestParameters(new RectangleGeometry(area)));
         if (!crossing) // every shape drawn for the markup within the window
             foreach (var shape in Children.OfType<FrameworkElement>())
-                if (shape.Tag is Markup markup && (shape as Shape)?.Stroke != SelectionBrush && touched.Contains(markup) // not a selection outline, which sticks out
+                if (shape.Tag is Markup markup && !IsSelectionOutline(shape) && touched.Contains(markup) // not a selection outline, which sticks out
                     && !area.Contains(shape.TransformToAncestor(this).TransformBounds(VisualTreeHelper.GetDescendantBounds(shape))))
                     touched.Remove(markup);
         Select(_markups.Where(markup => toggle ? touched.Contains(markup) != _selection.Contains(markup) : touched.Contains(markup)));
@@ -2550,18 +2550,28 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     static readonly Brush SelectionBrush = CreateFrozenBrush(Color.FromRgb(0x1A, 0x73, 0xE8));
-    /// <summary>Screen pixels of blue either side of a selected shape.</summary>
-    const double SelectionOutlineScreenSize = 3;
+    static readonly Brush SelectionHaloBrush = CreateFrozenBrush(Color.FromArgb(0x80, 0x1A, 0x73, 0xE8));
 
-    /// <summary>A crisp blue outline round a selected markup's shapes: blue copies under them, wider by a few screen pixels.</summary>
+    static bool IsSelectionOutline(UIElement element) => element is Shape { Stroke: var stroke } && (stroke == SelectionBrush || stroke == SelectionHaloBrush);
+
+    /// <summary>
+    /// A crisp blue outline round a selected markup's shapes: one screen pixel of solid blue either side, then one of half-see-through
+    /// blue. Blue copies under the shapes, wider by those pixels.
+    /// </summary>
     void AddSelectionOutline(Markup markup)
     {
-        double extra = 2 * SelectionOutlineScreenSize / _screenUnitsPerPoint;
+        AddSelectionOutline(markup, 2, SelectionHaloBrush); // under the solid pixel, so only its outer pixel shows
+        AddSelectionOutline(markup, 1, SelectionBrush);
+    }
+
+    void AddSelectionOutline(Markup markup, double screenPixels, Brush brush)
+    {
+        double extra = 2 * screenPixels / _screenUnitsPerPoint;
         foreach (var shape in CreateShapes(markup).OfType<Shape>())
         {
             shape.Tag = markup; // so RedrawMarkups removes it with the markup
             shape.IsHitTestVisible = false;
-            shape.Stroke = SelectionBrush;
+            shape.Stroke = brush;
             shape.Fill = null;
             shape.Opacity = 1;
             shape.Effect = null;
