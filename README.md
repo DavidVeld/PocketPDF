@@ -129,7 +129,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
     this way.
   - *DXF*: with the palette on, File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on
-    the page at its scale (R or Space turns it, a click places it), and File ▸ Export DXF… saves the page's CAD lines
+    the page at its scale (R or Space turns it, a click places it), and File ▸ Export ▸ DXF… saves the page's CAD lines
     and circles as a DXF in real millimetres.
 - **Tabs**: several documents open at once, each with its own undo history, page, zoom, scale and compare.
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
@@ -139,7 +139,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   Right-click the page list to insert a blank sheet or every page of another PDF, delete pages, export them as a new
   PDF, or move them up, down, to the top or to the end. In Export As, the file type *PDF files, markups flattened*
   draws the markups into the pages, so whoever gets the file can't move, edit or hide them; the open document keeps
-  them as markups. *Replace with PDF…* swaps the picked pages for the first
+  them as markups. File ▸ Export ▸ PNG… saves the page in view, with its markups as shown, as a 300 dpi PNG picture
+  (less on sheets bigger than A1, to keep it under 100 million pixels). *Replace with PDF…* swaps the picked pages for the first
   pages of another PDF, such as a new revision of the sheet: the markups and the scale stay on the new page. Ctrl- or Shift-click picks several pages; their markups go with them.
 - **New sheet**: a blank page in A4 to A0 or a custom size, portrait or landscape.
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the
@@ -234,7 +235,7 @@ its tool's.
 
 | Menu | Has |
 | --- | --- |
-| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
+| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF (with the tool palette switched on), Export ▸ PNG and DXF (DXF with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Layers, Dark mode |
 | Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |

@@ -2477,6 +2477,60 @@ public partial class MainWindow : Window
         HideChangedFileMarkups(); // deleted file markups must leave the page image too
     }
 
+    // ---- Export PNG ---------------------------------------------------------------------------
+
+    /// <summary>Saves the page in view, with its markups as shown (unsaved ones included), as a PNG at 300 dpi on paper, less for sheets too big for that.</summary>
+    void OnExportPng(object sender, RoutedEventArgs e)
+    {
+        if (_doc?.Loaded is not { } loaded || _doc.Pdf is not { } shownPdf || CurrentPageIndex < 0) return;
+        MarkupLayer.FinishTextEditing();
+        int pageIndex = CurrentPageIndex;
+        var dialog = new SaveFileDialog
+        {
+            Title = $"Export page {pageIndex + 1} as PNG",
+            Filter = "PNG picture (*.png)|*.png",
+            FileName = $"{Path.GetFileNameWithoutExtension(_doc.FilePath)} page {pageIndex + 1}.png",
+            InitialDirectory = Path.GetDirectoryName(_doc.FilePath),
+            OverwritePrompt = true,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            // The page image leaves out markups not saved yet: render from a copy saved with them.
+            var pdf = IsViewOnly ? shownPdf : new PdfRenderer(MarkupFile.SaveToBytes(loaded));
+            var page = loaded.Pages[pageIndex];
+            // 100 million pixels (400 MB) at most: 300 dpi up to A1, about 250 dpi on A0.
+            double scale = Math.Min(300.0 / 72, Math.Sqrt(100_000_000 / (page.ViewWidth * page.ViewHeight)));
+            double dpi = scale * 72;
+            // As an area the whole page is drawn on white, not see-through.
+            var (pixels, width, height) = pdf.Render(pageIndex, scale, area: new PixelArea(0, 0, (int)(page.ViewWidth * scale), (int)(page.ViewHeight * scale)));
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, dpi, dpi, PixelFormats.Bgra32, null, pixels, width * 4)));
+            // Write next to the target and swap at the end, so a failed export never damages an existing file.
+            string temporaryPath = dialog.FileName + ".saving";
+            try
+            {
+                using (var stream = File.Create(temporaryPath)) encoder.Save(stream);
+                File.Move(temporaryPath, dialog.FileName, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
+            NoticeStatus.Text = $"Exported page {pageIndex + 1} to {Path.GetFileName(dialog.FileName)}: {width} × {height} pixels, {dpi:0} dpi";
+        }
+        catch (Exception ex)
+        {
+            Mouse.OverrideCursor = null;
+            MessageBox.Show(this, $"Could not export page {pageIndex + 1} as PNG.\n\n{ex.Message}", "PurpleStreamPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+    }
+
     // ---- Print --------------------------------------------------------------------------------
 
     void OnPrint(object sender, RoutedEventArgs e) => Print();

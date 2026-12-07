@@ -119,9 +119,15 @@
                           ToolTip="Work in progress: place the lines, polylines, arcs and circles of an ASCII DXF on this page at its scale, as CAD line work">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B5;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem x:Name="ExportDxfMenuItem" Header="_Export DXF…" Click="OnExportDxf" Visibility="Collapsed" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}"
-                          ToolTip="Work in progress: save this page's CAD lines and circles (or the selected ones) as a DXF in real millimetres">
+                <MenuItem Header="_Export" IsEnabled="{Binding IsEnabled, ElementName=PrintMenuItem}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xEDE1;" /></MenuItem.Icon>
+                    <MenuItem Header="_PNG…" Click="OnExportPng" ToolTip="Save this page, with its markups as shown, as a 300 dpi PNG picture">
+                        <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xEB9F;" /></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="ExportDxfMenuItem" Header="_DXF…" Click="OnExportDxf" Visibility="Collapsed"
+                              ToolTip="Work in progress: save this page's CAD lines and circles (or the selected ones) as a DXF in real millimetres">
+                        <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8B5;" /></MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
                 <Separator />
                 <MenuItem x:Name="PrintMenuItem" Header="_Print…" InputGestureText="Ctrl+P" Click="OnPrint" IsEnabled="False">
