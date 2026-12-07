@@ -82,16 +82,17 @@ public partial class MainWindow
     /// </summary>
     public static string RegisterWithClaude()
     {
-        // Installed from the Microsoft Store, Claude keeps its settings in its package folder instead.
-        List<string> folders = [Path.Combine(AppData, "Claude")];
+        // Installed as a package (Microsoft Store, winget or the current installer), Claude reads its settings from its
+        // package folder only, even when %APPDATA%\Claude exists too (its own Edit Config opens that one): so the package wins.
         string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
-        if (Directory.Exists(packages))
-            folders.AddRange(Directory.GetDirectories(packages, "Claude_*").Select(package => Path.Combine(package, "LocalCache", "Roaming", "Claude")));
-        string? folder = folders.FirstOrDefault(Directory.Exists);
-        if (folder == null) return "The Claude desktop app isn't installed for this Windows user. Install it from claude.ai/download, open it once, then try again.";
+        string? package = Directory.Exists(packages) ? Directory.GetDirectories(packages, "Claude_*").FirstOrDefault() : null;
+        string folder = package != null ? Path.Combine(package, "LocalCache", "Roaming", "Claude") : Path.Combine(AppData, "Claude");
+        if (package == null && !Directory.Exists(folder))
+            return "The Claude desktop app isn't installed for this Windows user. Install it from claude.ai/download, open it once, then try again.";
         string path = Path.Combine(folder, "claude_desktop_config.json");
         try
         {
+            Directory.CreateDirectory(folder); // a package that hasn't written its settings yet
             string? config = File.Exists(path) ? File.ReadAllText(path) : null;
             string registered = AssistantBridge.RegisterWithClaude(config, Environment.ProcessPath!);
             if (config != null) File.WriteAllText(path + ".bak", config); // Claude's other settings, in case
