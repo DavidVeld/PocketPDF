@@ -177,4 +177,40 @@ public class AssistantToolsTests
         Assert.Contains("off the page", Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("line", [[1, 1], [500, 1]])], Page, "AI")).Message);
         Assert.Contains("#RRGGBB", Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("line", [[1, 1], [2, 1]], Color: "red")], Page, "AI")).Message);
     }
+
+    [Fact]
+    public void Hatches_leaders_and_arrows_come_out_as_in_the_app()
+    {
+        var markups = AssistantTools.ToMarkups(
+        [
+            new("cadHatch", [[10, 10], [110, 10], [110, 60], [10, 60]], Pattern: "crosshatch", Spacing: 4),
+            new("text", [[200, 20], [180, 50], [150, 80]], Text: "EXISTING SLAB"),
+            new("arrow", [[10, 200], [60, 250]]),
+            new("arrow", [[10, 200], [60, 250]], LineWidth: 2),
+        ], Page, "me");
+        var hatch = Assert.IsType<CadHatchMarkup>(markups[0]);
+        Assert.Equal((HatchPattern.Crosshatch, 4.0, 4), (hatch.Pattern, hatch.Spacing, hatch.Boundary.Count));
+        var note = Assert.IsType<TextMarkup>(markups[1]);
+        Assert.Equal(Page.ToPdf(new ViewPoint(150, 80)), note.ArrowTip);
+        Assert.Equal(Page.ToPdf(new ViewPoint(180, 50)), note.Knee);
+        Assert.Equal(LabelGeometry.LeaderWidth, note.LineWidth);
+        Assert.Equal(LabelGeometry.LeaderWidth, markups[2].LineWidth);
+        Assert.Equal(2, markups[3].LineWidth); // asked for
+        Assert.Throws<ArgumentException>(() => AssistantTools.ToMarkups([new("cadHatch", [[10, 10], [110, 10], [110, 60]], Pattern: "dots")], Page, "me"));
+    }
+
+    [Fact]
+    public void A_symbol_goes_with_its_middle_where_asked_at_the_page_scale()
+    {
+        var beam = SymbolScript.Read(Path.Combine(AppContext.BaseDirectory, "Symbols", "Steel", "UB", "UB.script")).Single(symbol => symbol.Name == "UB 305x165x40").Drawing;
+        double mmPerPoint = DrawingScale.FromRatio(10);
+        var (markups, box) = AssistantTools.PlaceSymbol(beam, Page, new ViewPoint(200, 150), mmPerPoint, 0, "#000000", 1);
+        Assert.Contains(markups, markup => markup is CadHatchMarkup);
+        Assert.InRange((box.Left + box.Right) / 2, 199.5, 200.5);
+        Assert.InRange((box.Top + box.Bottom) / 2, 149.5, 150.5);
+        Assert.InRange(box.Bottom - box.Top, 303.4 / mmPerPoint, 303.4 / mmPerPoint * 1.3); // its depth at 1:10, with the centre lines running past
+        var (_, turned) = AssistantTools.PlaceSymbol(beam, Page, new ViewPoint(200, 150), mmPerPoint, 1, "#000000", 1);
+        Assert.True(turned.Right - turned.Left > turned.Bottom - turned.Top); // on its side
+        Assert.Throws<ArgumentException>(() => AssistantTools.PlaceSymbol(beam, Page, new ViewPoint(5, 5), mmPerPoint, 0, "#000000", 1));
+    }
 }

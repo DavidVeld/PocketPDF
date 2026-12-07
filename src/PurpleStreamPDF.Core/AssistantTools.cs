@@ -25,14 +25,19 @@ public static class AssistantTools
     /// A markup the assistant asks for. Points are [x, y] pairs in page points:
     /// highlight, rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon;
     /// line: start and end; arrow: from and to, with the head at "to"; pen: two or more points of a freehand stroke;
-    /// text: the top-left corner of the text, and optionally a second point a leader arrow points at;
+    /// text: the top-left corner of the text, and optionally a point a leader arrow points at, or a break point and then that point;
     /// cadLine: two or more points of a line or polyline on the CAD layer, Closed to join the last to the first;
     /// cadCircle: the centre and a point on the circle, on the CAD layer;
-    /// cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer (FontSize is its text height).
+    /// cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer (FontSize is its text height);
+    /// cadHatch: three or more corners of the area hatched, on the CAD layer, in Pattern (lines, crosshatch or solid) with
+    /// lines Spacing points apart at AngleDegrees.
     /// </summary>
     public sealed record MarkupSpec(
         string Type, List<double[]> Points, string? Text = null, string? Color = null, double? LineWidth = null, double? FontSize = null, string? Subject = null,
-        bool? Closed = null);
+        bool? Closed = null, string? Pattern = null, double? Spacing = null, double? AngleDegrees = null);
+
+    /// <summary>A library symbol to place: its name (as list_symbols gives it), where its middle goes in page points, turned anticlockwise by quarter turns.</summary>
+    public sealed record SymbolSpec(string Name, double X, double Y, int QuarterTurns = 0, double? Length = null, double? Depth = null);
 
     /// <summary>Every line of text on the page, with its box, in reading order.</summary>
     public static List<TextHit> Lines(PageText text)
@@ -128,21 +133,30 @@ public static class AssistantTools
                     End = page.ToPdf(points[isArrow ? 0 : 1]),
                     Ending = isArrow ? LineEnding.Arrow : LineEnding.None,
                 };
+                if (isArrow) markup.LineWidth = LabelGeometry.LeaderWidth; // an assistant's arrows are leaders, mostly
                 break;
             case "pen":
                 NeedPoints(2);
                 markup = new PenMarkup { Points = points.Select(page.ToPdf).ToList() };
                 break;
             case "text":
-                NeedPoints(1, 2);
+                NeedPoints(1, 3);
                 if (string.IsNullOrWhiteSpace(spec.Text)) throw new ArgumentException("needs text.");
-                markup = new TextMarkup
+                var text = new TextMarkup
                 {
                     TextPosition = page.ToPdf(points[0]),
                     Text = spec.Text,
                     FontSize = Check(spec.FontSize ?? 12, 2, 200, "fontSize"),
-                    ArrowTip = points.Count == 2 ? page.ToPdf(points[1]) : null,
+                    ArrowTip = points.Count >= 2 ? page.ToPdf(points[^1]) : null,
+                    Knee = points.Count == 3 ? page.ToPdf(points[1]) : null,
                 };
+                if (points.Count >= 2)
+                {
+                    // As a tag drawn in the app: the leader leaves the box at the point nearest where it heads, and is thin.
+                    text.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(text, page), points[1]);
+                    text.LineWidth = LabelGeometry.LeaderWidth;
+                }
+                markup = text;
                 break;
             case "cadline":
                 NeedPoints(2);
@@ -162,8 +176,21 @@ public static class AssistantTools
                 if (spec.FontSize is { } textSize) dimension.TextSize = Check(textSize, 2, 200, "fontSize");
                 markup = dimension;
                 break;
+            case "cadhatch":
+                NeedPoints(3);
+                markup = new CadHatchMarkup
+                {
+                    Boundary = points.Select(page.ToPdf).ToList(),
+                    Pattern = spec.Pattern == null ? HatchPattern.Lines
+                        : Enum.TryParse<HatchPattern>(spec.Pattern, ignoreCase: true, out var pattern) && Enum.IsDefined(pattern) ? pattern
+                        : throw new ArgumentException("pattern must be lines, crosshatch or solid."),
+                    Spacing = Check(spec.Spacing ?? CadHatchMarkup.DefaultSpacing, 1, 100, "spacing"),
+                    AngleDegrees = Check(spec.AngleDegrees ?? 45, -360, 360, "angleDegrees"),
+                    LineWidth = IFillable.PatternLineWidth,
+                };
+                break;
             default:
-                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen, text, cadLine, cadCircle or cadDimension.");
+                throw new ArgumentException("unknown type: use highlight, rectangle, cloud, line, arrow, pen, text, cadLine, cadCircle, cadDimension or cadHatch.");
         }
         if (spec.Text is { Length: > 2000 }) throw new ArgumentException("text is longer than 2000 characters.");
         if (spec.Color != null)
@@ -172,6 +199,35 @@ public static class AssistantTools
         if (spec.Subject is { Length: > 0 } subject) markup.Subject = subject.Length <= 100 ? subject : throw new ArgumentException("subject is longer than 100 characters.");
         return markup;
     }
+
+    /// <summary>
+    /// A library symbol as CAD markups, placed as the tool palette places it (centre lines, hatch) with the middle of its
+    /// extents at <paramref name="middle"/>, and the box it covers. Throws <see cref="ArgumentException"/> if it is off the page.
+    /// </summary>
+    public static (List<CadMarkup> Markups, Box Bounds) PlaceSymbol(DxfDrawing symbol, PageGeometry page, ViewPoint middle, double mmPerPoint,
+        int quarterTurns, string color, double lineWidth)
+    {
+        ToPoint([middle.X, middle.Y], page);
+        var placed = DxfPlacement.ToMarkups(DxfPlacement.AsSymbol(symbol), page, page.ToPdf(middle), symbol.Paper ? DrawingScale.PaperMmPerPoint : mmPerPoint,
+            quarterTurns, color, Math.Min(symbol.LineWidth ?? lineWidth, lineWidth));
+        if (placed.Count == 0) throw new ArgumentException("the symbol has no line work.");
+        var bounds = Extents(placed, page);
+        double dx = middle.X - (bounds.Left + bounds.Right) / 2, dy = middle.Y - (bounds.Top + bounds.Bottom) / 2;
+        foreach (var markup in placed) markup.Map(point => { var view = page.ToView(point); return page.ToPdf(new ViewPoint(view.X + dx, view.Y + dy)); });
+        bounds = Extents(placed, page);
+        if (bounds.Left < 0 || bounds.Top < 0 || bounds.Right > page.ViewWidth || bounds.Bottom > page.ViewHeight)
+            throw new ArgumentException("it would run off the page.");
+        return (placed, Box.Of(bounds));
+    }
+
+    static ViewRect Extents(IEnumerable<CadMarkup> markups, PageGeometry page) => ViewRect.Around(markups.SelectMany(markup =>
+    {
+        var points = new List<ViewPoint>();
+        markup.Clone().Map(point => { points.Add(page.ToView(point)); return point; });
+        if (markup is CadCircleMarkup circle) // its centre, and its edge each way
+            return points.SelectMany(centre => new[] { new ViewPoint(centre.X - circle.Radius, centre.Y - circle.Radius), new ViewPoint(centre.X + circle.Radius, centre.Y + circle.Radius) });
+        return points;
+    }).ToList());
 
     static ViewPoint ToPoint(double[] point, PageGeometry page)
     {

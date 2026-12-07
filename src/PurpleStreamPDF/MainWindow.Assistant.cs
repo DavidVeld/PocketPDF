@@ -216,10 +216,14 @@ public partial class MainWindow
         [McpServerTool(Name = "add_markups", Destructive = false)]
         [Description("Adds markups to a page, all as one step the user can undo. The file is not saved: the user saves it. Each markup has a type and points, each point [x, y] in page points: " +
             "highlight and rectangle: two opposite corners; cloud: two corners of a box, or three or more corners of a polygon; line: start and end; " +
-            "arrow: from and to, the head at \"to\"; pen: two or more points of a stroke; text: the top-left corner of the text and optionally a point for a leader arrow to point at; " +
+            "arrow: from and to, the head at \"to\" (0.5 pt unless lineWidth is given); pen: two or more points of a stroke; " +
+            "text: the top-left corner of the text, and for a note with a leader the point its arrow points at, or a break point in the leader and then that point " +
+            "(the leader is 0.5 pt, as in the app: use this for notes rather than separate lines and arrows); " +
             "cadLine: two or more points of a line or polyline drawn as CAD linework, on the CAD layer (closed: true joins the last point to the first); cadCircle: the centre and a point on the circle, on the CAD layer; " +
-            "cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer, showing the length at the page's scale (fontSize: its text height on paper). " +
-            "For linework drawn to scale use cadLine and cadCircle, and set_scale first: at 1:N one real mm is 72 / (25.4 x N) page points. " +
+            "cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer, showing the length at the page's scale (fontSize: its text height on paper); " +
+            "cadHatch: three or more corners of an area to hatch, on the CAD layer: pattern lines (the default), crosshatch or solid, spacing (points on paper between the lines, 9 by default), angleDegrees (45 by default). " +
+            "Hatch an area with cadHatch, never with lines. For linework drawn to scale use cadLine and cadCircle, and set_scale first: at 1:N one real mm is 72 / (25.4 x N) page points. " +
+            "For steel sections, fixings, grid lines, section marks and other standard symbols use list_symbols and place_symbols, rather than drawing them. " +
             "Optional: text (for text), color (#RRGGBB; red by default, yellow for highlights), lineWidth (points), fontSize (points, 12 by default), subject (what it means, such as \"UB\"). " +
             "If any markup is wrong, none are added and the error says which. " + Positions)]
         public Task<string> AddMarkups(
@@ -240,6 +244,115 @@ public partial class MainWindow
             doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
             return ([pageIndex], $"added {Count(added.Count)} to page {pageIndex + 1}");
         });
+
+        [McpServerTool(Name = "list_symbols", ReadOnly = true)]
+        [Description("The symbol library of the tool palette: steel sections (UB, UC, PFC, EA angles, CHS, RHS, SHS and more), timber, fixings, grid lines, section marks, " +
+            "break lines and the user's own. Each with its name for place_symbols, its folder, its size (width and height in real mm, or in mm on paper for a paper symbol, " +
+            "which is the same size at any scale), and whether a length or depth can be given. At most 300 are listed: narrow it down with search.")]
+        public async Task<object> ListSymbols(
+            [Description("Only symbols whose name or folder holds every word of this, such as \"UB 305\" or \"EA 100x100\".")] string? search = null)
+        {
+            var places = await window.Dispatcher.InvokeAsync(window.SymbolPlaces);
+            var words = (search ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var found = await Task.Run(() => ReadLibrary(places)
+                .Where(symbol => words.All(word => $"{symbol.Folder} {symbol.File.Name}".Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .ToList());
+            return new
+            {
+                count = found.Count,
+                symbols = found.Take(300).Select(symbol =>
+                {
+                    var points = symbol.File.Drawing!.Polylines.SelectMany(line => line.Points)
+                        .Concat(symbol.File.Drawing.Circles.SelectMany(circle => new[] { new DxfPoint(circle.Center.X - circle.Radius, circle.Center.Y - circle.Radius), new DxfPoint(circle.Center.X + circle.Radius, circle.Center.Y + circle.Radius) }))
+                        .ToList();
+                    return new
+                    {
+                        name = symbol.File.Name, folder = symbol.Folder, paper = symbol.File.Drawing.Paper,
+                        widthMm = points.Count == 0 ? 0 : Math.Round(points.Max(p => p.X) - points.Min(p => p.X), 1),
+                        heightMm = points.Count == 0 ? 0 : Math.Round(points.Max(p => p.Y) - points.Min(p => p.Y), 1),
+                        lengthMm = symbol.File.Drawing.Length, depthMm = symbol.File.Drawing.Depth,
+                    };
+                }),
+            };
+        }
+
+        [McpServerTool(Name = "place_symbols", Destructive = false)]
+        [Description("Places symbols from the library (names from list_symbols) on a page as the tool palette does: CAD linework in black on the CAD layer, at the page's scale, " +
+            "a section with its centre lines and hatch. All as one step the user can undo. Each goes with the middle of its extents at x, y (page points), " +
+            "turned anticlockwise by quarterTurns x 90° (a steel section as listed stands upright: 1 lays it on its side). " +
+            "length and depth (real mm) set those of symbols that have them, such as bolts. The page needs a scale (set_scale) unless every symbol is a paper one. " +
+            "Gives back the box each one covers, to line up what comes next. If any is wrong, none are placed. " + Positions)]
+        public async Task<object> PlaceSymbols(
+            [Description("The symbols to place.")] List<AssistantTools.SymbolSpec> symbols,
+            [Description("Page number from 1; the page on screen if left out.")] int? page = null)
+        {
+            if (symbols is not { Count: > 0 }) throw new McpException("Give at least one symbol.");
+            if (symbols.Count > 200) throw new McpException("At most 200 symbols at a time.");
+            var places = await window.Dispatcher.InvokeAsync(window.SymbolPlaces);
+            var library = await Task.Run(() => ReadLibrary(places));
+            // Each symbol's drawing, at the length and depth asked for: read off the window's thread, a script can be slow.
+            var drawings = await Task.Run(() => symbols.Select((spec, i) =>
+            {
+                var symbol = library.FirstOrDefault(symbol => string.Equals(symbol.File.Name, spec.Name?.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (symbol.File == null) throw new McpException($"Symbol {i + 1}: no symbol is called \"{spec.Name}\". list_symbols gives their names.");
+                var drawing = symbol.File.Drawing!;
+                if ((spec.Length != null && drawing.Length == null) || (spec.Depth != null && drawing.Depth == null))
+                    throw new McpException($"Symbol {i + 1} ({symbol.File.Name}) has no {(spec.Length != null ? "length" : "depth")} to set.");
+                if (spec.Length == null && spec.Depth == null) return drawing;
+                if (spec.Length is { } length && (!double.IsFinite(length) || length <= 0 || length > 100000)) throw new McpException($"Symbol {i + 1}: length must be from 0 to 100000 mm.");
+                if (spec.Depth is { } depth && (!double.IsFinite(depth) || depth <= 0 || depth > 100000)) throw new McpException($"Symbol {i + 1}: depth must be from 0 to 100000 mm.");
+                try
+                {
+                    return SymbolScript.Read(symbol.File.Path, spec.Length ?? drawing.Length, spec.Depth ?? drawing.Depth).Single(other => other.Name == symbol.File.Name).Drawing;
+                }
+                catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    throw new McpException($"Symbol {i + 1} ({symbol.File.Name}) can't be drawn: {exception.Message}");
+                }
+            }).ToList());
+            var boxes = new List<AssistantTools.Box>();
+            await EditMarkups(doc =>
+            {
+                int pageIndex = window.AssistantPageIndex(doc, page);
+                double? mmPerPoint = doc.Loaded.MmPerPointByPage.TryGetValue(pageIndex, out double set) ? set : doc.FoundScaleByPage.GetValueOrDefault(pageIndex);
+                if (mmPerPoint == null && drawings.Any(drawing => !drawing.Paper))
+                    throw new McpException($"Page {pageIndex + 1} has no scale: set one with set_scale first.");
+                var added = new List<Markup>();
+                for (int i = 0; i < symbols.Count; i++)
+                {
+                    var spec = symbols[i];
+                    try
+                    {
+                        if (!double.IsFinite(spec.X) || !double.IsFinite(spec.Y)) throw new ArgumentException("x and y must be numbers.");
+                        var (markups, box) = AssistantTools.PlaceSymbol(drawings[i], doc.Loaded.Pages[pageIndex], new ViewPoint(spec.X, spec.Y),
+                            mmPerPoint ?? DrawingScale.PaperMmPerPoint, spec.QuarterTurns, SymbolColor, window.MarkupLayer.CurrentLineWidth);
+                        foreach (var markup in markups)
+                        {
+                            markup.StampNew();
+                            markup.Author = Author;
+                            markup.Subject = spec.Name.Trim();
+                        }
+                        added.AddRange(markups);
+                        boxes.Add(box);
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        throw new ArgumentException($"Symbol {i + 1} ({spec.Name}): {exception.Message}");
+                    }
+                }
+                doc.Loaded.MarkupsByPage[pageIndex].AddRange(added);
+                return ([pageIndex], $"placed {symbols.Count} symbol{(symbols.Count == 1 ? "" : "s")} on page {pageIndex + 1}");
+            });
+            return new { placed = symbols.Select((spec, i) => new { name = spec.Name, bounds = boxes[i] }) };
+        }
+
+        /// <summary>Every symbol that can be drawn in the library folders, with its folder as the palette shows it ("Steel\UB").</summary>
+        static List<(string Folder, SymbolFile File)> ReadLibrary((string? Root, string Name, string Suffix)[] places) =>
+            places.SelectMany(place => ReadSymbolFolder(place.Root, place.Name, place.Suffix))
+                .SelectMany(section => section.Files.Select(file => (section.Title, file))
+                    .Concat(section.Groups.SelectMany(group => group.Files.Select(file => ($@"{section.Title}\{group.Name}", file)))))
+                .Where(symbol => symbol.Item2.Drawing != null)
+                .ToList();
 
         [McpServerTool(Name = "set_scale", Destructive = true)]
         [Description("Sets the drawing scale of a page, or of every page, as 1:ratio. Measurements and new dimensions use it, and it is saved with the file when the user saves. " +

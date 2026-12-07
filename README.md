@@ -147,7 +147,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Saved as standard PDF annotations**: other PDF viewers show the markups too.
 - **AI assistants**: switch on *Let AI assistants work on the open drawing* in Settings, and an AI assistant on
   this computer that speaks MCP (Claude, for one) can look at the open drawing and mark it up while you watch:
-  ask it to "highlight every UB on this sheet" or "cloud the gridlines". For the Claude desktop app, press
+  ask it to "highlight every UB on this sheet" or "cloud the gridlines". It draws to scale with CAD lines,
+  circles, dimensions and hatches, places steel sections, fixings and other symbols from the tool palette's library
+  (centre lines and hatch included), and writes notes with thin 0.5 pt leaders. For the Claude desktop app, press
   *Register with Claude* next to it, then quit Claude fully and open it again: PurpleStreamPDF is among the
   connectors in a chat's + menu (Claude starts `PurpleStreamPDF.exe --mcp`, which passes its requests to the open
   window). Other assistants connect to `http://127.0.0.1:47823/mcp`; for Claude Code:

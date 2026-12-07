@@ -42,13 +42,8 @@ public partial class MainWindow
         _symbols.Clear();
         _symbolLengthKeys.Clear();
         if (!_settings.ShowToolPalette) return;
-        (string? Root, string Name, string Suffix)[] places =
-        [
-            (Path.Combine(AppContext.BaseDirectory, "Symbols"), "Symbols", ""),
-            (_settings.SharedSymbolFolder, "Shared", " (shared)"),
-            (_settings.LocalSymbolFolder ?? AppSettings.DefaultLocalSymbolFolder, "Local", " (local)"),
-        ];
         // In the background: a shared drive that is offline can take many seconds to say so.
+        var places = SymbolPlaces();
         var sections = await Task.Run(() => places.SelectMany(place => ReadSymbolFolder(place.Root, place.Name, place.Suffix)).ToList());
         if (version != _symbolsVersion) return;
         _symbolGroups = [.. sections.SelectMany(section => section.Groups.Select(group => GroupKey(section.Title, group)))];
@@ -63,6 +58,14 @@ public partial class MainWindow
             PaletteSymbols.Children.Add(new Expander { Header = section.Title, IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Content = items });
         }
     }
+
+    /// <summary>The program's own symbol folder, the shared one and the local one, with the names their palette sections get.</summary>
+    (string? Root, string Name, string Suffix)[] SymbolPlaces() =>
+    [
+        (Path.Combine(AppContext.BaseDirectory, "Symbols"), "Symbols", ""),
+        (_settings.SharedSymbolFolder, "Shared", " (shared)"),
+        (_settings.LocalSymbolFolder ?? AppSettings.DefaultLocalSymbolFolder, "Local", " (local)"),
+    ];
 
     /// <summary>
     /// A folder's sections: its own DXFs (named <paramref name="name"/>), then one per subfolder with its DXFs, and a group
