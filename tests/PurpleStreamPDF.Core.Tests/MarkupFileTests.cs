@@ -374,6 +374,43 @@ public class MarkupFileTests
     }
 
     [Fact]
+    public void Lines_keep_the_scale_their_dashes_were_drawn_at()
+    {
+        double at1to100 = DrawingScale.FromRatio(100);
+        using var source = TestPdf.Create();
+        using var saved = new TestPdf();
+        List<Markup> original =
+        [
+            new LineMarkup { Start = new(100, 100), End = new(300, 100), Style = AreaLineStyle.Dashed, DashMmPerPoint = at1to100 },
+            new CadLineMarkup { Points = [new(100, 200), new(300, 200)], Style = AreaLineStyle.DashDot, DashMmPerPoint = at1to100 },
+            new CadLineMarkup { Points = [new(100, 250), new(300, 250)], Style = AreaLineStyle.DashDot },
+        ];
+        MarkupFile.Save(MarkupFile.Load(source.FilePath), new Dictionary<int, List<Markup>> { [RotatedPage] = original }, saved.FilePath);
+
+        var reloaded = MarkupFile.Load(saved.FilePath).MarkupsByPage[RotatedPage];
+        Assert.Equal([at1to100, at1to100, null],
+            reloaded.Select(markup => markup switch { LineMarkup line => line.DashMmPerPoint, CadLineMarkup line => line.DashMmPerPoint, _ => -1 }), new ToleranceComparer());
+        Assert.All(reloaded, markup => Assert.True(markup.IsUnchangedFromFile));
+    }
+
+    sealed class ToleranceComparer : IEqualityComparer<double?>
+    {
+        public bool Equals(double? x, double? y) => x == null ? y == null : y != null && Math.Abs(x.Value - y.Value) < 1e-6;
+        public int GetHashCode(double? value) => 0;
+    }
+
+    [Fact]
+    public void Dashes_are_closer_together_at_smaller_scales()
+    {
+        double DashAt(double? ratio) => CloudMarkup.DashLengths(AreaLineStyle.Dashed, 1, ratio is { } r ? DrawingScale.FromRatio(r) : null)![0];
+
+        Assert.Equal(DashAt(null), DashAt(CloudMarkup.DashReferenceScale), 6); // as on paper at the reference scale
+        Assert.Equal(DashAt(20) / 2, DashAt(40), 6);
+        Assert.Equal(DashAt(null) / 4, DashAt(1000), 6); // no shorter than a quarter
+        Assert.Equal(DashAt(null) * 2, DashAt(1), 6); // no longer than twice
+    }
+
+    [Fact]
     public void Can_save_over_the_file_that_was_opened()
     {
         using var source = TestPdf.Create();

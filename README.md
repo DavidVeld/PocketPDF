@@ -231,6 +231,11 @@ its tool's.
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
 | Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill type (hatch, crosshatch, solid) |
 
+Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
+smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;
+the refresh button beside the scale in the status bar (Tools ▸ Refresh lines to scale) sizes every dashed line on the
+page for the current scale.
+
 ### Menus
 
 | Menu | Has |
@@ -238,14 +243,14 @@ its tool's.
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG and DXF, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
-| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
+| Modify | Select, Select text, Create similar; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
-| Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
+| Tools | Measure, Calibrate, Refresh lines to scale; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, About |
 
 The status bar has the page list switch, Snap and its settings, rotate page, page buttons, fit and zoom, the cursor position in
-real millimetres, and the drawing scale (click it to pick or calibrate one).
+real millimetres, the drawing scale (click it to pick or calibrate one) and the refresh lines button beside it.
 
 ## Build and run
 
@@ -296,6 +301,7 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | ZF or ZE | Fit the page in the window | PP | Properties |
 | DE | Delete | SA | Select all |
 | SO | Snap on or off | TL | Line weights on or off |
+| CS | Create similar: the tool that draws the selected markup, in its style | RF | Refresh lines to scale |
 
 **Double-press Alt** to see every shortcut on its button (and the ones without a button in a list); any key or click
 hides them. Change them in **File ▸ Settings ▸ Shortcuts**, or in the text file `shortcuts.txt` next to the settings

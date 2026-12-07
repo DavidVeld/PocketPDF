@@ -14,6 +14,7 @@ public sealed class ShortcutMap
     [
         new("Select", "Select", "MD"),
         new("SelectText", "Select text", "ST"),
+        new("CreateSimilar", "Create similar", "CS"),
         new("Move", "Move", "MV"),
         new("Copy", "Copy", "CO, CC"),
         new("Rotate", "Rotate", "RO"),
@@ -44,6 +45,7 @@ public sealed class ShortcutMap
         new("Mask", "Mask", "MK"),
         new("Measure", "Measure", "ME"),
         new("Calibrate", "Calibrate", "CB"),
+        new("RescaleDashes", "Refresh lines to scale", "RF"),
         new("CadLine", "CAD line", "DL"),
         new("CadPolyline", "CAD polyline", "PL"),
         new("CadRectangle", "CAD rectangle", "DR"),

@@ -845,7 +845,41 @@ public partial class MainWindow : Window
         else if (snaps.Count >= VectorExtractor.MaxSegments) NoticeStatus.Text = "Very dense page: snapping covers only part of it";
     }
 
+    // ---- Create similar ------------------------------------------------------------------------
+
+    void OnCreateSimilar(object sender, RoutedEventArgs e) => CreateSimilar();
+
+    /// <summary>
+    /// Starts the tool that draws the (first) selected markup, with its colour, weight, line style, fill and shape picked, as
+    /// a tool palette template of it would. A dimension's tool keeps the dimension style from Settings.
+    /// </summary>
+    void CreateSimilar()
+    {
+        if (MarkupLayer.Selection.FirstOrDefault() is not { } markup)
+        {
+            NoticeStatus.Text = "Create similar: select a markup first, with the Select tool";
+            return;
+        }
+        if ((ToolThatDraws(markup) ?? (markup is CadDimensionMarkup ? nameof(CadDimensionTool) : null)) is not { } name
+            || FindName(name) is not RadioButton { IsEnabled: true } tool)
+        {
+            NoticeStatus.Text = "Create similar: no tool draws this kind of markup";
+            return;
+        }
+        ShowMarkupStyle(markup); // into the pickers, for StylesOf: with more than one selected, they show none
+        var styles = StylesOf(markup);
+        if (tool.IsChecked == true) OnToolChecked(tool, new RoutedEventArgs());
+        else tool.IsChecked = true; // drops the selection and sets the tool's starting style, which the markup's overrides
+        ApplyPickerStyles(styles);
+        MarkupLayer.CurrentSubject = markup.Subject;
+    }
+
     // ---- Scale --------------------------------------------------------------------------------
+
+    void OnRescaleDashes(object sender, RoutedEventArgs e) =>
+        NoticeStatus.Text = MarkupLayer.RescaleDashes()
+            ? $"Dashed lines on this page refreshed to {DrawingScale.Describe(CurrentMmPerPoint)}"
+            : "Every dashed line on this page is already at this scale";
 
     /// <summary>The page's scale: the one set (by the user, or saved with the file), else the one written on the sheet, else 1:1.</summary>
     double CurrentMmPerPoint =>
@@ -1735,7 +1769,7 @@ public partial class MainWindow : Window
         bool comparing = _doc?.ComparePdf != null;
         MarkupLayer.IsEnabled = !comparing && !IsViewOnly;
         foreach (var tool in MainToolBar.Items.OfType<RadioButton>().Concat(ToolsBar.Items.OfType<RadioButton>())) tool.IsEnabled = !comparing;
-        LineEndPicker.IsEnabled = FontSizePicker.IsEnabled = ScaleButton.IsEnabled = CalibrateButton.IsEnabled = CompareMenuItem.IsEnabled = !comparing;
+        LineEndPicker.IsEnabled = FontSizePicker.IsEnabled = ScaleButton.IsEnabled = RescaleDashesButton.IsEnabled = CalibrateButton.IsEnabled = CompareMenuItem.IsEnabled = !comparing;
         RotateClockwiseButton.IsEnabled = RotateCounterClockwiseButton.IsEnabled = Rotate180Button.IsEnabled = OverlapsButton.IsEnabled = PlaceSheetButton.IsEnabled = !comparing && !IsViewOnly;
         UpdateCadTools();
     }
@@ -2676,9 +2710,11 @@ public partial class MainWindow : Window
     /// Shows the selected markup's style in the pickers. Applying a markup's own value back to it changes nothing,
     /// so this only updates the style for new markups. A value the picker doesn't list (another viewer's colour) leaves it as it is.
     /// </summary>
-    void ShowSelectedMarkupStyle()
+    void ShowSelectedMarkupStyle() => ShowMarkupStyle(MarkupLayer.SelectedMarkup);
+
+    void ShowMarkupStyle(Markup? markup)
     {
-        if (MarkupLayer.SelectedMarkup is not { } markup) return;
+        if (markup == null) return;
         if (markup is CadHatchMarkup filledHatch) PickFill(filledHatch.Color);
         else SelectByTag(ColorPicker, tag => string.Equals(tag, markup.Color, StringComparison.OrdinalIgnoreCase));
         SelectPoints(LineWidthPicker, markup.LineWidth);

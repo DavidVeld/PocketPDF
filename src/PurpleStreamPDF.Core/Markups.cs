@@ -248,16 +248,25 @@ public sealed class CloudMarkup : Markup, IFillable
     /// <summary>Long dash, gap, dot, gap: a gridline's, in line widths of at least a point.</summary>
     public static readonly double[] DashDots = [16, 3, 2, 3];
 
+    /// <summary>The drawing scale (1:20) at which a line's dashes are as long as <see cref="Dashes"/> and <see cref="DashDots"/> say.</summary>
+    public const double DashReferenceScale = 20;
+
     /// <summary>
     /// Dash and gap lengths in points for a stroke of <paramref name="lineWidth"/>, or null for an unbroken one. Thin lines
-    /// get the dashes of a 1 pt line, so a hairline gridline still reads as dash-dot.
+    /// get the dashes of a 1 pt line, so a hairline gridline still reads as dash-dot. A line drawn at a drawing scale
+    /// (<paramref name="mmPerPoint"/>) gets dashes closer together at smaller scales: half as long at 1:40 as at 1:20,
+    /// between a quarter and twice as long, so they stay readable.
     /// </summary>
-    public static double[]? DashLengths(AreaLineStyle style, double lineWidth) => style switch
+    public static double[]? DashLengths(AreaLineStyle style, double lineWidth, double? mmPerPoint = null)
     {
-        AreaLineStyle.Dashed => [.. Dashes.Select(dash => dash * Math.Max(lineWidth, 1))],
-        AreaLineStyle.DashDot => [.. DashDots.Select(dash => dash * Math.Max(lineWidth, 1))],
-        _ => null,
-    };
+        double size = Math.Max(lineWidth, 1) * (mmPerPoint is { } scale ? Math.Clamp(DashReferenceScale * DrawingScale.PaperMmPerPoint / scale, 0.25, 2) : 1);
+        return style switch
+        {
+            AreaLineStyle.Dashed => [.. Dashes.Select(dash => dash * size)],
+            AreaLineStyle.DashDot => [.. DashDots.Select(dash => dash * size)],
+            _ => null,
+        };
+    }
 
     /// <summary>A polygon's corners, or two opposite corners of a box or of the box round a circle.</summary>
     public List<PdfPoint> Vertices { get; set; } = [];
@@ -328,6 +337,8 @@ public sealed class LineMarkup : Markup
     public LineEnding Ending { get; set; } = LineEnding.None;
     /// <summary>Solid, Dashed or DashDot.</summary>
     public AreaLineStyle Style { get; set; } = AreaLineStyle.Solid;
+    /// <summary>The drawing scale its dashes are sized for (real mm per PDF point, see <see cref="CloudMarkup.DashLengths"/>); null for paper-sized dashes.</summary>
+    public double? DashMmPerPoint { get; set; }
 
     public override void Map(Func<PdfPoint, PdfPoint> map)
     {

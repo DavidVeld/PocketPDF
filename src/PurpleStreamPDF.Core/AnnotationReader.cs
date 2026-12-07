@@ -80,6 +80,7 @@ static partial class AnnotationReader
                 {
                     Points = line, Closed = cad.Elements.GetBoolean("/Closed"),
                     Style = cad.Elements.ContainsKey("/Style") ? Enum.Parse<AreaLineStyle>(cad.Elements.GetName("/Style").TrimStart('/')) : AreaLineStyle.Solid,
+                    DashMmPerPoint = DashScaleOf(annotation),
                 },
             "/Circle" when cad.Elements.GetObject("/Center") is PdfArray center && Points(center) is [var middle] =>
                 new CadCircleMarkup { Center = middle, Radius = cad.Elements.GetReal("/Radius") },
@@ -261,8 +262,12 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             Style = annotation.Elements.GetObject("/BS") is PdfDictionary border && border.Elements.GetName("/S") == "/D"
                 ? border.Elements.GetObject("/D") is PdfArray { Elements.Count: 4 } pattern && pattern.Elements.GetReal(0) != pattern.Elements.GetReal(2) ? AreaLineStyle.DashDot : AreaLineStyle.Dashed
                 : AreaLineStyle.Solid,
+            DashMmPerPoint = DashScaleOf(annotation),
         };
     }
+
+    static double? DashScaleOf(PdfDictionary annotation) =>
+        annotation.Elements.ContainsKey(AnnotationWriter.DashScaleKey) && annotation.Elements.GetReal(AnnotationWriter.DashScaleKey) is > 0 and var scale ? scale : null;
 
     /// <summary>/Rect less /RD is the outer edge of the stroke; the rectangle's corners are on the middle of it. No border (width 0) is a mask.</summary>
     static Markup ReadRectangle(PdfDictionary annotation)

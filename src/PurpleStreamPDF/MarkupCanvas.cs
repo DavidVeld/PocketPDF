@@ -601,6 +601,28 @@ public sealed partial class MarkupCanvas : Canvas
 
     static bool IsLineStyle(AreaLineStyle style) => style is AreaLineStyle.Solid or AreaLineStyle.Dashed or AreaLineStyle.DashDot;
 
+    /// <summary>The page's scale for sizing new lines' dashes; null on a page without one (1:1), for dashes as on paper.</summary>
+    double? DashScale => MmPerPoint == DrawingScale.PaperMmPerPoint ? null : MmPerPoint;
+
+    /// <summary>Sizes every line's dashes on this page for the page's current scale, in one undo step. False if none changed.</summary>
+    public bool RescaleDashes()
+    {
+        var scale = DashScale;
+        bool changed = false;
+        foreach (var markup in _markups)
+            changed |= markup switch
+            {
+                // Solid lines would change nothing that shows, only their modified time.
+                LineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
+                CadLineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
+                _ => false,
+            };
+        if (!changed) return false;
+        MarkupsChanged?.Invoke();
+        Redraw();
+        return true;
+    }
+
     /// <summary>Markups whose text F2 or a double-click edits; a dimension's is its length.</summary>
     static bool HasText(Markup? markup) => markup is TextMarkup or CadDimensionMarkup or CloudMarkup { TextPosition: not null };
 
@@ -1567,8 +1589,12 @@ public sealed partial class MarkupCanvas : Canvas
         }
         if (TakesFont(markup)) markup.Font = CurrentFont;
         var lineStyle = IsLineStyle(CurrentLineStyle) ? CurrentLineStyle : AreaLineStyle.Solid;
-        if (markup is LineMarkup line) line.Style = lineStyle;
-        else if (markup is CadLineMarkup cadLine && Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle) cadLine.Style = lineStyle; // an offset copy keeps its own
+        if (markup is LineMarkup line) (line.Style, line.DashMmPerPoint) = (lineStyle, DashScale);
+        else if (markup is CadLineMarkup cadLine)
+        {
+            cadLine.DashMmPerPoint = DashScale; // its dashes keep the scale it was drawn at, until Refresh lines
+            if (Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle) cadLine.Style = lineStyle; // an offset copy keeps its own
+        }
         markup.Subject = CurrentSubject;
         markup.StampNew();
         _markups.Add(markup);
@@ -2737,7 +2763,7 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case LineMarkup line:
-                foreach (var shape in CreateLeader(_page!.ToView(line.End), _page.ToView(line.Start), line.Ending, brush, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth))) yield return shape;
+                foreach (var shape in CreateLeader(_page!.ToView(line.End), _page.ToView(line.Start), line.Ending, brush, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint))) yield return shape;
                 break;
 
             case RectangleMarkup rectangle:
@@ -2772,7 +2798,7 @@ public sealed partial class MarkupCanvas : Canvas
                 Shape path = line.Closed ? new Polygon { Points = linePoints } : new Polyline { Points = linePoints };
                 path.Stroke = brush;
                 path.StrokeThickness = CadStroke(line);
-                path.StrokeDashArray = WpfDashes(CloudMarkup.DashLengths(line.Style, line.LineWidth), path.StrokeThickness);
+                path.StrokeDashArray = WpfDashes(CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint), path.StrokeThickness);
                 path.StrokeLineJoin = PenLineJoin.Round;
                 yield return path;
                 break;

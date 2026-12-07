@@ -209,6 +209,10 @@
                 <MenuItem Header="Select te_xt" Tag="SelectTextTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=SelectTextTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=SelectTextTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8C1;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="CreateSimilarMenuItem" Header="Create si_milar" Tag="CreateSimilarMenuItem" Click="OnCreateSimilar"
+                          ToolTip="Create similar: starts the tool that draws the selected markup, in its colour and style">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE710;" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="M_ove" Tag="Move" Click="OnTransform" IsEnabled="{Binding IsEnabled, ElementName=MoveButton}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7C2;" /></MenuItem.Icon>
                 </MenuItem>
@@ -304,6 +308,10 @@
                 </MenuItem>
                 <MenuItem Header="Cali_brate…" Click="OnCalibrate" IsEnabled="{Binding IsEnabled, ElementName=CalibrateButton}">
                     <MenuItem.Icon><Grid><TextBlock Style="{StaticResource MenuIcon}" Text="&#xED5E;" /><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-3" /></Grid></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Re_fresh lines to scale" Tag="RescaleDashesButton" Click="OnRescaleDashes" IsEnabled="{Binding IsEnabled, ElementName=RescaleDashesButton}"
+                          ToolTip="{Binding ToolTip, ElementName=RescaleDashesButton}">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
                 <!-- QA checks. Overlaps and spelling draw QA boxes (File ▸ Settings sets their look); Clear QA markers removes them. -->
@@ -841,6 +849,12 @@
             <StatusBarItem><TextBlock x:Name="NoticeStatus" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right">
                 <Button x:Name="ScaleButton" Click="OnScale" Padding="8,1" MinHeight="0" FontWeight="SemiBold" ToolTip="Drawing scale of this page, for measuring: pick one, or calibrate on a known length" />
+            </StatusBarItem>
+            <StatusBarItem DockPanel.Dock="Right" Padding="0">
+                <Button x:Name="RescaleDashesButton" Click="OnRescaleDashes" Padding="5,1" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+                        ToolTip="Refresh lines: size the dashes of every dashed and dash-dot line on this page for the current scale. Lines otherwise keep the scale they were drawn at">
+                    <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="12" />
+                </Button>
             </StatusBarItem>
             <!-- On the right, so its changing width doesn't shift the CAD boxes. -->
             <StatusBarItem DockPanel.Dock="Right" Margin="0,0,6,0"><TextBlock x:Name="CursorStatus" ToolTip="Cursor position on the sheet, from its bottom-left corner" /></StatusBarItem>

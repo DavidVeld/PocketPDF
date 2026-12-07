@@ -13,6 +13,8 @@ public sealed class CadLineMarkup : CadMarkup, IFillable
     public bool Closed { get; set; }
     /// <summary>Solid, Dashed or DashDot.</summary>
     public AreaLineStyle Style { get; set; } = AreaLineStyle.Solid;
+    /// <summary>The drawing scale its dashes are sized for (real mm per PDF point, see <see cref="CloudMarkup.DashLengths"/>); null for paper-sized dashes.</summary>
+    public double? DashMmPerPoint { get; set; }
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public bool CanFill => Closed;

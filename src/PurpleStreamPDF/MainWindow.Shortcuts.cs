@@ -79,6 +79,7 @@ public partial class MainWindow
             {
                 ["Select"] = Pick(SelectTool),
                 ["SelectText"] = Pick(SelectTextTool),
+                ["CreateSimilar"] = (CreateSimilar, CreateSimilarMenuItem),
                 ["Move"] = Press(MoveButton),
                 ["Copy"] = Press(CopyButton),
                 ["Rotate"] = Press(RotateButton),
@@ -109,6 +110,7 @@ public partial class MainWindow
                 ["Mask"] = Pick(MaskTool),
                 ["Measure"] = Pick(MeasureTool),
                 ["Calibrate"] = Press(CalibrateButton),
+                ["RescaleDashes"] = Press(RescaleDashesButton),
                 ["CadLine"] = Pick(CadLineTool),
                 ["CadPolyline"] = Pick(CadPolylineTool),
                 ["CadRectangle"] = Pick(CadRectangleTool),

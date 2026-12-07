@@ -177,8 +177,10 @@ public partial class MainWindow
         HighlightMarkup => "HighlightTool",
         LineMarkup => "LineTool",
         RectangleMarkup when RectangleMarkup.IsQaMarker(markup) => null,
+        RectangleMarkup when Redaction.IsMask(markup) => "MaskTool",
         RectangleMarkup => "RectangleTool",
         MeasureMarkup => "MeasureTool",
+        CadLineMarkup { Closed: true, Points: [var a, var b, var c, var d] } when IsUpright(a, b, c, d) => "CadRectangleTool",
         CadLineMarkup { Points.Count: 2 } => "CadLineTool",
         CadLineMarkup => "CadPolylineTool",
         CadCircleMarkup => "CadCircleTool",
@@ -186,17 +188,31 @@ public partial class MainWindow
         _ => null, // placed sheets; dimensions take their style from Settings
     };
 
+    /// <summary>Four corners square to the page, as the CAD rectangle tool draws them.</summary>
+    static bool IsUpright(PdfPoint a, PdfPoint b, PdfPoint c, PdfPoint d) =>
+        (a.X == b.X && b.Y == c.Y && c.X == d.X && d.Y == a.Y) || (a.Y == b.Y && b.X == c.X && c.Y == d.Y && d.X == a.X);
+
+    /// <summary>
+    /// The markup's style as picker values, for a template or Create similar. The pickers must show the markup's style already
+    /// (<see cref="ShowMarkupStyle"/>); what a picker may not list, or doesn't show, comes from the markup.
+    /// </summary>
+    Dictionary<string, string> StylesOf(Markup markup)
+    {
+        var styles = PickerStyles();
+        if (markup is not CadHatchMarkup) styles["ColorPicker"] = markup.Color;
+        if (markup is CloudMarkup area) styles["ShapePicker"] = area.Shape.ToString();
+        if (markup is IFillable fillable) styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
+        if (markup is CadHatchMarkup hatch) styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+        return styles;
+    }
+
     /// <summary>Right-click a markup ▸ Save to tool palette…: its tool and style under a name, in My tools.</summary>
     void SaveToPalette()
     {
         if (MarkupLayer.SelectedMarkup is not { } markup || ToolThatDraws(markup) is not { } tool) return;
         if (AskForName("Save to tool palette", "Name, also what its markups mean, for example “Check”:", markup.Subject ?? "") is not { } name) return;
-        // Selecting the markup has put its style in the pickers (ShowSelectedMarkupStyle). What a picker may not list, or doesn't show, comes from the markup.
-        var template = new ToolTemplate { Name = name, Tool = tool, Section = ToolTemplate.MyTools, Styles = PickerStyles() };
-        if (markup is not CadHatchMarkup) template.Styles["ColorPicker"] = markup.Color;
-        if (markup is CloudMarkup area) template.Styles["ShapePicker"] = area.Shape.ToString();
-        if (markup is IFillable fillable) template.Styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
-        if (markup is CadHatchMarkup hatch) template.Styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+        // Selecting the markup has put its style in the pickers (ShowSelectedMarkupStyle).
+        var template = new ToolTemplate { Name = name, Tool = tool, Section = ToolTemplate.MyTools, Styles = StylesOf(markup) };
         int existing = _settings.Templates.FindIndex(other => other.Section == ToolTemplate.MyTools && string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase));
         if (existing >= 0) _settings.Templates[existing] = template; // same name: replaces it
         else _settings.Templates.Add(template);
