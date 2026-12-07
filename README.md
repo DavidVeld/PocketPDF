@@ -182,7 +182,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Align top, middle, bottom | AT, AM, AB | The same, up and down. |
 | Distribute horizontally, vertically | DH, DV | Three or more selected markups: equal gaps between them, side to side or top to bottom. The outermost two stay put. |
 | Align text box widths | AW | Two or more selected texts, tags or callouts: their text boxes all as wide as the widest, keeping their left edges, so with the left edges lined up their leaders start in line. |
-| Remove leader | RL | The selected text loses its leader and keeps its box. |
+| Remove leaders | RL | The selected text loses all its leaders and keeps its box. |
 | Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | TX | Click to place text, or drag a box for it to wrap in. |
 | Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
@@ -237,7 +237,7 @@ its tool's.
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF and Export DXF (with the tool palette switched on), Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette (with the work-in-progress switch on), Layers, Dark mode |
-| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leader |
+| Modify | Select, Select text; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
 | CAD tools | The CAD tools and Join |
@@ -343,8 +343,8 @@ the boxes in the status bar, and Enter applies it.
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
   adds a corner, Ctrl+click a corner removes it.
 - **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles
-  of its sides. A selected text shows its box dotted, and while it has no leader the eight points too: drag one out
-  to give the text a leader to wherever you drop it (text with a leader is a tag). New leaders, from
+  of its sides. A selected text shows its box dotted and the eight points: drag one out to give the text a leader to
+  wherever you drop it (text with a leader is a tag). Text can have as many leaders as you drag out, all ending alike. New leaders, from
   the Tag and Callout tools too, are 0.5 pt whatever line weight is picked; pick another with a tag selected to
   change its leader (a callout's weight is its outline's, and its leader stays 0.5 pt). Click a leader to edit it: the
   box's eight points, the break point and the end show. A leader starts at one of the eight points (drag its start
@@ -352,10 +352,11 @@ the boxes in the status bar, and Enter applies it.
   straighten the leader again). Near level with or plumb over the leader's start or end, the break point snaps
   square with it, shown by a dashed guide, so the legs run straight across and up; hold Ctrl to place it freely. A break
   point squared off with the start comes along when the start moves to another box point, or the box grows or shrinks, as when typing more lines. A dragged
-  end snaps to the drawing as it does when the tag is drawn (Ctrl places it freely). Dragging the text, or lining it up with Align, moves the box and the break point:
-  the end stays on what the leader points at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
-  take the whole leader along. Remove leader (RL), or right-click the leader ▸ Delete leader, takes it off again;
-  right-click text without one (on one of its box points) ▸ Add leader puts a short one there, ready to drag its end. The small grip just off the box's bottom-right
+  end snaps to another text's box points, leader ends and break points first, so boxes chain into an organogram, and
+  else to the drawing as it does when the tag is drawn (Ctrl places it freely). Dragging the text, or lining it up with Align, moves the box and the break point:
+  the ends stay on what the leaders point at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
+  take the leaders along. Right-click a leader ▸ Delete leader takes that one off; Remove leaders (RL) takes them all;
+  right-click the text elsewhere (on one of its box points) ▸ Add leader puts a short one there, ready to drag its end. The small grip just off the box's bottom-right
   corner resizes it, and the text wraps to the new width. Callouts work the same: click the leader for the text's
   eight points and the break point, and drag the text to move it (and the break point) without the area; the
   leader ends on the area's edge nearest the break point.

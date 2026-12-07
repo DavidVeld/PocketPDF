@@ -51,10 +51,12 @@ public static class LabelGeometry
         return new(Pull(at.X, start.X, tip.X, reach), Pull(at.Y, start.Y, tip.Y, reach));
     }
 
-    /// <summary>A text's leader, from its box point through its break point (if bent) to its tip; empty without a leader.</summary>
-    public static ViewPoint[] Leader(TextMarkup text, PageGeometry page) => text.ArrowTip is { } tip
-        ? [BoxPoints(Frame(text, page))[Math.Clamp(text.LeaderStart, 0, 7)], .. text.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(tip)]
-        : [];
+    /// <summary>One of a text's leaders, from its box point through its break point (if bent) to its tip.</summary>
+    public static ViewPoint[] Leader(TextMarkup text, TextLeader leader, PageGeometry page) =>
+        [BoxPoints(Frame(text, page))[Math.Clamp(leader.Start, 0, 7)], .. leader.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(leader.Tip)];
+
+    /// <summary>All of a text's leaders, each as <see cref="Leader(TextMarkup, TextLeader, PageGeometry)"/>.</summary>
+    public static List<ViewPoint[]> Leaders(TextMarkup text, PageGeometry page) => [.. text.Leaders.Select(leader => Leader(text, leader, page))];
 
     /// <summary>A cloud tag's box round its text, as wide as its set width if that is wider.</summary>
     public static ViewRect TagBox(CloudMarkup cloud, PageGeometry page)

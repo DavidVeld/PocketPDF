@@ -153,7 +153,7 @@ public static class MarkupTransform
             case TextMarkup text:
                 var box = LabelGeometry.Frame(text, page);
                 text.TextPosition = Level(text.TextPosition, box);
-                text.LeaderStart = MovedBoxPoint(box, text.LeaderStart);
+                text.Leaders = [.. text.Leaders.Select(leader => leader with { Start = MovedBoxPoint(box, leader.Start) })];
                 break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 var label = LabelGeometry.Box(default, cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);

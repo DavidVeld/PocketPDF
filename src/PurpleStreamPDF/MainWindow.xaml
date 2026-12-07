@@ -259,7 +259,7 @@
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 V18.5 M17.5,1.5 V18.5" /><Path Style="{StaticResource IconLine}" Data="M4.5,4.5 H15.5 V8.5 H4.5 Z" /><Path Style="{StaticResource IconLine}" Data="M4.5,11.5 H15.5 V15.5 H4.5 Z" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Remove l_eader" Tag="RemoveLeader" Click="OnRemoveLeaders" IsEnabled="{Binding IsEnabled, ElementName=RemoveLeaderButton}" ToolTip="Remove leader: the selected text keeps its box and loses its leader. To add one, drag out from any point of a text&apos;s box">
+                <MenuItem Header="Remove l_eaders" Tag="RemoveLeader" Click="OnRemoveLeaders" IsEnabled="{Binding IsEnabled, ElementName=RemoveLeaderButton}" ToolTip="Remove leaders: the selected text keeps its box and loses all its leaders; right-click a leader to delete just that one. To add one, drag out from any point of a selected text&apos;s box">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" /><Path Style="{StaticResource IconLine}" Data="M11.5,11.5 L17.5,17.5 M17.5,11.5 L11.5,17.5" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
@@ -643,7 +643,7 @@
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,1.5 V18.5 M17.5,1.5 V18.5" /><Path Style="{StaticResource IconLine}" Data="M4.5,4.5 H15.5 V8.5 H4.5 Z" /><Path Style="{StaticResource IconLine}" Data="M4.5,11.5 H15.5 V15.5 H4.5 Z" /></Grid>
             </Button>
             <Separator />
-            <Button x:Name="RemoveLeaderButton" Click="OnRemoveLeaders" IsEnabled="False" ToolTip="Remove leader: the selected text keeps its box and loses its leader. To add one, drag out from any point of a text&apos;s box">
+            <Button x:Name="RemoveLeaderButton" Click="OnRemoveLeaders" IsEnabled="False" ToolTip="Remove leaders: the selected text keeps its box and loses all its leaders; right-click a leader to delete just that one. To add one, drag out from any point of a selected text&apos;s box">
                 <Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconLabel}" /><Path Style="{StaticResource IconLine}" Data="{StaticResource IconTagLeader}" /><Path Style="{StaticResource IconLine}" Data="M11.5,11.5 L17.5,17.5 M17.5,11.5 L11.5,17.5" /></Grid>
             </Button>
         </ToolBar>

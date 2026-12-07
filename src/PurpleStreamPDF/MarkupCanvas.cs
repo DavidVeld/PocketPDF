@@ -55,6 +55,7 @@ public sealed partial class MarkupCanvas : Canvas
     ViewPoint? _dragPreviousPosition;
     Grip? _draggedGrip; // while dragging a grip instead of the whole markup
     Markup? _leaderEditing; // the selected text or callout whose leader was clicked: its box points and break point show
+    int _leaderIndex; // which of _leaderEditing's leaders, for text with several
     CloudMarkup? _tagDragged; // a callout grabbed by its text: the drag moves the text (and break point), not the area
     bool _dragMovedMarkup;
     ViewPoint _dragStart;
@@ -454,7 +455,8 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     static void MoveLabel(Markup markup, Func<PdfPoint, PdfPoint> map)
     {
-        if (markup is TextMarkup { ArrowTip: not null } text) (text.TextPosition, text.Knee) = (map(text.TextPosition), text.Knee is { } knee ? map(knee) : null);
+        if (markup is TextMarkup { Leaders.Count: > 0 } text)
+            (text.TextPosition, text.Leaders) = (map(text.TextPosition), [.. text.Leaders.Select(leader => leader with { Knee = leader.Knee is { } knee ? map(knee) : null })]);
         else markup.Map(map);
     }
 
@@ -479,8 +481,8 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>
-    /// Gives text a straight leader from one of its box points, a little way out from the box, with its grips showing so
-    /// its end can be dragged to what it points at.
+    /// Gives text another straight leader from one of its box points, a little way out from the box, with its grips showing
+    /// so its end can be dragged to what it points at.
     /// </summary>
     void AddLeader(TextMarkup text, int boxPoint)
     {
@@ -488,16 +490,42 @@ public sealed partial class MarkupCanvas : Canvas
         var from = LabelGeometry.BoxPoints(box)[boxPoint];
         double outX = Math.Sign(from.X - (box.Left + box.Right) / 2), outY = Math.Sign(from.Y - (box.Top + box.Bottom) / 2);
         double reach = 40 / _screenUnitsPerPoint / Math.Max(1, Math.Sqrt(outX * outX + outY * outY));
-        (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (_page!.ToPdf(new ViewPoint(from.X + outX * reach, from.Y + outY * reach)), null, boxPoint, CurrentEnding);
-        if (!text.HasBorder) text.LineWidth = LabelGeometry.LeaderWidth; // a box's border keeps its weight, and the leader shares it
-        _leaderEditing = text;
+        StartLeader(text, boxPoint, _page!.ToPdf(new ViewPoint(from.X + outX * reach, from.Y + outY * reach)));
         MarkupsChanged?.Invoke();
         Redraw();
     }
 
+    /// <summary>Adds a straight leader from a box point to <paramref name="tip"/> and edits it. The first one takes the line end picked.</summary>
+    void StartLeader(TextMarkup text, int boxPoint, PdfPoint tip)
+    {
+        if (text.Leaders.Count == 0)
+        {
+            text.Ending = CurrentEnding;
+            if (!text.HasBorder) text.LineWidth = LabelGeometry.LeaderWidth; // a box's border keeps its weight, and the leader shares it
+        }
+        text.Leaders = [.. text.Leaders, new TextLeader(tip, null, boxPoint)];
+        (_leaderEditing, _leaderIndex) = (text, text.Leaders.Count - 1);
+    }
+
+    /// <summary>The leader of <paramref name="text"/> being edited (its leader clicked), or null.</summary>
+    TextLeader? EditedLeader(TextMarkup text) => _leaderEditing == text && _leaderIndex < text.Leaders.Count ? text.Leaders[_leaderIndex] : null;
+
+    /// <summary>Changes the leader being edited.</summary>
+    void ChangeEditedLeader(TextMarkup text, Func<TextLeader, TextLeader> change) =>
+        text.Leaders = [.. text.Leaders.Select((leader, index) => index == _leaderIndex ? change(leader) : leader)];
+
     /// <summary>Takes the leaders off the selected text, leaving their text boxes.</summary>
     public void RemoveLeaders() =>
-        ChangeSelected(markup => markup is TextMarkup { ArrowTip: not null } text && Do(() => (text.ArrowTip, text.Knee) = (null, null)));
+        ChangeSelected(markup => markup is TextMarkup { Leaders.Count: > 0 } text && Do(() => text.Leaders = []));
+
+    /// <summary>Takes one leader off a text.</summary>
+    void RemoveLeader(TextMarkup text, int index)
+    {
+        text.Leaders = [.. text.Leaders.Where((_, i) => i != index)];
+        _leaderEditing = null;
+        MarkupsChanged?.Invoke();
+        Redraw();
+    }
 
     /// <summary>Sets the line weight for new markups, and for the selected ones.</summary>
     public void ApplyLineWidth(double lineWidth)
@@ -524,7 +552,7 @@ public sealed partial class MarkupCanvas : Canvas
         CurrentEnding = ending;
         ChangeSelected(markup => markup switch
         {
-            TextMarkup { ArrowTip: not null } text => text.Ending != ending && Do(() => text.Ending = ending),
+            TextMarkup { Leaders.Count: > 0 } text => text.Ending != ending && Do(() => text.Ending = ending),
             LineMarkup line => line.Ending != ending && Do(() => line.Ending = ending),
             CloudMarkup { TextPosition: not null } cloud => cloud.Ending != ending && Do(() => cloud.Ending = ending),
             CadDimensionMarkup dimension => dimension.Ending != ending && Do(() => dimension.Ending = ending),
@@ -782,17 +810,19 @@ public sealed partial class MarkupCanvas : Canvas
             case MarkupTool.Tag:
                 var tag = new TextMarkup
                 {
-                    ArrowTip = _page.ToPdf(_firstPoint!.Value), TextPosition = _page.ToPdf(clickPosition), FontSize = CurrentFontSize,
+                    TextPosition = _page.ToPdf(clickPosition), FontSize = CurrentFontSize,
                     Ending = CurrentEnding, Color = CurrentColor, LineWidth = LabelGeometry.LeaderWidth, Font = CurrentFont,
                 };
-                var tagTip = _firstPoint.Value;
-                tag.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip);
+                var tagTip = _firstPoint!.Value;
+                // From the box's point nearest what it points at.
+                void AimTag() => tag.Leaders = [new TextLeader(_page.ToPdf(tagTip), null, LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip))];
+                AimTag();
                 _firstPoint = null;
                 OpenTextEditor(clickPosition, tag.FontSize, tag.Color, tag.Font, "", text =>
                 {
                     if (text.Length == 0) return; // a leader without text: nothing to keep
                     tag.Text = text;
-                    tag.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(tag, _page), tagTip); // the box's point nearest what it points at
+                    AimTag();
                     AddMarkup(tag);
                 }, preview: tag);
                 break;
@@ -1029,9 +1059,9 @@ public sealed partial class MarkupCanvas : Canvas
                 cloudToTrim.Vertices.RemoveAt(grip.Index);
                 MarkupsChanged?.Invoke();
             }
-            else if (ctrl && grip is { Markup: TextMarkup { Knee: not null } bent, Index: BreakGrip })
+            else if (ctrl && grip is { Markup: TextMarkup bent, Index: BreakGrip } && EditedLeader(bent) is { Knee: not null })
             {
-                bent.Knee = null; // straight again
+                ChangeEditedLeader(bent, leader => leader with { Knee = null }); // straight again
                 MarkupsChanged?.Invoke();
             }
             else if (ctrl && grip.Markup is CloudMarkup { Knee: not null } bentTag && grip.Index == bentTag.Vertices.Count + BreakGrip)
@@ -1082,7 +1112,8 @@ public sealed partial class MarkupCanvas : Canvas
             return;
         }
         if (!_selection.Contains(markup)) Select([markup]); // a click on one of several selected keeps them all, to drag together
-        _leaderEditing = _selection.Count == 1 && OnLeader(markup, clickPosition) ? markup : null; // its box points show
+        // Its box points show, and for text the clicked leader's grips.
+        (_leaderEditing, _leaderIndex) = _selection.Count == 1 && LeaderAt(markup, clickPosition) is { } clickedLeader ? (markup, clickedLeader) : (null, 0);
         _tagDragged = markup is CloudMarkup tagged && OnTag(tagged, clickPosition) ? tagged : null;
         RedrawOverlay();
         StartDrag(clickPosition, grip: null, copies: Keyboard.Modifiers.HasFlag(ModifierKeys.Control)); // Ctrl (+Shift): drag a copy
@@ -1103,25 +1134,31 @@ public sealed partial class MarkupCanvas : Canvas
         Select(_markups.Where(markup => toggle ? touched.Contains(markup) != _selection.Contains(markup) : touched.Contains(markup)));
     }
 
-    /// <summary>A text's or callout's leader as drawn, empty if it has none.</summary>
-    ViewPoint[] LeaderOf(Markup markup) => markup switch
+    /// <summary>A text's or callout's leaders as drawn; none for other markups.</summary>
+    List<ViewPoint[]> LeadersOf(Markup markup) => markup switch
     {
-        TextMarkup text => LabelGeometry.Leader(text, _page!),
-        CloudMarkup { TextPosition: not null } cloud => LabelGeometry.CloudLeader(cloud, _page!, cloud.Outline(_page!)),
+        TextMarkup text => LabelGeometry.Leaders(text, _page!),
+        CloudMarkup { TextPosition: not null } cloud => [LabelGeometry.CloudLeader(cloud, _page!, cloud.Outline(_page!))],
         _ => [],
     };
+
+    /// <summary>A callout's leader as drawn.</summary>
+    ViewPoint[] LeaderOf(CloudMarkup cloud) => LeadersOf(cloud)[0];
 
     /// <summary>Whether a click is on a callout's text, give or take a couple of pixels.</summary>
     bool OnTag(CloudMarkup cloud, ViewPoint click) =>
         cloud.TextPosition != null && LabelGeometry.TagBox(cloud, _page!).Inflate(2 / _screenUnitsPerPoint) is var box
         && click.X >= box.Left && click.X <= box.Right && click.Y >= box.Top && click.Y <= box.Bottom;
 
-    /// <summary>Whether a click is on the markup's leader, give or take a few pixels.</summary>
-    bool OnLeader(Markup markup, ViewPoint click)
+    /// <summary>Which of the markup's leaders a click is on, give or take a few pixels; null if none.</summary>
+    int? LeaderAt(Markup markup, ViewPoint click)
     {
-        var leader = LeaderOf(markup);
         double reach = 5 / _screenUnitsPerPoint + markup.LineWidth;
-        return leader.Zip(leader.Skip(1)).Any(stretch => CloudGeometry.Distance(click, CloudGeometry.NearestPointOnEdges([stretch.First, stretch.Second], click).Point) <= reach);
+        var leaders = LeadersOf(markup);
+        for (int i = 0; i < leaders.Count; i++)
+            if (leaders[i].Zip(leaders[i].Skip(1)).Any(stretch => CloudGeometry.Distance(click, CloudGeometry.NearestPointOnEdges([stretch.First, stretch.Second], click).Point) <= reach))
+                return i;
+        return null;
     }
 
     /// <summary>Shift held while dragging keeps the move straight across or up; <paramref name="copies"/> drags copies instead.</summary>
@@ -1260,41 +1297,45 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     void KeepKneeSquared(Markup markup, Action change)
     {
-        var before = LeaderOf(markup);
+        var befores = LeadersOf(markup);
         change();
-        var after = LeaderOf(markup);
-        if (before.Length != 3 || after.Length != 3) return;
+        var afters = LeadersOf(markup);
+        if (befores.Count != afters.Count) return;
         const double same = 0.01;
-        var knee = _page!.ToPdf(new ViewPoint(Math.Abs(before[1].X - before[0].X) < same ? after[0].X : after[1].X,
-            Math.Abs(before[1].Y - before[0].Y) < same ? after[0].Y : after[1].Y));
-        if (markup is TextMarkup text) text.Knee = knee;
-        else if (markup is CloudMarkup cloud) cloud.Knee = knee;
+        PdfPoint? Squared(ViewPoint[] before, ViewPoint[] after) => before.Length == 3 && after.Length == 3
+            ? _page!.ToPdf(new ViewPoint(Math.Abs(before[1].X - before[0].X) < same ? after[0].X : after[1].X,
+                Math.Abs(before[1].Y - before[0].Y) < same ? after[0].Y : after[1].Y))
+            : null;
+        if (markup is TextMarkup text)
+            text.Leaders = [.. text.Leaders.Select((leader, i) => Squared(befores[i], afters[i]) is { } knee ? leader with { Knee = knee } : leader)];
+        else if (markup is CloudMarkup cloud && befores.Count == 1 && Squared(befores[0], afters[0]) is { } knee) cloud.Knee = knee;
     }
 
     /// <summary>
-    /// A box point starts the leader there: dragged out of text without one it draws a leader to wherever it is dropped,
-    /// and with one it moves the leader's start to the box point nearest the mouse. The break point bends the leader.
+    /// A box point starts a leader there: dragged out while no leader is being edited it draws another leader to wherever it
+    /// is dropped, and while one is it moves that leader's start to the box point nearest the mouse. The break point bends it.
     /// </summary>
     void MoveTextGrip(Grip grip, TextMarkup text, double deltaX, double deltaY)
     {
         var frame = LabelGeometry.Frame(text, _page!);
+        var edited = EditedLeader(text);
         switch (grip.Index)
         {
-            case < BreakGrip when text.ArrowTip == null:
+            case < BreakGrip when edited == null:
                 var from = _page!.ToPdf(LabelGeometry.BoxPoints(frame)[grip.Index]);
-                (text.ArrowTip, text.Knee, text.LeaderStart, text.Ending) = (new PdfPoint(from.X + deltaX, from.Y + deltaY), null, grip.Index, CurrentEnding);
-                if (!text.HasBorder) text.LineWidth = LabelGeometry.LeaderWidth; // a box's border keeps its weight, and the leader shares it
+                StartLeader(text, grip.Index, new PdfPoint(from.X + deltaX, from.Y + deltaY));
                 _draggedGrip = grip with { Index = TipGrip }; // the rest of the drag moves its tip
-                _leaderEditing = text;
                 break;
             case < BreakGrip:
-                text.LeaderStart = LabelGeometry.NearestBoxPoint(frame, _mousePosition);
+                ChangeEditedLeader(text, leader => leader with { Start = LabelGeometry.NearestBoxPoint(frame, _mousePosition) });
                 break;
-            case BreakGrip:
-                text.Knee = DraggedKnee(LabelGeometry.Leader(text, _page!));
+            case BreakGrip when edited != null:
+                var knee = DraggedKnee(LabelGeometry.Leader(text, edited, _page!));
+                ChangeEditedLeader(text, leader => leader with { Knee = knee });
                 break;
-            case TipGrip: // snaps to the drawing, as the Tag tool's first click does; Ctrl, or Snap off, places it freely
-                text.ArrowTip = _page!.ToPdf(SnapEnabled && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? SnappedToLineWork(_mousePosition, null) : _mousePosition);
+            case TipGrip when edited != null:
+                var tip = _page!.ToPdf(SnappedLeaderTip(text));
+                ChangeEditedLeader(text, leader => leader with { Tip = tip });
                 break;
             case ResizeGrip: // the box's corner: the text wraps again to its new width
             {
@@ -1308,6 +1349,23 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Where a dragged leader tip lands: on another text's box point, leader tip or break point within snap reach, so boxes
+    /// chain into an organogram; else snapped to the drawing, as the Tag tool's first click is. Ctrl, or Snap off, places it freely.
+    /// </summary>
+    ViewPoint SnappedLeaderTip(TextMarkup text)
+    {
+        _snapMarker = null;
+        if (!SnapEnabled || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return _mousePosition;
+        var grips = VisibleMarkups.OfType<TextMarkup>().Where(other => other != text).SelectMany(other =>
+            LabelGeometry.BoxPoints(LabelGeometry.Frame(other, _page!)).Concat(LabelGeometry.Leaders(other, _page!).SelectMany(leader => leader.Skip(1))));
+        var nearest = grips.Where(point => CloudGeometry.Distance(point, _mousePosition) <= SnapRadius)
+            .Select(point => (ViewPoint?)point).MinBy(point => CloudGeometry.Distance(point!.Value, _mousePosition));
+        if (nearest is not { } onText) return SnappedToLineWork(_mousePosition, null);
+        _snapMarker = new SnapPoint(onText, SnapKind.Endpoint);
+        return onText;
     }
 
     /// <summary>
@@ -1338,16 +1396,14 @@ public sealed partial class MarkupCanvas : Canvas
     static ViewPoint Middle(ViewPoint a, ViewPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
 
     /// <summary>
-    /// A text's grips. Its leader clicked (edit mode): the box's eight points, the break point and the tip. Otherwise the
-    /// resize grip just off the box's corner, with the eight points too while it has no leader, to drag one out.
+    /// A text's grips: the box's eight points, and a leader clicked (edit mode), its break point and tip; otherwise the resize
+    /// grip just off the box's corner. In edit mode a box point moves the leader's start; otherwise it drags out another leader.
     /// </summary>
     IEnumerable<(ViewPoint Point, int Index)> TextGrips(TextMarkup text)
     {
         var frame = LabelGeometry.Frame(text, _page!);
-        bool editing = _leaderEditing == text && text.ArrowTip != null;
-        if (editing || text.ArrowTip == null)
-            foreach (var (point, index) in LabelGeometry.BoxPoints(frame).Select((point, index) => (point, index))) yield return (point, index);
-        if (editing && LabelGeometry.Leader(text, _page!) is { Length: > 0 } leader)
+        foreach (var (point, index) in LabelGeometry.BoxPoints(frame).Select((point, index) => (point, index))) yield return (point, index);
+        if (EditedLeader(text) is { } edited && LabelGeometry.Leader(text, edited, _page!) is var leader)
         {
             yield return (leader.Length == 3 ? leader[1] : Middle(leader[0], leader[1]), BreakGrip);
             yield return (leader[^1], TipGrip);
@@ -1489,7 +1545,7 @@ public sealed partial class MarkupCanvas : Canvas
         if (markup is not CadDimensionMarkup) // a dimension keeps the dimension style from Settings, as its preview shows it
         {
             markup.Color = markup is CadHatchMarkup ? CurrentFill ?? CurrentColor : CurrentColor; // a hatch in the fill colour; the line colour while "No fill" is picked
-            markup.LineWidth = markup is TextMarkup { ArrowTip: not null, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
+            markup.LineWidth = markup is TextMarkup { Leaders.Count: > 0, HasBorder: false } ? LabelGeometry.LeaderWidth : CurrentLineWidth; // a tag's weight is its leader's
         }
         if (TakesFont(markup)) markup.Font = CurrentFont;
         markup.Subject = CurrentSubject;
@@ -2226,17 +2282,17 @@ public sealed partial class MarkupCanvas : Canvas
             var properties = new MenuItem { Header = "Properties", InputGestureText = "Alt+Enter" };
             properties.Click += (_, _) => PropertiesRequested?.Invoke();
             var menu = new ContextMenu { Items = { properties }, PlacementTarget = this };
-            if (SelectedMarkup is TextMarkup { ArrowTip: null } bare) // from the box point clicked, or the one nearest the click
+            if (SelectedMarkup is TextMarkup labelled)
             {
-                var addLeader = new MenuItem { Header = "Add leader" };
-                addLeader.Click += (_, _) => AddLeader(bare, LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(bare, _page!), click));
-                menu.Items.Add(addLeader);
-            }
-            else if (SelectedMarkup is TextMarkup { ArrowTip: not null } tagged && (source is Grip || OnLeader(tagged, click)))
-            {
-                var deleteLeader = new MenuItem { Header = "Delete leader" };
-                deleteLeader.Click += (_, _) => RemoveLeaders();
-                menu.Items.Add(deleteLeader);
+                // On a leader (or the edited one's grip): delete that leader. Elsewhere: add one, from the box point nearest the click.
+                int? onLeader = source is Grip { Index: BreakGrip or TipGrip } && EditedLeader(labelled) != null ? _leaderIndex : LeaderAt(labelled, click);
+                var item = new MenuItem { Header = onLeader != null ? "Delete leader" : "Add leader" };
+                item.Click += (_, _) =>
+                {
+                    if (onLeader is { } index) RemoveLeader(labelled, index);
+                    else AddLeader(labelled, LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(labelled, _page!), click));
+                };
+                menu.Items.Add(item);
             }
             if (CanSaveToPalette?.Invoke(SelectedMarkup) == true)
             {
@@ -2517,7 +2573,7 @@ public sealed partial class MarkupCanvas : Canvas
         };
         int? leaderStart = grip.Markup switch
         {
-            TextMarkup { ArrowTip: not null } text => text.LeaderStart,
+            TextMarkup text => EditedLeader(text)?.Start, // none filled while it's not being edited: any can start another leader
             CloudMarkup { TextPosition: not null } area => area.LeaderStart ?? LabelGeometry.NearestBoxPoint(LabelGeometry.TagBox(area, _page!), LeaderOf(area)[0]),
             _ => null,
         };
@@ -2547,7 +2603,7 @@ public sealed partial class MarkupCanvas : Canvas
                     ResizeGrip => "Drag to resize the box: the text wraps to its new width",
                     TipGrip => "Drag to move the end of the leader",
                     BreakGrip => "Drag to bend the leader here. Ctrl+click straightens it",
-                    _ when text.ArrowTip == null => "Drag out to add a leader from this point",
+                    _ when EditedLeader(text) == null => "Drag out to add a leader from this point",
                     _ => "Drag to start the leader from another point of the box",
                 },
                 _ => null,
@@ -2600,7 +2656,7 @@ public sealed partial class MarkupCanvas : Canvas
         {
             case TextMarkup text:
                 var frame = LabelGeometry.Frame(text, _page!);
-                if (LabelGeometry.Leader(text, _page!) is { Length: > 0 } leader)
+                foreach (var leader in LabelGeometry.Leaders(text, _page!))
                     foreach (var shape in CreateLeader(leader[0], leader[^1], text.Ending, brush, text.LineWidth, leader.Length == 3 ? leader[1] : null)) yield return shape;
                 yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame);
                 break;

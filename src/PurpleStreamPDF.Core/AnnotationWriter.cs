@@ -7,6 +7,12 @@ static class AnnotationWriter
 {
     // The private keys below keep the app's first name, /PocketPDF…: PDFs already marked up carry them, and still read back.
 
+    /// <summary>
+    /// A callout's leaders when it has more than one, in another viewer's keys, which it reads them from: every leader as
+    /// /CL lists one (tip, break point, start), and the tips past the first. /CL holds the first leader for the rest.
+    /// </summary>
+    internal const string MoreLeadersKey = "/BsiCLAux", MoreTipsKey = "/CLEx";
+
     /// <summary>Marks a callout drawn without a box round its text (a tag).</summary>
     internal const string NoBorderKey = "/PocketPDFNoBorder";
 
@@ -100,27 +106,32 @@ static class AnnotationWriter
                 // Other viewers fill a text box with /C.
                 if (text is { FillColor: { } fill, FillPattern: HatchPattern.Solid }) annotation.Elements["/C"] = ColorArray(document, fill);
                 else annotation.Elements.Remove("/C");
-                var leader = LabelGeometry.Leader(text, page);
-                ViewPoint[] ending = leader.Length > 0
-                    ? appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)
-                    : [];
+                var leaders = LabelGeometry.Leaders(text, page);
+                var endings = leaders.SelectMany(leader =>
+                    appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
                 if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
                 appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), text.Text, text.FontSize, text.Color, text.Font, align: text.Align);
 
-                drawnArea = leader.Length > 0 ? ViewRect.Around([.. box.Corners(), .. leader, .. ending]).Inflate(text.LineWidth) : box;
+                drawnArea = leaders.Count > 0 ? ViewRect.Around([.. box.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
                 annotation.Elements["/Q"] = new PdfInteger(text.Align switch { TextAlign.Center => 1, TextAlign.Right => 2, _ => 0 }); // quadding: how other viewers line the text up
                 annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(box));
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);
-                if (leader.Length > 0)
+                foreach (var key in new[] { "/IT", "/CL", "/LE", MoreLeadersKey, MoreTipsKey }) annotation.Elements.Remove(key); // leaders taken off
+                if (leaders.Count > 0)
                 {
                     annotation.Elements["/IT"] = new PdfName("/FreeTextCallout");
-                    annotation.Elements["/CL"] = Numbers(document, leader.Reverse().Select(page.ToPdf)); // the standard order: tip, break point, start
+                    annotation.Elements["/CL"] = Numbers(document, leaders[0].Reverse().Select(page.ToPdf)); // the standard order: tip, break point, start
                     annotation.Elements["/LE"] = new PdfName(EndingName(text.Ending));
                 }
-                else foreach (var key in new[] { "/IT", "/CL", "/LE" }) annotation.Elements.Remove(key); // its leader taken off
+                if (leaders.Count > 1) // all of them, each tip, break point (the start, when straight) and start; and the tips past the first
+                {
+                    annotation.Elements[MoreLeadersKey] = new PdfArray(document, [.. leaders.Select(leader =>
+                        Numbers(document, (leader.Length == 3 ? leader : [leader[0], leader[0], leader[1]]).Reverse().Select(page.ToPdf)))]);
+                    annotation.Elements[MoreTipsKey] = Numbers(document, leaders.Skip(1).Select(leader => page.ToPdf(leader[^1])));
+                }
                 // /BS sets both the leader and the border width, so whether the box is drawn is marked with keys of our own.
                 annotation.Elements.Remove(text.HasBorder ? NoBorderKey : BorderKey);
                 annotation.Elements[text.HasBorder ? BorderKey : NoBorderKey] = new PdfBoolean(true);

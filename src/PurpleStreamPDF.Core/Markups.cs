@@ -106,9 +106,14 @@ public abstract class Markup
 }
 
 /// <summary>
-/// Text in a box, its border shown or not. Any text can have a leader: from one of the box's eight points (its corners
-/// and the middles of its sides) through a break point to what it points at. Text with a leader and no border is a tag.
-/// The box can be filled, as callouts from other viewers often are.
+/// A text's leader: from one of its box's eight points (<see cref="Start"/>, see <see cref="LabelGeometry.BoxPoints"/>)
+/// through a break point (<see cref="Knee"/>, null for a straight leader, which stays put when the text moves) to <see cref="Tip"/>.
+/// </summary>
+public sealed record TextLeader(PdfPoint Tip, PdfPoint? Knee, int Start);
+
+/// <summary>
+/// Text in a box, its border shown or not. Text can have any number of leaders (see <see cref="TextLeader"/>), all ending
+/// alike. Text with a leader and no border is a tag. The box can be filled, as callouts from other viewers often are.
 /// </summary>
 public sealed class TextMarkup : Markup, IFillable
 {
@@ -131,19 +136,17 @@ public sealed class TextMarkup : Markup, IFillable
     /// <summary>A border round the box, padded off the text.</summary>
     public bool HasBorder { get; set; }
 
-    /// <summary>Where the leader points; null for text without a leader.</summary>
-    public PdfPoint? ArrowTip { get; set; }
-    /// <summary>The leader's break point, which stays put when the text moves; null for a straight leader.</summary>
-    public PdfPoint? Knee { get; set; }
-    /// <summary>Which of the box's points the leader starts at, see <see cref="LabelGeometry.BoxPoints"/>.</summary>
-    public int LeaderStart { get; set; }
+    /// <summary>Its leaders, in the order drawn; none for plain text.</summary>
+    public List<TextLeader> Leaders { get; set; } = [];
     public LineEnding Ending { get; set; } = LineEnding.Arrow;
 
+    protected override void CopyLists() => Leaders = [.. Leaders];
+
+    // Each leader's break point before its tip: the order add_markups takes a text's points in.
     public override void Map(Func<PdfPoint, PdfPoint> map)
     {
         TextPosition = map(TextPosition);
-        if (ArrowTip is { } tip) ArrowTip = map(tip);
-        if (Knee is { } knee) Knee = map(knee);
+        Leaders = [.. Leaders.Select(leader => leader with { Knee = leader.Knee is { } knee ? map(knee) : null, Tip = map(leader.Tip) })];
     }
 }
 

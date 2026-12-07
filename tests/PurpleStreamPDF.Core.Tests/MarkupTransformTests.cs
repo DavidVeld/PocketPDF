@@ -120,14 +120,14 @@ public class MarkupTransformTests
     public void Turned_text_stays_level_where_its_middle_turns_to_and_its_leader_starts_on_the_turned_side(int pageRotation, double degrees, int expectedStart)
     {
         var page = new PageGeometry(0, 0, 595, 842, pageRotation);
-        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(40, 10)), Text = "Wall", BoxWidth = 60, ArrowTip = page.ToPdf(new ViewPoint(200, 15)), LeaderStart = 3 };
+        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(40, 10)), Text = "Wall", BoxWidth = 60, Leaders = [new(page.ToPdf(new ViewPoint(200, 15)), null, 3)] };
         var before = LabelGeometry.Frame(text, page);
         var middle = new ViewPoint((before.Left + before.Right) / 2, (before.Top + before.Bottom) / 2);
         text.Map(MarkupTransform.Rotation(page, middle, degrees));
         MarkupTransform.AfterTurn(text, page, degrees);
         var after = LabelGeometry.Frame(text, page);
         Assert.Equal(Rounded(middle), Rounded(new ViewPoint((after.Left + after.Right) / 2, (after.Top + after.Bottom) / 2))); // turned about its middle: stays put
-        Assert.Equal(expectedStart, text.LeaderStart); // right side → left (half turn) or top (quarter turn), towards the tip
+        Assert.Equal(expectedStart, text.Leaders[0].Start); // right side → left (half turn) or top (quarter turn), towards the tip
     }
 
     static ViewPoint Rounded(ViewPoint point) => new(Math.Round(point.X, 6), Math.Round(point.Y, 6));

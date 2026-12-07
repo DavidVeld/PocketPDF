@@ -32,7 +32,7 @@ public sealed class ShortcutMap
         new("SpreadAcross", "Distribute horizontally", "DH"),
         new("SpreadDown", "Distribute vertically", "DV"),
         new("AlignWidths", "Align text box widths", "AW"),
-        new("RemoveLeader", "Remove leader", "RL"),
+        new("RemoveLeader", "Remove leaders", "RL"),
         new("Text", "Text", "TX"),
         new("Callout", "Callout", "CA"),
         new("Tag", "Tag", "TG"),

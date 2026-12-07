@@ -146,12 +146,10 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         string defaultAppearance = annotation.Elements.GetString("/DA");
         double fontSize = FontSizeIn(defaultAppearance) ?? 12;
         string color = FillColorIn(defaultAppearance) ?? ColorOf(annotation) ?? "#E53935";
-        var calloutLine = annotation.Elements.GetName("/IT") == "/FreeTextCallout" && annotation.Elements.GetObject("/CL") is PdfArray { Elements.Count: 4 or 6 } line
-            ? Enumerable.Range(0, line.Elements.Count / 2).Select(i => new PdfPoint(line.Elements.GetReal(2 * i), line.Elements.GetReal(2 * i + 1))).ToList()
-            : null;
-        var textBox = page.ToView(TextBox(annotation, calloutLine?[^1]));
+        var calloutLines = CalloutLines(annotation);
+        var textBox = page.ToView(TextBox(annotation, calloutLines.FirstOrDefault()?[^1]));
         // A callout another viewer wrote has a box unless marked otherwise; text without a leader has one only when marked.
-        bool hasBorder = annotation.Elements.ContainsKey(AnnotationWriter.BorderKey) || (calloutLine != null && !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey));
+        bool hasBorder = annotation.Elements.ContainsKey(AnnotationWriter.BorderKey) || (calloutLines.Count > 0 && !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey));
         double lineWidth = LineWidthOf(annotation);
         var label = new TextMarkup
         {
@@ -164,14 +162,24 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         if (label.FillColor == null && ColorOf(annotation) is { } background && background != color) label.FillColor = background;
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
-        if (calloutLine != null)
-        {
-            label.ArrowTip = calloutLine[0];
-            if (calloutLine.Count == 3) label.Knee = calloutLine[1];
-            label.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(label, page), page.ToView(calloutLine[^1])); // where it left the box
+        var frame = LabelGeometry.Frame(label, page);
+        label.Leaders = [.. calloutLines.Select(line => new TextLeader(line[0],
+            line.Count == 3 && CadGeometry.Distance(line[1], line[2]) > 0.01 ? line[1] : null, // a break point on the start is a straight leader
+            LabelGeometry.NearestBoxPoint(frame, page.ToView(line[^1]))))]; // where it leaves the box
+        if (calloutLines.Count > 0)
             label.Ending = annotation.Elements.GetName("/LE") is "" ? LineEnding.Arrow : EndingOf(annotation.Elements.GetName("/LE")); // as before: no /LE read as an arrow
-        }
         return label;
+    }
+
+    /// <summary>A callout's leaders, each tip, break point (if bent) and start: all of them if it has more than one, else /CL.</summary>
+    static List<List<PdfPoint>> CalloutLines(PdfDictionary annotation)
+    {
+        if (annotation.Elements.GetName("/IT") != "/FreeTextCallout") return [];
+        static List<PdfPoint>? Line(PdfItem? item) => AnnotationReader.Resolve(item) is PdfArray { Elements.Count: 4 or 6 } numbers ? Points(numbers) : null;
+        if (annotation.Elements.GetObject(AnnotationWriter.MoreLeadersKey) is PdfArray { Elements.Count: > 0 } all
+            && all.Elements.Select(Line).ToList() is var lines && lines.All(line => line != null))
+            return [.. lines.Select(line => line!)];
+        return Line(annotation.Elements.GetObject("/CL")) is { } first ? [first] : [];
     }
 
     /// <summary>

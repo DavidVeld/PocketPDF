@@ -191,8 +191,8 @@ public class AssistantToolsTests
         var hatch = Assert.IsType<CadHatchMarkup>(markups[0]);
         Assert.Equal((HatchPattern.Crosshatch, 4.0, 4), (hatch.Pattern, hatch.Spacing, hatch.Boundary.Count));
         var note = Assert.IsType<TextMarkup>(markups[1]);
-        Assert.Equal(Page.ToPdf(new ViewPoint(150, 80)), note.ArrowTip);
-        Assert.Equal(Page.ToPdf(new ViewPoint(180, 50)), note.Knee);
+        Assert.Equal(Page.ToPdf(new ViewPoint(150, 80)), note.Leaders[0].Tip);
+        Assert.Equal(Page.ToPdf(new ViewPoint(180, 50)), note.Leaders[0].Knee);
         Assert.Equal(LabelGeometry.LeaderWidth, note.LineWidth);
         Assert.Equal(LabelGeometry.LeaderWidth, markups[2].LineWidth);
         Assert.Equal(2, markups[3].LineWidth); // asked for

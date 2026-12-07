@@ -147,13 +147,12 @@ public static class AssistantTools
                     TextPosition = page.ToPdf(points[0]),
                     Text = spec.Text,
                     FontSize = Check(spec.FontSize ?? 12, 2, 200, "fontSize"),
-                    ArrowTip = points.Count >= 2 ? page.ToPdf(points[^1]) : null,
-                    Knee = points.Count == 3 ? page.ToPdf(points[1]) : null,
                 };
                 if (points.Count >= 2)
                 {
                     // As a tag drawn in the app: the leader leaves the box at the point nearest where it heads, and is thin.
-                    text.LeaderStart = LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(text, page), points[1]);
+                    text.Leaders = [new TextLeader(page.ToPdf(points[^1]), points.Count == 3 ? page.ToPdf(points[1]) : null,
+                        LabelGeometry.NearestBoxPoint(LabelGeometry.Frame(text, page), points[1]))];
                     text.LineWidth = LabelGeometry.LeaderWidth;
                 }
                 markup = text;

@@ -2144,8 +2144,8 @@ public partial class MainWindow : Window
         }
         string kind = markup.GetType().Name.Replace("Markup", "") switch
         {
-            "Text" when markup is TextMarkup { ArrowTip: not null, HasBorder: false } => "Tag",
-            "Text" when markup is TextMarkup { ArrowTip: not null } => "Text with leader",
+            "Text" when markup is TextMarkup { Leaders.Count: > 0, HasBorder: false } => "Tag",
+            "Text" when markup is TextMarkup { Leaders.Count: > 0 } => "Text with leader",
             "Cloud" when markup is CloudMarkup { TextPosition: not null } => "Callout",
             var name when name.StartsWith("Cad") => $"CAD {name[3..].ToLowerInvariant()}",
             var name => name,
@@ -2654,7 +2654,7 @@ public partial class MainWindow : Window
         if (fontSize is { } size) SelectPoints(FontSizePicker, size);
         LineEnding? ending = markup switch
         {
-            TextMarkup { ArrowTip: not null } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
+            TextMarkup { Leaders.Count: > 0 } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
             CadDimensionMarkup dimension => dimension.Ending, _ => null,
         };
         if (markup is CloudMarkup area) SelectByTag(LineStylePicker, tag => tag == area.Style.ToString());

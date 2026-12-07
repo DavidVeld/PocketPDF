@@ -3,13 +3,14 @@ namespace PurpleStreamPDF.Core.Tests;
 public class MarkupTests
 {
     [Fact]
-    public void Moving_a_tag_moves_its_tip_break_point_and_box_together()
+    public void Moving_a_tag_moves_every_leader_and_its_box_together()
     {
-        var tag = new TextMarkup { ArrowTip = new(10, 20), Knee = new(30, 20), TextPosition = new(50, 60) };
+        var tag = new TextMarkup { Leaders = [new(new(10, 20), new(30, 20), 0), new(new(70, 80), null, 3)], TextPosition = new(50, 60) };
+        var copy = (TextMarkup)tag.Clone();
         tag.MoveBy(5, -5);
-        Assert.Equal(new PdfPoint(15, 15), tag.ArrowTip);
-        Assert.Equal(new PdfPoint(35, 15), tag.Knee);
+        Assert.Equal([new(new(15, 15), new(35, 15), 0), new(new(75, 75), null, 3)], tag.Leaders);
         Assert.Equal(new PdfPoint(55, 55), tag.TextPosition);
+        Assert.Equal(new PdfPoint(10, 20), copy.Leaders[0].Tip); // a copy keeps its own leaders
     }
 
     [Fact]
@@ -46,17 +47,17 @@ public class MarkupTests
     public void A_leader_starts_at_one_of_the_eight_points_of_its_box_and_bends_at_its_break_point()
     {
         var page = new PageGeometry(0, 0, 600, 800, 0);
-        var tag = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(100, 100)), Text = "Ribdeck", ArrowTip = page.ToPdf(new ViewPoint(300, 200)), LeaderStart = 4 };
+        var tag = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(100, 100)), Text = "Ribdeck", Leaders = [new(page.ToPdf(new ViewPoint(300, 200)), null, 4)] };
         var box = LabelGeometry.Frame(tag, page);
-        Assert.Equal([new(box.Right, box.Bottom), new(300, 200)], LabelGeometry.Leader(tag, page)); // straight: box corner to tip
+        Assert.Equal([new(box.Right, box.Bottom), new(300, 200)], LabelGeometry.Leaders(tag, page)[0]); // straight: box corner to tip
         Assert.Equal(4, LabelGeometry.NearestBoxPoint(box, new(300, 200)));
         Assert.Equal(7, LabelGeometry.NearestBoxPoint(box, new(0, (box.Top + box.Bottom) / 2)));
 
-        tag.Knee = page.ToPdf(new ViewPoint(250, 120));
-        var leader = LabelGeometry.Leader(tag, page);
-        Assert.Equal(3, leader.Length);
-        Assert.Equal(250, leader[1].X, 6);
-        Assert.Equal(120, leader[1].Y, 6);
+        // A second leader, bent, from the left side.
+        tag.Leaders.Add(new(page.ToPdf(new ViewPoint(20, 300)), page.ToPdf(new ViewPoint(20, 120)), 7));
+        var leaders = LabelGeometry.Leaders(tag, page);
+        Assert.Equal(2, leaders[0].Length);
+        Assert.Equal([new(box.Left, (box.Top + box.Bottom) / 2), new(20, 120), new(20, 300)], leaders[1].Select(point => new ViewPoint(Math.Round(point.X, 6), Math.Round(point.Y, 6))));
     }
 
     [Fact]

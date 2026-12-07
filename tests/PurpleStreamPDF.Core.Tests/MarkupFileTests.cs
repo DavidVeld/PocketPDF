@@ -9,7 +9,7 @@ public class MarkupFileTests
         [RotatedPage] =
         [
             new TextMarkup { TextPosition = new(200, 300), Text = "Ã˜ 20 bar â€“ check\nsecond line", FontSize = 10, Color = "#1E88E5", BoxWidth = 120, BoxHeight = 40.5, Align = TextAlign.Center },
-            new TextMarkup { ArrowTip = new(300, 200), Knee = new(350, 260), LeaderStart = 6, TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true, FillColor = "#FFFF80" },
+            new TextMarkup { Leaders = [new(new(300, 200), new(350, 260), 6), new(new(520, 180), null, 3)], TextPosition = new(400, 300), Text = "Check beam", FontSize = 14, LineWidth = 2, Font = "Consolas", HasBorder = true, FillColor = "#FFFF80" },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180), new(150, 180)], Color = "#43A047", LineWidth = 0.5, Subject = "Add" },
             new HighlightMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#FFFF00", Thickness = 10 },
         ],
@@ -46,8 +46,53 @@ public class MarkupFileTests
         var text = Assert.IsType<TextMarkup>(Assert.Single(MarkupFile.Load(file.FilePath).MarkupsByPage[0]));
         Assert.Equal(320.049, text.TextPosition.X, 3);
         Assert.Equal(776.69, text.TextPosition.Y, 2);
-        Assert.Equal(new PdfPoint(281.914, 980.299), text.ArrowTip);
+        Assert.Equal(new PdfPoint(281.914, 980.299), Assert.Single(text.Leaders).Tip);
         Assert.Equal(fill, text.FillColor);
+    }
+
+    [Fact]
+    public void A_callout_with_two_leaders_from_another_viewer_reads_both_and_saves_both_where_it_reads_them()
+    {
+        using var file = new TestPdf();
+        using var saved = new TestPdf();
+        PdfSharp.Pdf.PdfArray Numbers(PdfSharp.Pdf.PdfDocument document, params double[] numbers) =>
+            new(document, [.. numbers.Select(n => (PdfSharp.Pdf.PdfItem)new PdfSharp.Pdf.PdfReal(n))]);
+        using (var document = new PdfSharp.Pdf.PdfDocument())
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(-1191.96, -841.98, 1191.96, 841.98);
+            var callout = new PdfSharp.Pdf.PdfDictionary(document);
+            callout.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/Annot");
+            callout.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/FreeText");
+            callout.Elements["/IT"] = new PdfSharp.Pdf.PdfName("/FreeTextCallout");
+            callout.Elements["/Contents"] = new PdfSharp.Pdf.PdfString("135mm");
+            callout.Elements["/DA"] = new PdfSharp.Pdf.PdfString("0.5 0 0 rg /Helv 26 Tf");
+            callout.Elements["/Rect"] = TestPdf.Box(-546.136, 78.45, 618.414, 386.694);
+            callout.Elements["/RD"] = Numbers(document, 323.937, 5, 742.546, 267.245);
+            callout.Elements["/CL"] = Numbers(document, -540.636, 326.82, -310.632, 101.45, -222.199, 101.45);
+            callout.Elements["/BsiCLAux"] = new PdfSharp.Pdf.PdfArray(document,
+                Numbers(document, -540.636, 326.82, -310.632, 101.45, -222.199, 101.45), Numbers(document, 612.914, 380.139, -35.698, 101.45, -124.131, 101.45));
+            document.Internals.AddObject(callout);
+            page.Elements["/Annots"] = new PdfSharp.Pdf.PdfArray(document, callout.Reference!);
+            document.Save(file.FilePath);
+        }
+
+        var loaded = MarkupFile.Load(file.FilePath);
+        var text = Assert.IsType<TextMarkup>(Assert.Single(loaded.MarkupsByPage[0]));
+        Assert.Equal([new(-540.636, 326.82), new(612.914, 380.139)], text.Leaders.Select(leader => leader.Tip));
+        Assert.Equal([new(-310.632, 101.45), new(-35.698, 101.45)], text.Leaders.Select(leader => leader.Knee!.Value));
+        Assert.Equal([7, 3], text.Leaders.Select(leader => leader.Start)); // from the middles of its left and right sides
+
+        // A third, straight one: saved in the same keys, every leader with a break point, and read back.
+        text.Leaders.Add(new(new(0, 300), null, 1));
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, saved.FilePath);
+        var written = TestPdf.AnnotationsByName(saved.FilePath, 0).Values.Single();
+        Assert.Equal(3, written["/BsiCLAux"].Count(c => c == '[') - 1);
+        Assert.Equal(4, written["/CLEx"].Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(part => double.TryParse(part.Trim('[', ']'), out _)));
+        var reloaded = Assert.IsType<TextMarkup>(Assert.Single(MarkupFile.Load(saved.FilePath).MarkupsByPage[0]));
+        Assert.Equal(3, reloaded.Leaders.Count);
+        Assert.Null(reloaded.Leaders[2].Knee);
+        Assert.Equal(1, reloaded.Leaders[2].Start);
     }
 
     [Fact]
@@ -141,7 +186,7 @@ public class MarkupFileTests
         [
             new TextMarkup { TextPosition = new(100, 500), Text = "Boxed note", HasBorder = true, BoxWidth = 90, BoxHeight = 30 },
             new TextMarkup { TextPosition = new(100, 400), Text = "Plain note" },
-            new TextMarkup { TextPosition = new(300, 400), Text = "Tag", ArrowTip = new(250, 300), LeaderStart = 5 },
+            new TextMarkup { TextPosition = new(300, 400), Text = "Tag", Leaders = [new(new(250, 300), null, 5)] },
         ];
         var loaded = MarkupFile.Load(source.FilePath);
         loaded.MarkupsByPage[PlainPage].AddRange(original);
@@ -263,7 +308,7 @@ public class MarkupFileTests
 
         // Move the text, delete the cloud: both are now drawn by the markup layer, so the page hides the file's versions.
         var rotatedPageMarkups = loaded.MarkupsByPage[RotatedPage];
-        rotatedPageMarkups.OfType<TextMarkup>().Single(text => text.ArrowTip == null).MoveBy(5, 5);
+        rotatedPageMarkups.OfType<TextMarkup>().Single(text => text.Leaders.Count == 0).MoveBy(5, 5);
         rotatedPageMarkups.Remove(rotatedPageMarkups.OfType<CloudMarkup>().Single());
         var renderBytes = MarkupFile.RenderBytes(loaded, MarkupFile.AnnotationsToHide(loaded));
 
@@ -279,7 +324,7 @@ public class MarkupFileTests
         using var saved = new TestPdf();
         List<Markup> original =
         [
-            new TextMarkup { ArrowTip = new(300, 200), TextPosition = new(400, 300), Text = "Tag", Ending = LineEnding.None, LeaderStart = 7 },
+            new TextMarkup { Leaders = [new(new(300, 200), null, 7)], TextPosition = new(400, 300), Text = "Tag", Ending = LineEnding.None },
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180)], TextPosition = new(300, 120), Text = "Cloud tag", FontSize = 10, Ending = LineEnding.Dot },
             new PenMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#000000", LineWidth = 2 },
             new LineMarkup { Start = new(140, 260), End = new(240, 280), Ending = LineEnding.Arrow, LineWidth = 3 },
@@ -386,13 +431,14 @@ public class MarkupFileTests
                 Assert.Equal(text.LineWidth, actualText.LineWidth);
                 Assert.Equal(text.HasBorder, actualText.HasBorder);
                 AssertClose(text.TextPosition, actualText.TextPosition);
-                Assert.Equal((text.ArrowTip.HasValue, text.Knee.HasValue), (actualText.ArrowTip.HasValue, actualText.Knee.HasValue));
-                if (text.ArrowTip is { } tip)
+                Assert.Equal(text.Leaders.Count, actualText.Leaders.Count);
+                if (text.Leaders.Count > 0) Assert.Equal(text.Ending, actualText.Ending);
+                foreach (var (leader, actualLeader) in text.Leaders.Zip(actualText.Leaders))
                 {
-                    AssertClose(tip, actualText.ArrowTip!.Value);
-                    Assert.Equal((text.LeaderStart, text.Ending), (actualText.LeaderStart, actualText.Ending));
+                    AssertClose(leader.Tip, actualLeader.Tip);
+                    Assert.Equal((leader.Start, leader.Knee.HasValue), (actualLeader.Start, actualLeader.Knee.HasValue));
+                    if (leader.Knee is { } knee) AssertClose(knee, actualLeader.Knee!.Value);
                 }
-                if (text.Knee is { } knee) AssertClose(knee, actualText.Knee!.Value);
                 break;
             case HighlightMarkup highlight:
                 var actualHighlight = (HighlightMarkup)actual;
