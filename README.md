@@ -198,9 +198,9 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Remove leaders | RL | The selected text loses all its leaders and keeps its box; a callout keeps only its leader to its area. |
 | Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | TX | Click to place text, or drag a box for it to wrap in. |
-| Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
+| Callout | CA | Mark an area (box, oval, circle or polyline, picked in the status bar), then click where the text goes. |
 | Tag | TG | Click the spot the arrow points at, then where the text goes. No box round the text. |
-| Cloud | CL | A revision cloud round a box, circle or polygon. |
+| Cloud | CL | A revision cloud round a box, oval, circle or polyline (picked in the status bar). A callout without text that starts with the cloud line style. |
 | Pen | PE | Freehand, in the line weight. |
 | Highlight | HL | A see-through marker stroke. |
 | Line | LI | A straight line from the first click (its tail) to the second (its head). Each end can be an arrow, a dot, a tick or plain, set with Line start and Line end at the top: an arrow points at the second click. |
@@ -240,9 +240,9 @@ its tool's.
 
 | Group | Pickers |
 | --- | --- |
-| Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
+| Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter), line style (clouds and callouts: cloud, dashed, dash-dot, solid, none, the cloud tool starting clouded; lines and CAD lines: solid, dashed, dash-dot, as for gridlines) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right, and under those top, middle or bottom (text, tags and callouts; in a box made wider or taller than its text, the lines line up in the box) |
-| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back), hatch scale (×1 as the pattern goes, ×2 lines twice as far apart, ×0.5 half; type your own) |
+| Fill | Fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back), hatch scale (×1 as the pattern goes, ×2 lines twice as far apart, ×0.5 half; type your own) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;

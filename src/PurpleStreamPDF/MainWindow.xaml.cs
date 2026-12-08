@@ -945,6 +945,8 @@ public partial class MainWindow : Window
         bool circle = tool == MarkupTool.CadCircle, offset = tool == MarkupTool.CadOffset;
         if (CadInputBar.IsKeyboardFocusWithin) Focus();
         CadInputBar.Visibility = line || rectangle || circle || offset ? Visibility.Visible : Visibility.Collapsed;
+        bool area = tool is MarkupTool.Cloud or MarkupTool.Callout;
+        AreaShapeBar.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
         CadChainOptions.Visibility = tool == MarkupTool.CadLine ? Visibility.Visible : Visibility.Collapsed;
         CadCircleSizeKind.Visibility = circle ? Visibility.Visible : Visibility.Collapsed;
         CadInputLabel.Visibility = circle ? Visibility.Collapsed : Visibility.Visible;
@@ -957,8 +959,17 @@ public partial class MainWindow : Window
         CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
         _offsetBeforeTyping = null;
         string typing = "or type a size in the status bar and press Enter (it goes towards the cursor)";
+        string areaHint = (ShapePicker.SelectedItem as FrameworkElement)?.Tag switch
+        {
+            "Oval" => "click the centre, then a corner of the box round it (hold Shift: two opposite corners)",
+            "Circle" => "click the centre, then a point on it (hold Shift: two opposite corners of the box it fits in)",
+            "Polygon" => "click the corners, double-click to close",
+            _ => "click a corner, then the opposite one",
+        };
         MeasureStatus.Text = tool switch
         {
+            MarkupTool.Cloud => $"Cloud: {areaHint}",
+            MarkupTool.Callout => $"Callout: {areaHint}, then where its text goes",
             MarkupTool.CadLine when MarkupLayer.CadChain =>
                 $"Polyline: click its points, or type a length (minus: the other way), then click, Enter or Space. Shift: 0, 30, 45, 60, 90°…. Esc ends it at the last point; Enter or Space closes it{(MarkupLayer.CadChainFill ? " and fills it" : "")}",
             MarkupTool.CadLine => "Line: click the start, then the end. Or type a length, then click, Enter or Space: it goes towards the cursor (minus: away from it). Shift: 0, 30, 45, 60, 90°…",
@@ -2721,16 +2732,22 @@ public partial class MainWindow : Window
         // Lines start solid, not in the callout's dashes.
         if (MarkupLayer.Tool is MarkupTool.Line or MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle)
             SelectByTag(LineStylePicker, tag => tag == nameof(AreaLineStyle.Solid));
+        // A cloud first opens red and bold; after that in the colour and weight it was last left in.
+        if (MarkupLayer.Tool == MarkupTool.Cloud && !_settings.ToolStyles.ContainsKey(nameof(MarkupTool.Cloud)))
+            ApplyPickerStyles(new() { ["ColorPicker"] = "#E53935", ["LineWidthPicker"] = "2" });
         RestoreToolStyle(); // the style it was last left in, over those starting ones
-        // A tag points at a spot, so it has no area; a cloud is always clouded. The outline picked is the callout's.
-        ShapePicker.IsEnabled = MarkupLayer.Tool != MarkupTool.Tag;
+        // A cloud is a callout without a tag that always starts clouded, whatever it was left in; it can still change.
+        if (MarkupLayer.Tool == MarkupTool.Cloud) SelectByTag(LineStylePicker, tag => tag == nameof(AreaLineStyle.Cloud));
         UpdateFontPicker();
-        LineStylePicker.IsEnabled = MarkupLayer.Tool is not (MarkupTool.Tag or MarkupTool.Cloud);
+        LineStylePicker.IsEnabled = MarkupLayer.Tool != MarkupTool.Tag; // a tag points at a spot, so it has no outline
     }
 
     void OnShapeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MarkupLayer != null && ShapePicker.SelectedItem is FrameworkElement { Tag: string shape }) MarkupLayer.ApplyShape(Enum.Parse<AreaShape>(shape));
+        if (MarkupLayer == null || ShapePicker.SelectedItem is not FrameworkElement { Tag: string shape }) return;
+        // An oval and a circle are both a circle shape: a circle's box is kept square while drawing.
+        MarkupLayer.ApplyShape(shape is "Oval" ? AreaShape.Circle : Enum.Parse<AreaShape>(shape), round: shape == "Circle");
+        if (IsLoaded) ShowCadInput(MarkupLayer.Tool); // the hint follows the shape
     }
 
     void OnLineStyleChanged(object sender, SelectionChangedEventArgs e)

@@ -201,7 +201,8 @@ public partial class MainWindow
     {
         var styles = PickerStyles();
         if (markup is not CadHatchMarkup) styles["ColorPicker"] = markup.Color;
-        if (markup is CloudMarkup area) styles["ShapePicker"] = area.Shape.ToString();
+        if (markup is CloudMarkup area)
+            styles["ShapePicker"] = area is { Shape: AreaShape.Circle, Vertices: [var a, var b] } && Math.Abs(Math.Abs(a.X - b.X) - Math.Abs(a.Y - b.Y)) > 0.5 ? "Oval" : area.Shape.ToString();
         if (markup is IFillable fillable) styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
         if (markup is CadHatchMarkup hatch)
         {

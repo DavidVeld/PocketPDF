@@ -295,6 +295,8 @@ public sealed partial class MarkupCanvas : Canvas
     public LineEnding CurrentStartEnding { get; set; } = LineEnding.None;
     /// <summary>The shape new clouds, callouts and tags mark: two corners of a box or circle, or a free polygon.</summary>
     public AreaShape CurrentShape { get; set; } = AreaShape.Box;
+    /// <summary>A new circle shape is kept round (a circle), not an oval.</summary>
+    public bool CurrentShapeRound { get; set; }
     public AreaLineStyle CurrentLineStyle { get; set; } = AreaLineStyle.Cloud;
     /// <summary>Fill of new rectangles and masks, or null for none.</summary>
     public string? CurrentFill { get; set; }
@@ -682,9 +684,10 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>Sets the shape of new areas. An area half drawn in the old shape starts again.</summary>
-    public void ApplyShape(AreaShape shape)
+    public void ApplyShape(AreaShape shape, bool round = false)
     {
         CurrentShape = shape;
+        CurrentShapeRound = round;
         _firstPoint = null;
         _cloudVertices.Clear();
         Redraw();
@@ -1014,7 +1017,7 @@ public sealed partial class MarkupCanvas : Canvas
             case var _ when IsAreaTool && CurrentShape != AreaShape.Polygon && _firstPoint is { } corner:
                 _firstPoint = null;
                 // Two clicks on one spot: a point for the callout to point at, but nothing to cloud.
-                if (Tool != MarkupTool.Cloud || CloudGeometry.Distance(corner, snapped) >= 0.5) FinishArea([corner, snapped]);
+                if (Tool != MarkupTool.Cloud || CloudGeometry.Distance(corner, snapped) >= 0.5) FinishArea(AreaCorners(corner, snapped));
                 break;
 
             case var _ when IsAreaTool && CurrentShape != AreaShape.Polygon:
@@ -1730,13 +1733,32 @@ public sealed partial class MarkupCanvas : Canvas
         return dimension;
     }
 
+    /// <summary>
+    /// Two corners of a new box, or of the box round a new oval or circle: those from its centre <paramref name="first"/>
+    /// out to <paramref name="second"/> (a corner of an oval's box, a point on a circle), or with Shift the two clicked,
+    /// a circle taking the square of the shorter side.
+    /// </summary>
+    List<ViewPoint> AreaCorners(ViewPoint first, ViewPoint second)
+    {
+        if (CurrentShape != AreaShape.Circle) return [first, second];
+        double dx = second.X - first.X, dy = second.Y - first.Y;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            if (!CurrentShapeRound) return [first, second];
+            double side = Math.Min(Math.Abs(dx), Math.Abs(dy));
+            return [first, new(first.X + Math.CopySign(side, dx), first.Y + Math.CopySign(side, dy))];
+        }
+        if (CurrentShapeRound) dx = dy = CloudGeometry.Distance(first, second);
+        return [new(first.X - Math.Abs(dx), first.Y - Math.Abs(dy)), new(first.X + Math.Abs(dx), first.Y + Math.Abs(dy))];
+    }
+
     /// <summary>Adds a finished cloud, or for the tag tools holds the area until the next click places the tag.</summary>
     void FinishArea(List<ViewPoint> points)
     {
         var area = new CloudMarkup
         {
             Vertices = points.Select(_page!.ToPdf).ToList(), Shape = CurrentShape, Color = CurrentColor,
-            Style = Tool == MarkupTool.Cloud ? AreaLineStyle.Cloud : CurrentLineStyle, // the outline picked is the callout's
+            Style = CurrentLineStyle, // the cloud tool only starts clouded
             LeaderWidth = Tool == MarkupTool.Cloud ? null : LabelGeometry.LeaderWidth, LineWidth = CurrentLineWidth,
         };
         if (Tool == MarkupTool.Cloud) AddMarkup(area);
@@ -2034,7 +2056,8 @@ public sealed partial class MarkupCanvas : Canvas
             return CadGeometry.RoundedAngle(start, point);
         if (from is { } corner && modifiers.HasFlag(ModifierKeys.Shift) && Tool == MarkupTool.CadRectangle)
             return CadGeometry.RoundedCorner(corner, point, DrawingScale.RoundingStepMm(MmPerPoint) / MmPerPoint); // whole mm, or tens
-        if ((modifiers.HasFlag(ModifierKeys.Shift) || (ortho && modifiers.HasFlag(ModifierKeys.Control))) && from is { } origin)
+        bool shiftLocks = !(IsAreaTool && CurrentShape != AreaShape.Polygon); // a box or circle locked flat would be a line; Shift fits a circle to two corners
+        if (((shiftLocks && modifiers.HasFlag(ModifierKeys.Shift)) || (ortho && modifiers.HasFlag(ModifierKeys.Control))) && from is { } origin)
             return Math.Abs(point.X - origin.X) >= Math.Abs(point.Y - origin.Y) ? new(point.X, origin.Y) : new(origin.X, point.Y);
         if (!SnapEnabled || modifiers.HasFlag(ModifierKeys.Control)) return point;
         return SnappedToLineWork(point, from);
@@ -3205,7 +3228,7 @@ public sealed partial class MarkupCanvas : Canvas
                 Tool != MarkupTool.Text && CurrentFill is { } fill ? BrushFromHex(fill) : null));
         if (_firstPoint is { } corner && IsAreaTool)
         {
-            var rubberBand = new CloudMarkup { Vertices = [_page!.ToPdf(corner), _page.ToPdf(_mousePosition)], Shape = CurrentShape, Style = AreaLineStyle.Dashed };
+            var rubberBand = new CloudMarkup { Vertices = [.. AreaCorners(corner, _mousePosition).Select(_page!.ToPdf)], Shape = CurrentShape, Style = AreaLineStyle.Dashed };
             Children.Add(CreateOutline(rubberBand.Outline(_page), AreaLineStyle.Dashed, previewBrush, CurrentLineWidth));
         }
         if (_measurePoints.Count > 0)
