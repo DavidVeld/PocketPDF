@@ -893,8 +893,8 @@ public partial class MainWindow : Window
 
     void OnRescaleDashes(object sender, RoutedEventArgs e) =>
         NoticeStatus.Text = MarkupLayer.RefreshToScale()
-            ? $"Dashed lines and dimensions on this page refreshed to {DrawingScale.Describe(CurrentMmPerPoint)}"
-            : "Every dashed line and dimension on this page is already at this scale";
+            ? $"Dashed lines, ANSI hatches and dimensions on this page refreshed to {DrawingScale.Describe(CurrentMmPerPoint)}"
+            : "Every dashed line, ANSI hatch and dimension on this page is already at this scale";
 
     /// <summary>The page's scale: the one set (by the user, or saved with the file), else the one written on the sheet, else 1:1.</summary>
     double CurrentMmPerPoint =>

@@ -406,6 +406,7 @@ static class AnnotationWriter
                         ["/Spacing"] = new PdfReal(hatch.Spacing), ["/Angle"] = new PdfReal(hatch.AngleDegrees), ["/Pattern"] = new PdfName("/" + hatch.Pattern),
                     },
                 };
+                if (hatch.MmPerPoint is { } hatchScale) ((PdfDictionary)annotation.Elements[CadKey]!).Elements["/Scale"] = new PdfReal(hatchScale);
                 break;
             }
             case PlacedSheetMarkup sheet:

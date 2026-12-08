@@ -110,6 +110,15 @@ public sealed class CadHatchMarkup : CadMarkup
     /// <summary>Distance between the hatch lines, in PDF points (paper, not real size).</summary>
     public double Spacing { get; set; } = DefaultSpacing;
     public double AngleDegrees { get; set; } = 45;
+    /// <summary>
+    /// The drawing scale an ANSI pattern is sized for (real mm per PDF point): its lines lie as far apart in real mm as the
+    /// standard says (ANSI31 3.175 mm), so on paper they close up at smaller scales. Null for one sized on paper, as at 1:1.
+    /// Hatch and crosshatch are always sized on paper.
+    /// </summary>
+    public double? MmPerPoint { get; set; }
+
+    /// <summary>The spacing on paper it is drawn at: <see cref="Spacing"/>, scaled to real size for an ANSI pattern drawn at a scale.</summary>
+    public double PaperSpacing => MmPerPoint is { } scale && CadGeometry.AnsiHatches.ContainsKey(Pattern) ? Spacing * DrawingScale.PaperMmPerPoint / scale : Spacing;
 
     protected override void CopyLists() => Boundary = [.. Boundary];
 

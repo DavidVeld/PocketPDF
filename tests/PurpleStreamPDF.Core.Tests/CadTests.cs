@@ -171,6 +171,22 @@ public class CadTests
     }
 
     [Fact]
+    public void Ansi_hatches_keep_their_real_size_at_the_scale_drawn_but_plain_hatch_stays_the_size_on_paper()
+    {
+        List<PdfPoint> square = [new(0, 0), new(200, 0), new(200, 200), new(0, 200)];
+        var steel = new CadHatchMarkup { Boundary = square, Pattern = HatchPattern.Ansi32, MmPerPoint = DrawingScale.FromRatio(1) };
+        Assert.Equal(CadHatchMarkup.DefaultSpacing, steel.PaperSpacing, 9); // 1:1: the pair 3.175 mm apart on paper too
+        int atOne = CadGeometry.HatchStrokes(steel).Count;
+        steel.MmPerPoint = DrawingScale.FromRatio(5);
+        Assert.Equal(CadHatchMarkup.DefaultSpacing / 5, steel.PaperSpacing, 9); // 3.175 mm real is a fifth of that on paper at 1:5
+        Assert.InRange(CadGeometry.HatchStrokes(steel).Count, 4 * atOne, 6 * atOne);
+        steel.MmPerPoint = null;
+        Assert.Equal(atOne, CadGeometry.HatchStrokes(steel).Count); // none: sized on paper
+        var plain = new CadHatchMarkup { Boundary = square, MmPerPoint = DrawingScale.FromRatio(5) };
+        Assert.Equal(CadHatchMarkup.DefaultSpacing, plain.PaperSpacing);
+    }
+
+    [Fact]
     public void Dash_dot_lines_are_centred_on_their_middle_so_gridlines_cross_on_their_dots()
     {
         double[] dashDot = [16, 3, 2, 3]; // the dot runs from 19 to 21 in the pattern
@@ -291,7 +307,7 @@ public class CadTests
             new CadLineMarkup { Points = [new(10, 10), new(60, 10), new(60, 50)], Closed = true, Color = "#000000", LineWidth = 0.5 },
             new CadCircleMarkup { Center = new(100, 60), Radius = 25 },
             new CadHatchMarkup { Boundary = [new(10, 10), new(60, 10), new(60, 50)], LineWidth = 0.25 },
-            new CadHatchMarkup { Boundary = [new(70, 10), new(90, 10), new(90, 50)], Pattern = HatchPattern.Ansi33, Color = "#1E88E5" },
+            new CadHatchMarkup { Boundary = [new(70, 10), new(90, 10), new(90, 50)], Pattern = HatchPattern.Ansi33, MmPerPoint = 2.5, Color = "#1E88E5" },
             new CadHatchMarkup { Boundary = [new(100, 10), new(120, 10), new(120, 50)], Pattern = HatchPattern.Solid, Color = "#43A047" },
             new CadDimensionMarkup { Start = new(10, 100), End = new(60, 130), Offset = -15, MmPerPoint = 20, Font = "Courier New" },
             new CadDimensionMarkup { Start = new(100, 100), End = new(160, 100), Offset = 10, MmPerPoint = 5, Ending = LineEnding.Arrow, TextSize = 11.5 },

@@ -19,6 +19,7 @@ public static class StyleMatch
         {
             // A hatch is all fill: its colour is the fill colour.
             if (fill is ({ } color, var pattern, var opacity)) (hatch.Color, hatch.Pattern, hatch.FillOpacity) = (color, pattern, opacity);
+            if (source is CadHatchMarkup sourceHatch) hatch.MmPerPoint = sourceHatch.MmPerPoint; // an ANSI pattern at the same real size
         }
         else
         {

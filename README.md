@@ -248,7 +248,9 @@ Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as 
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;
 the refresh button beside the scale in the status bar (Tools ▸ Refresh to scale) sizes every dashed line on the page
 for the current scale, and brings its dimensions up to it. Symbols' centre lines are dash-dot, sized for the scale
-they are placed at. The pattern is centred on the middle of the line, a dot on the middle, so both halves match and
+they are placed at. ANSI hatches are sized the same way, at their real size: their lines lie as far apart in real mm
+as the standard says (ANSI32: 3.18 mm, then 6.35 mm to the next pair), so they close up on paper at smaller scales, and
+Refresh to scale resizes them too. Hatch and crosshatch stay the same size on paper at any scale. The pattern is centred on the middle of the line, a dot on the middle, so both halves match and
 gridlines drawn across each other cross on their dots.
 
 Properties (Alt+Enter) on a CAD line, polyline, circle or hatch also gives its length at the page's scale (the whole way
