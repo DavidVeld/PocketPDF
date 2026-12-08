@@ -2535,6 +2535,8 @@ public sealed partial class MarkupCanvas : Canvas
         TextBlock.SetLineHeight(_textEditor, fontSize * TextLayout.LineHeightPerFontSize); // lines as far apart as the label's
         TextBlock.SetLineStackingStrategy(_textEditor, LineStackingStrategy.BlockLineHeight);
         if (wrapWidth is { } width) _textEditor.Width = width + 2 * TextBoxTextMargin; // wraps where the added text will
+        if (preview is TextMarkup { Align: not TextAlign.Left } aligned) // the caret where the centred or right-aligned letters go
+            _textEditor.TextAlignment = aligned.Align == TextAlign.Center ? TextAlignment.Center : TextAlignment.Right;
         if (preview != null)
         {
             void ShowText()
