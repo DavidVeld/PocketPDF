@@ -1804,7 +1804,7 @@ public partial class MainWindow : Window
         bool comparing = _doc?.ComparePdf != null;
         MarkupLayer.IsEnabled = !comparing && !IsViewOnly;
         foreach (var tool in MainToolBar.Items.OfType<RadioButton>().Concat(ToolsBar.Items.OfType<RadioButton>())) tool.IsEnabled = !comparing;
-        LineEndPicker.IsEnabled = FontSizePicker.IsEnabled = ScaleButton.IsEnabled = RescaleDashesButton.IsEnabled = CalibrateButton.IsEnabled = CompareMenuItem.IsEnabled = !comparing;
+        LineStartPicker.IsEnabled = LineEndPicker.IsEnabled = FontSizePicker.IsEnabled = ScaleButton.IsEnabled = RescaleDashesButton.IsEnabled = CalibrateButton.IsEnabled = CompareMenuItem.IsEnabled = !comparing;
         RotateClockwiseButton.IsEnabled = RotateCounterClockwiseButton.IsEnabled = Rotate180Button.IsEnabled = OverlapsButton.IsEnabled = PlaceSheetButton.IsEnabled = !comparing && !IsViewOnly;
         UpdateCadTools();
     }
@@ -2774,6 +2774,7 @@ public partial class MainWindow : Window
         if (FillOpacityOf(markup) is { } opacity) PickFillOpacity(opacity);
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
+        if (markup is LineMarkup { StartEnding: var tail }) SelectByTag(LineStartPicker, tag => tag == tail.ToString());
         if (markup is TextMarkup label) (label.Align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
     }
 
@@ -2958,6 +2959,11 @@ public partial class MainWindow : Window
     void OnHatchPatternChanged(object sender, SelectionChangedEventArgs e)
     {
         if (MarkupLayer != null && HatchPicker.SelectedItem is FrameworkElement { Tag: string pattern }) MarkupLayer.ApplyHatchPattern(Enum.Parse<HatchPattern>(pattern));
+    }
+
+    void OnLineStartChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MarkupLayer != null && LineStartPicker.SelectedItem is FrameworkElement { Tag: string ending }) MarkupLayer.ApplyStartEnding(Enum.Parse<LineEnding>(ending));
     }
 
     void OnLineEndChanged(object sender, SelectionChangedEventArgs e)

@@ -336,7 +336,10 @@ public sealed class LineMarkup : Markup
 {
     public PdfPoint Start { get; set; }
     public PdfPoint End { get; set; }
+    /// <summary>How it ends at <see cref="End"/>, the second click: an arrow's head.</summary>
     public LineEnding Ending { get; set; } = LineEnding.None;
+    /// <summary>How it ends at <see cref="Start"/>, the first click: its tail.</summary>
+    public LineEnding StartEnding { get; set; } = LineEnding.None;
     /// <summary>Solid, Dashed or DashDot.</summary>
     public AreaLineStyle Style { get; set; } = AreaLineStyle.Solid;
     /// <summary>The drawing scale its dashes are sized for (real mm per PDF point, see <see cref="CloudMarkup.DashLengths"/>); null for paper-sized dashes.</summary>

@@ -431,8 +431,35 @@
                 <ComboBoxItem Content="Yellow" Tag="#FFFF00" />
                 <ComboBoxItem x:Name="CustomColorItem" Content="Custom…" />
             </ComboBox>
+            <ComboBox x:Name="LineStartPicker" Width="118" SelectedIndex="2" SelectionChanged="OnLineStartChanged" Margin="4,0,0,0"
+                      ToolTip="Line start: how lines start, at the first click (their tail). The line end is at the second click. Changes the selected ones too">
+                <ComboBoxItem Tag="Arrow">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="20" Height="14" Margin="0,0,6,0" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform ScaleX="-1" /></Grid.RenderTransform><Path Style="{StaticResource IconLine}" Data="M2.5,7.5 H13" /><Path Style="{StaticResource IconFill}" Data="M18.5,7.5 L12.5,4.5 L12.5,10.5 Z" /></Grid>
+                        <TextBlock Text="Arrow" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
+                <ComboBoxItem Tag="Dot">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="20" Height="14" Margin="0,0,6,0" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform ScaleX="-1" /></Grid.RenderTransform><Path Style="{StaticResource IconLine}" Data="M2.5,7.5 H13" /><Path Style="{StaticResource IconFill}" Data="M13,7.5 A2.75,2.75 0 1 1 18.5,7.5 A2.75,2.75 0 1 1 13,7.5 Z" /></Grid>
+                        <TextBlock Text="Dot" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
+                <ComboBoxItem Tag="None">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="20" Height="14" Margin="0,0,6,0" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform ScaleX="-1" /></Grid.RenderTransform><Path Style="{StaticResource IconLine}" Data="M2.5,7.5 H17.5" /></Grid>
+                        <TextBlock Text="None" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
+                <ComboBoxItem Tag="Tick">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="20" Height="14" Margin="0,0,6,0" RenderTransformOrigin="0.5,0.5"><Grid.RenderTransform><ScaleTransform ScaleX="-1" /></Grid.RenderTransform><Path Style="{StaticResource IconLine}" Data="M2.5,7.5 H16 M13,10.5 L19,4.5" /></Grid>
+                        <TextBlock Text="Tick" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
+            </ComboBox>
             <ComboBox x:Name="LineEndPicker" Width="118" SelectedIndex="0" SelectionChanged="OnLineEndChanged" Margin="4,0,0,0"
-                      ToolTip="Line end: how lines, callout leaders, tags and dimensions end. Changes the selected one too">
+                      ToolTip="Line end: how lines end at the second click (an arrow's head), and how callout leaders, tags and dimensions end. Changes the selected one too">
                 <ComboBoxItem Tag="Arrow">
                     <StackPanel Orientation="Horizontal">
                         <Grid Width="20" Height="14" Margin="0,0,6,0"><Path Style="{StaticResource IconLine}" Data="M2.5,7.5 H13" /><Path Style="{StaticResource IconFill}" Data="M18.5,7.5 L12.5,4.5 L12.5,10.5 Z" /></Grid>
@@ -946,7 +973,7 @@
                 <RadioButton x:Name="HighlightTool" Tag="Highlight" Checked="OnToolChecked" ToolTip="Highlight: drag like a marker pen">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE7E6;" />
                 </RadioButton>
-                <RadioButton x:Name="LineTool" Tag="Line" Checked="OnToolChecked" ToolTip="Line: click the start (where the arrow goes, if on), then the end">
+                <RadioButton x:Name="LineTool" Tag="Line" Checked="OnToolChecked" ToolTip="Line: click the start (its tail), then the end (where an arrow head goes). Line start and Line end at the top set how each end looks">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconStraightLineArrow}" />
                     </Grid>

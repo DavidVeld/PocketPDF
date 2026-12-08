@@ -12,7 +12,7 @@ public partial class MainWindow
 {
     /// <summary>The style pickers a template remembers, by name.</summary>
     static readonly string[] TemplatePickers =
-        ["ColorPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "FillOpacityPicker", "HatchPicker"];
+        ["ColorPicker", "LineStartPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "FillOpacityPicker", "HatchPicker"];
 
     /// <summary>The template buttons on the tool bar and, in the same buttons, in the tool palette.</summary>
     void ShowTemplateButtons()

@@ -17,7 +17,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 ## Features
 
 - **Markups**: text, callouts, tags, clouds, pen, highlight, lines, rectangles and masks, in a choice of colour,
-  line weight, line end and text size. Select, move, edit, copy and paste them, also between open documents.
+  line weight, line ends and text size. Select, move, edit, copy and paste them, also between open documents.
 - **Fills**: any closed shape (rectangle, cloud or area, text box, closed CAD polyline or circle) can be
   filled with a colour as hatch, crosshatch or solid, at an opacity (100, 75, 50, 25% or one typed in) so the drawing shows through;
   CAD hatches take the opacity too, masks always stay solid. *Company colours* in the fill picker swaps its colours for the company's material
@@ -203,7 +203,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Cloud | CL | A revision cloud round a box, circle or polygon. |
 | Pen | PE | Freehand, in the line weight. |
 | Highlight | HL | A see-through marker stroke. |
-| Line | LI | A straight line, with an arrow, a dot or a plain end. |
+| Line | LI | A straight line from the first click (its tail) to the second (its head). Each end can be an arrow, a dot, a tick or plain, set with Line start and Line end at the top: an arrow points at the second click. |
 | Rectangle | RT | Click one corner, then the opposite one. |
 | Mask | MK | A white box without outline, to blank out part of the drawing. It only covers: what's under it is still in the file until you apply redactions. |
 | Measure | ME | Distances, lengths along several points, and areas, to the sheet's scale. They clear on Esc or another tool. |
@@ -240,7 +240,7 @@ its tool's.
 
 | Group | Pickers |
 | --- | --- |
-| Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
+| Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
 | Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid) |
 

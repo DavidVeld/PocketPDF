@@ -54,8 +54,8 @@ public class AssistantToolsTests
         Assert.Equal(new PdfPoint(10, 280), rectangle.Corner1); // PDF space counts up from the bottom
         Assert.Equal("#00FF00", rectangle.Color);
         var arrow = Assert.IsType<LineMarkup>(markups[1]);
-        Assert.Equal(new PdfPoint(50, 250), arrow.Start); // the head is on Start: the "to" point
-        Assert.Equal(LineEnding.Arrow, arrow.Ending);
+        Assert.Equal((new PdfPoint(10, 290), new PdfPoint(50, 250)), (arrow.Start, arrow.End)); // from the tail to the head, as drawn
+        Assert.Equal((LineEnding.None, LineEnding.Arrow), (arrow.StartEnding, arrow.Ending));
         Assert.Equal(AreaShape.Polygon, Assert.IsType<CloudMarkup>(markups[2]).Shape);
         Assert.Equal(8, Assert.IsType<TextMarkup>(markups[3]).FontSize);
         var highlight = Assert.IsType<HighlightMarkup>(markups[4]);

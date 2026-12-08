@@ -126,13 +126,8 @@ public static class AssistantTools
             case "arrow":
                 NeedPoints(2, 2);
                 bool isArrow = spec.Type.Equals("arrow", StringComparison.OrdinalIgnoreCase);
-                // The head goes on Start: an arrow's "to" point.
-                markup = new LineMarkup
-                {
-                    Start = page.ToPdf(points[isArrow ? 1 : 0]),
-                    End = page.ToPdf(points[isArrow ? 0 : 1]),
-                    Ending = isArrow ? LineEnding.Arrow : LineEnding.None,
-                };
+                // From the tail to the head, as drawn with two clicks.
+                markup = new LineMarkup { Start = page.ToPdf(points[0]), End = page.ToPdf(points[1]), Ending = isArrow ? LineEnding.Arrow : LineEnding.None };
                 if (isArrow) markup.LineWidth = LabelGeometry.LeaderWidth; // an assistant's arrows are leaders, mostly
                 break;
             case "pen":
@@ -272,7 +267,7 @@ public static class AssistantTools
         var points = new List<ViewPoint>();
         markup.Clone().Map(point => { points.Add(page.ToView(point)); return point; }); // every point of any kind of markup
         // add_markups takes an arrow from its tail to its head, and a circle from its centre
-        if (markup is LineMarkup { Ending: LineEnding.Arrow } or CadCircleMarkup) points.Reverse();
+        if (markup is LineMarkup { StartEnding: LineEnding.Arrow, Ending: not LineEnding.Arrow } or CadCircleMarkup) points.Reverse(); // its head on the start (older files)
         if (markup is CadDimensionMarkup dimension) points.Add(page.ToView(dimension.LineMiddle())); // and a point its line runs through
         var bounds = markup switch
         {
@@ -282,7 +277,7 @@ public static class AssistantTools
         };
         string type = markup switch
         {
-            LineMarkup line => line.Ending == LineEnding.Arrow ? "arrow" : "line",
+            LineMarkup line => line.Ending == LineEnding.Arrow || line.StartEnding == LineEnding.Arrow ? "arrow" : "line",
             _ => char.ToLowerInvariant(markup.GetType().Name[0]) + markup.GetType().Name[1..^"Markup".Length], // measure, cadLine, placedSheet…
         };
         return new(IdOf(markup), pageIndex + 1, type, markup.Color, markup.Subject, markup switch { TextMarkup text => text.Text, CloudMarkup cloud => cloud.Text, _ => null },

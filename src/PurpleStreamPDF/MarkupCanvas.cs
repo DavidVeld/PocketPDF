@@ -291,6 +291,8 @@ public sealed partial class MarkupCanvas : Canvas
     public double CurrentFontSize { get; set; } = 12;
     /// <summary>How new lines, callouts and tags end: arrow, dot or nothing.</summary>
     public LineEnding CurrentEnding { get; set; } = LineEnding.Arrow;
+    /// <summary>How new lines start, at their first click (their tail).</summary>
+    public LineEnding CurrentStartEnding { get; set; } = LineEnding.None;
     /// <summary>The shape new clouds, callouts and tags mark: two corners of a box or circle, or a free polygon.</summary>
     public AreaShape CurrentShape { get; set; } = AreaShape.Box;
     public AreaLineStyle CurrentLineStyle { get; set; } = AreaLineStyle.Cloud;
@@ -591,7 +593,14 @@ public sealed partial class MarkupCanvas : Canvas
         });
     }
 
-    /// <summary>Sets how new leaders and lines end, and changes the selected ones.</summary>
+    /// <summary>Sets how new lines start, and changes the selected ones.</summary>
+    public void ApplyStartEnding(LineEnding ending)
+    {
+        CurrentStartEnding = ending;
+        ChangeSelected(markup => markup is LineMarkup line && line.StartEnding != ending && Do(() => line.StartEnding = ending));
+    }
+
+    /// <summary>Sets how new leaders and lines end (a line at its second click), and changes the selected ones.</summary>
     public void ApplyEnding(LineEnding ending)
     {
         CurrentEnding = ending;
@@ -904,7 +913,7 @@ public sealed partial class MarkupCanvas : Canvas
                 _firstPoint = null;
                 if (CloudGeometry.Distance(_page.ToView(first), snapped) < 0.5) break; // a click on the same spot draws nothing
                 AddMarkup(Tool == MarkupTool.Line
-                    ? new LineMarkup { Start = first, End = second, Ending = CurrentEnding }
+                    ? new LineMarkup { Start = first, End = second, StartEnding = CurrentStartEnding, Ending = CurrentEnding }
                     : new RectangleMarkup
                     {
                         Corner1 = first, Corner2 = second, FillColor = CurrentFill, HasOutline = Tool == MarkupTool.Rectangle,
@@ -2930,8 +2939,14 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case LineMarkup line:
-                foreach (var shape in CreateLeader(_page!.ToView(line.End), _page.ToView(line.Start), line.Ending, brush, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint))) yield return shape;
+            {
+                var (start, end) = (_page!.ToView(line.Start), _page.ToView(line.End));
+                var middle = new ViewPoint((start.X + end.X) / 2, (start.Y + end.Y) / 2); // each half from the middle out to its own ending, as saved
+                var dashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
+                foreach (var shape in CreateLeader(middle, start, line.StartEnding, brush, line.LineWidth, dashes: dashes)) yield return shape;
+                foreach (var shape in CreateLeader(middle, end, line.Ending, brush, line.LineWidth, dashes: dashes)) yield return shape;
                 break;
+            }
 
             case RectangleMarkup rectangle:
                 yield return CreateRectangle(ViewRect.Around([_page!.ToView(rectangle.Corner1), _page.ToView(rectangle.Corner2)]),

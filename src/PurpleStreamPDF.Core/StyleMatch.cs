@@ -42,6 +42,7 @@ public static class StyleMatch
                 case CloudMarkup { TextPosition: not null } callout: callout.Ending = ending; break;
             }
 
+        if (source is LineMarkup { StartEnding: var tail } && target is LineMarkup targetLine) targetLine.StartEnding = tail;
         if (TakesFont(source) && TakesFont(target)) target.Font = source.Font;
         if (FontSizeOf(source) is { } size)
             switch (target)

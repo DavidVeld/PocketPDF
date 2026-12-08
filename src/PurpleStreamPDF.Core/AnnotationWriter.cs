@@ -220,12 +220,15 @@ static class AnnotationWriter
             case LineMarkup line:
             {
                 var (start, end) = (page.ToView(line.Start), page.ToView(line.End));
-                var arrowHead = appearance.Leader(end, start, line.Ending, line.Color, line.LineWidth, dashes: CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint));
+                var middle = new ViewPoint((start.X + end.X) / 2, (start.Y + end.Y) / 2); // each half from the middle out to its own ending
+                var lineDashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
+                var tail = appearance.Leader(middle, start, line.StartEnding, line.Color, line.LineWidth, dashes: lineDashes);
+                var head = appearance.Leader(middle, end, line.Ending, line.Color, line.LineWidth, dashes: lineDashes);
 
-                drawnArea = ViewRect.Around([start, end, .. arrowHead]).Inflate(line.LineWidth);
+                drawnArea = ViewRect.Around([start, end, .. tail, .. head]).Inflate(line.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName("/Line");
                 annotation.Elements["/L"] = Numbers(document, [line.Start, line.End]);
-                annotation.Elements["/LE"] = new PdfArray(document, new PdfName(EndingName(line.Ending)), new PdfName("/None"));
+                annotation.Elements["/LE"] = new PdfArray(document, new PdfName(EndingName(line.StartEnding)), new PdfName(EndingName(line.Ending)));
                 annotation.Elements["/C"] = ColorArray(document, line.Color);
                 break;
             }

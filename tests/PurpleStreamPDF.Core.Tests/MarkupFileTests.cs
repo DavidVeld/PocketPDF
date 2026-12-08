@@ -329,6 +329,7 @@ public class MarkupFileTests
             new PenMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#000000", LineWidth = 2 },
             new LineMarkup { Start = new(140, 260), End = new(240, 280), Ending = LineEnding.Arrow, LineWidth = 3 },
             new LineMarkup { Start = new(150, 300), End = new(250, 310), Ending = LineEnding.Dot },
+            new LineMarkup { Start = new(150, 330), End = new(250, 340), StartEnding = LineEnding.Tick, Ending = LineEnding.Arrow }, // both ends
             new RectangleMarkup { Corner1 = new(330, 150), Corner2 = new(380, 250), Color = "#123456", LineWidth = 2 },
             new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow, LeaderStart = 6, Knee = new(470, 90), TagWidth = 80, LeaderWidth = 0.5 },
             new CloudMarkup { Vertices = [new(400, 130), new(460, 190)], Shape = AreaShape.Circle, Style = AreaLineStyle.Solid, TextPosition = new(465, 205), Text = "Circle" },
@@ -529,7 +530,7 @@ public class MarkupFileTests
             case LineMarkup line:
                 var actualLine = (LineMarkup)actual;
                 Assert.Equal(line.LineWidth, actualLine.LineWidth);
-                Assert.Equal(line.Ending, actualLine.Ending);
+                Assert.Equal((line.StartEnding, line.Ending), (actualLine.StartEnding, actualLine.Ending));
                 AssertClose(line.Start, actualLine.Start);
                 AssertClose(line.End, actualLine.End);
                 break;

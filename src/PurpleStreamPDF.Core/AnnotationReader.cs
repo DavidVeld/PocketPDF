@@ -257,7 +257,8 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         return new LineMarkup
         {
             Start = start, End = end,
-            Ending = lineEndings is { Elements.Count: > 0 } ? EndingOf(lineEndings.Elements.GetName(0)) : LineEnding.None,
+            StartEnding = lineEndings is { Elements.Count: > 0 } ? EndingOf(lineEndings.Elements.GetName(0)) : LineEnding.None,
+            Ending = lineEndings is { Elements.Count: > 1 } ? EndingOf(lineEndings.Elements.GetName(1)) : LineEnding.None,
             Color = ColorOf(annotation) ?? "#E53935", LineWidth = LineWidthOf(annotation),
             // A dashed border: dash-dot if the pattern has two dashes of different lengths, as this writes it, else plain dashes.
             Style = annotation.Elements.GetObject("/BS") is PdfDictionary border && border.Elements.GetName("/S") == "/D"
