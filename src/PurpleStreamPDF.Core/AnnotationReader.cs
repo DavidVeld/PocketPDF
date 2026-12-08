@@ -161,13 +161,14 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         {
             TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width - 2 * LabelGeometry.TextInset(hasBorder, lineWidth)),
             FontSize = fontSize, Color = color, LineWidth = lineWidth, HasBorder = hasBorder,
-            Align = annotation.Elements.GetInteger("/Q") switch { 1 => TextAlign.Center, 2 => TextAlign.Right, _ => TextAlign.Left },
+            Align = AlignOf(annotation.Elements.GetInteger("/Q")),
         };
         ReadFill(annotation, label);
         // Other viewers fill the box with /C. PurpleStreamPDF once wrote a callout's text colour there: that is no fill.
         if (label.FillColor == null && ColorOf(annotation) is { } background && background != color) label.FillColor = background;
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
+        label.VerticalAlign = VerticalAlignOf(annotation.Elements.GetInteger(AnnotationWriter.VerticalAlignKey));
         var frame = LabelGeometry.Frame(label, page);
         label.Leaders = [.. calloutLines.Select(line => new TextLeader(line[0],
             line.Count == 3 && CadGeometry.Distance(line[1], line[2]) > 0.01 ? line[1] : null, // a break point on the start is a straight leader
@@ -220,6 +221,8 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             if (tag.Elements.GetObject("/Knee") is PdfArray knee) cloud.Knee = Points(knee)[0];
             if (tag.Elements.GetObject("/Tip") is PdfArray tip) cloud.Tip = Points(tip)[0];
             if (tag.Elements.ContainsKey("/Width")) cloud.TagWidth = tag.Elements.GetReal("/Width");
+            cloud.Align = AlignOf(tag.Elements.GetInteger("/Q"));
+            cloud.VerticalAlign = VerticalAlignOf(tag.Elements.GetInteger("/VAlign"));
             if (tag.Elements.ContainsKey("/Height")) cloud.TagHeight = tag.Elements.GetReal("/Height");
             if (tag.Elements.GetObject("/Leaders") is PdfArray leaders)
                 cloud.Leaders = [.. leaders.Elements.Select(Resolve).OfType<PdfDictionary>().Where(entry => entry.Elements.GetObject("/Tip") is PdfArray)
@@ -309,6 +312,11 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         static string? HexOf(PdfItem? color) => color is PdfArray { Elements.Count: 3 } rgb
             ? ToHex(rgb.Elements.GetReal(0), rgb.Elements.GetReal(1), rgb.Elements.GetReal(2)) : null;
     }
+
+    /// <summary>How lines line up for a PDF quadding (/Q): 0 left, 1 centred, 2 right.</summary>
+    static TextAlign AlignOf(int quadding) => quadding switch { 1 => TextAlign.Center, 2 => TextAlign.Right, _ => TextAlign.Left };
+
+    static TextVerticalAlign VerticalAlignOf(int value) => value is 1 or 2 ? (TextVerticalAlign)value : TextVerticalAlign.Top;
 
     static List<PdfPoint> Points(PdfArray numbers)
     {

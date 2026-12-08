@@ -511,18 +511,50 @@
                 <ComboBoxItem Content="18 pt" Tag="18" />
                 <ComboBoxItem Content="24 pt" Tag="24" />
             </ComboBox>
-            <RadioButton x:Name="AlignLeftButton" GroupName="TextAlign" Tag="Left" IsChecked="True" Checked="OnTextAlignChecked" Margin="4,0,0,0"
-                         ToolTip="Align left: lines of text start level. Changes the selected text too">
-                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E4;" />
-            </RadioButton>
-            <RadioButton x:Name="AlignCenterButton" GroupName="TextAlign" Tag="Center" Checked="OnTextAlignChecked"
-                         ToolTip="Centre: lines of text centred on each other. Changes the selected text too">
-                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E3;" />
-            </RadioButton>
-            <RadioButton x:Name="AlignRightButton" GroupName="TextAlign" Tag="Right" Checked="OnTextAlignChecked"
-                         ToolTip="Align right: lines of text end level. Changes the selected text too">
-                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8E2;" />
-            </RadioButton>
+            <!-- Text alignment, a compact block of two rows: left, centre, right over top, middle, bottom. Not direct toolbar
+                 items, so they take the toolbar's radio button look by name. -->
+            <Grid Margin="4,0,0,0" VerticalAlignment="Center">
+                <Grid.Resources>
+                    <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Static ToolBar.RadioButtonStyleKey}}">
+                        <Setter Property="Padding" Value="6,1" />
+                        <Setter Property="Margin" Value="1,0" />
+                    </Style>
+                    <Style x:Key="SmallIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="Margin" Value="0" />
+                    </Style>
+                    <Style x:Key="SmallDrawnIcon" TargetType="Grid">
+                        <Setter Property="Width" Value="12" />
+                        <Setter Property="Height" Value="12" />
+                    </Style>
+                </Grid.Resources>
+                <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <RadioButton x:Name="AlignLeftButton" GroupName="TextAlign" Tag="Left" IsChecked="True" Checked="OnTextAlignChecked"
+                             ToolTip="Align left: lines of text start level. Changes the selected text and callouts too">
+                    <TextBlock Style="{StaticResource SmallIcon}" Text="&#xE8E4;" />
+                </RadioButton>
+                <RadioButton x:Name="AlignCenterButton" Grid.Column="1" GroupName="TextAlign" Tag="Center" Checked="OnTextAlignChecked"
+                             ToolTip="Centre: lines of text centred on each other. Changes the selected text and callouts too">
+                    <TextBlock Style="{StaticResource SmallIcon}" Text="&#xE8E3;" />
+                </RadioButton>
+                <RadioButton x:Name="AlignRightButton" Grid.Column="2" GroupName="TextAlign" Tag="Right" Checked="OnTextAlignChecked"
+                             ToolTip="Align right: lines of text end level. Changes the selected text and callouts too">
+                    <TextBlock Style="{StaticResource SmallIcon}" Text="&#xE8E2;" />
+                </RadioButton>
+                <RadioButton x:Name="AlignTopButton" Grid.Row="1" GroupName="TextVerticalAlign" Tag="Top" IsChecked="True" Checked="OnTextVerticalAlignChecked"
+                             ToolTip="Align top: in a box taller than its text, the lines sit at the top. Changes the selected text and callouts too">
+                    <Grid Style="{StaticResource SmallDrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M0.5,1.5 H11.5 M2.5,4.5 H9.5 M2.5,7.5 H9.5" /></Grid>
+                </RadioButton>
+                <RadioButton x:Name="AlignMiddleButton" Grid.Row="1" Grid.Column="1" GroupName="TextVerticalAlign" Tag="Middle" Checked="OnTextVerticalAlignChecked"
+                             ToolTip="Align middle: in a box taller than its text, the lines sit halfway down. Changes the selected text and callouts too">
+                    <Grid Style="{StaticResource SmallDrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M0.5,0.5 H11.5 M2.5,4.5 H9.5 M2.5,7.5 H9.5 M0.5,11.5 H11.5" /></Grid>
+                </RadioButton>
+                <RadioButton x:Name="AlignBottomButton" Grid.Row="1" Grid.Column="2" GroupName="TextVerticalAlign" Tag="Bottom" Checked="OnTextVerticalAlignChecked"
+                             ToolTip="Align bottom: in a box taller than its text, the lines sit at the bottom. Changes the selected text and callouts too">
+                    <Grid Style="{StaticResource SmallDrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M2.5,4.5 H9.5 M2.5,7.5 H9.5 M0.5,10.5 H11.5" /></Grid>
+                </RadioButton>
+            </Grid>
             <Separator />
             <ComboBox x:Name="ShapePicker" Width="124" SelectedIndex="0" SelectionChanged="OnShapeChanged" ToolTip="Shape the cloud and callout tools mark: a box or circle (click two corners) or a free polygon (click the corners, double-click to close)">
                 <ComboBoxItem Tag="Box">

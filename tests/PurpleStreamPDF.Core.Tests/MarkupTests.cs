@@ -58,6 +58,21 @@ public class MarkupTests
     }
 
     [Fact]
+    public void Text_in_a_box_taller_than_its_lines_sits_at_the_top_in_the_middle_or_at_the_bottom()
+    {
+        var page = new PageGeometry(0, 0, 600, 800, 0);
+        var text = new TextMarkup { TextPosition = page.ToPdf(new ViewPoint(100, 100)), Text = "Note", FontSize = 10, BoxWidth = 80, BoxHeight = 100 };
+        double spare = 100 - TextLayout.Measure("Note", 10).Height;
+        Assert.Equal(0, LabelGeometry.TextDrop(text, page), 6);
+        text.VerticalAlign = TextVerticalAlign.Middle;
+        Assert.Equal(spare / 2, LabelGeometry.TextDrop(text, page), 6);
+        text.VerticalAlign = TextVerticalAlign.Bottom;
+        Assert.Equal(spare, LabelGeometry.TextDrop(text, page), 6);
+        text.BoxHeight = null; // a box that fits its text has no room to spare
+        Assert.Equal(0, LabelGeometry.TextDrop(text, page), 6);
+    }
+
+    [Fact]
     public void A_break_point_near_level_or_plumb_with_the_start_or_tip_squares_off_with_it()
     {
         ViewPoint start = new(100, 100), tip = new(300, 200);

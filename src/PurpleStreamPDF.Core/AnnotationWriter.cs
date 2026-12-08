@@ -30,6 +30,8 @@ static class AnnotationWriter
 
     /// <summary>A text's box, dragged with the Text tool: its width and height in points.</summary>
     internal const string TextBoxKey = "/PocketPDFTextBox";
+    /// <summary>Where a text's lines sit in its box, up and down: 1 in the middle, 2 at the bottom; left out at the top.</summary>
+    internal const string VerticalAlignKey = "/PocketPDFVAlign";
 
     /// <summary>The font family of a markup's text, when not the default Helvetica.</summary>
     internal const string FontKey = "/PocketPDFFont";
@@ -115,15 +117,17 @@ static class AnnotationWriter
                 var endings = leaders.SelectMany(leader =>
                     appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
                 if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
-                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
+                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset + LabelGeometry.TextDrop(text, page)), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
 
                 drawnArea = leaders.Count > 0 ? ViewRect.Around([.. box.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
-                annotation.Elements["/Q"] = new PdfInteger(text.Align switch { TextAlign.Center => 1, TextAlign.Right => 2, _ => 0 }); // quadding: how other viewers line the text up
+                annotation.Elements["/Q"] = new PdfInteger(Quadding(text.Align)); // quadding: how other viewers line the text up
                 annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(box));
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);
+                if (text.VerticalAlign != TextVerticalAlign.Top) annotation.Elements[VerticalAlignKey] = new PdfInteger((int)text.VerticalAlign);
+                else annotation.Elements.Remove(VerticalAlignKey);
                 foreach (var key in new[] { "/IT", "/CL", "/LE", MoreLeadersKey, MoreTipsKey }) annotation.Elements.Remove(key); // leaders taken off
                 if (leaders.Count > 0)
                 {
@@ -187,7 +191,7 @@ static class AnnotationWriter
                     var leaders = LabelGeometry.CloudLeaders(cloud, page, vertices);
                     var arrowHeads = leaders.SelectMany(leader =>
                         appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LeaderWidth ?? cloud.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
-                    appearance.Text(box.TopLeft, cloud.Text, cloud.FontSize, cloud.Color, cloud.Font);
+                    appearance.Text(new ViewPoint(box.Left, box.Top + LabelGeometry.TextDrop(cloud, page)), cloud.Text, cloud.FontSize, cloud.Color, cloud.Font, align: cloud.Align, alignWidth: LabelGeometry.AlignWidth(cloud, page));
                     drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leaders.SelectMany(leader => leader), .. arrowHeads]).Inflate(cloud.LineWidth);
                     annotation.Elements["/Contents"] = new PdfString(cloud.Text.Replace("\n", "\r"), PdfStringEncoding.Unicode);
                     var tag = new PdfDictionary(document)
@@ -203,6 +207,8 @@ static class AnnotationWriter
                     if (cloud.Knee is { } knee) tag.Elements["/Knee"] = Numbers(document, [knee]); // its break point
                     if (cloud.Tip is { } tip) tag.Elements["/Tip"] = Numbers(document, [tip]); // where its end was dragged to
                     if (cloud.TagWidth is { } width) tag.Elements["/Width"] = new PdfReal(width); // its box's width, when set
+                    if (cloud.Align != TextAlign.Left) tag.Elements["/Q"] = new PdfInteger(Quadding(cloud.Align)); // how its lines line up
+                    if (cloud.VerticalAlign != TextVerticalAlign.Top) tag.Elements["/VAlign"] = new PdfInteger((int)cloud.VerticalAlign); // and up and down
                     if (cloud.TagHeight is { } height) tag.Elements["/Height"] = new PdfReal(height); // and height
                     if (cloud.Leaders.Count > 0) // its further leaders: each tip, break point if bent, and box point
                         tag.Elements["/Leaders"] = new PdfArray(document, [.. cloud.Leaders.Select(leader =>
@@ -662,6 +668,9 @@ static class AnnotationWriter
     static PdfArray RectDifferences(PdfDocument document, PdfRect outer, PdfRect inner) => new(document,
         new PdfReal(inner.Left - outer.Left), new PdfReal(inner.Bottom - outer.Bottom),
         new PdfReal(outer.Right - inner.Right), new PdfReal(outer.Top - inner.Top));
+
+    /// <summary>A PDF quadding (/Q): 0 left, 1 centred, 2 right.</summary>
+    internal static int Quadding(TextAlign align) => align switch { TextAlign.Center => 1, TextAlign.Right => 2, _ => 0 };
 
     static PdfArray Numbers(PdfDocument document, IEnumerable<PdfPoint> points) =>
         new(document, points.SelectMany(point => new PdfItem[] { new PdfReal(point.X), new PdfReal(point.Y) }).ToArray());

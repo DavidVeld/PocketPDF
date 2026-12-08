@@ -39,7 +39,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   line it up by clicking two grid crossings on it and the same two on the drawing. Ctrl+V pastes a copied image or
   PDF file the same way. It saves in the PDF, so other viewers show it too.
 - **Match properties**: select a markup, then click others to give them its style: line to line (colour, weight, line
-  style, line end), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border).
+  style, line end), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border; a callout's text takes the font, size and alignment).
 - **CAD tools** (once the sheet has a scale): line (or polyline), rectangle, circle, offset, trim,
   hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
@@ -241,7 +241,7 @@ its tool's.
 | Group | Pickers |
 | --- | --- |
 | Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
-| Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
+| Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right, and under those top, middle or bottom (text, tags and callouts; in a box made wider or taller than its text, the lines line up in the box) |
 | Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back), hatch scale (×1 as the pattern goes, ×2 lines twice as far apart, ×0.5 half; type your own) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at

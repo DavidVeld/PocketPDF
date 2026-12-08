@@ -145,6 +145,8 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
     public double? BoxHeight { get; set; }
     /// <summary>How its lines line up: on their left ends, their right ends or their middles.</summary>
     public TextAlign Align { get; set; }
+    /// <summary>Where its lines sit in a box dragged taller than them: at the top, in the middle or at the bottom.</summary>
+    public TextVerticalAlign VerticalAlign { get; set; }
     /// <summary>A border round the box, padded off the text.</summary>
     public bool HasBorder { get; set; }
 
@@ -163,6 +165,8 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
 }
 
 public enum TextAlign { Left, Right, Center }
+
+public enum TextVerticalAlign { Top, Middle, Bottom }
 
 /// <summary>How a leader or line ends: a filled arrow head, a filled dot, plainly, or an oblique drafting tick.</summary>
 public enum LineEnding { Arrow, Dot, None, Tick }
@@ -326,6 +330,10 @@ public sealed class CloudMarkup : Markup, IFillable, ILeadered
     public double? LeaderWidth { get; set; }
     /// <summary>The tag box's width when set wider than its text (Align text box widths, or its resize grip), in points; null to fit the text.</summary>
     public double? TagWidth { get; set; }
+    /// <summary>How the tag's lines line up, as a text's: in its set width, else on the widest line.</summary>
+    public TextAlign Align { get; set; }
+    /// <summary>Where the tag's lines sit in a box dragged taller than them, as a text's.</summary>
+    public TextVerticalAlign VerticalAlign { get; set; }
     /// <summary>The tag box's height when dragged taller than its text, in points; null to fit the text.</summary>
     public double? TagHeight { get; set; }
     /// <summary>The tag's further leaders, from its box's points to wherever they point, as a text's; the leader to the area is not among them.</summary>

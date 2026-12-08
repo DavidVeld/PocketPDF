@@ -303,6 +303,7 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>Font of new text, callouts, tags and measurements, or null for the default.</summary>
     public string? CurrentFont { get; set; }
     public TextAlign CurrentTextAlign { get; set; }
+    public TextVerticalAlign CurrentTextVerticalAlign { get; set; }
     /// <summary>The meaning given to new markups by the tool template in use; null for a plain tool.</summary>
     public string? CurrentSubject { get; set; }
 
@@ -441,7 +442,24 @@ public sealed partial class MarkupCanvas : Canvas
     public void ApplyTextAlign(TextAlign align)
     {
         CurrentTextAlign = align;
-        ChangeSelected(markup => markup is TextMarkup text && text.Align != align && Do(() => text.Align = align));
+        ChangeSelected(markup => markup switch
+        {
+            TextMarkup text => text.Align != align && Do(() => text.Align = align),
+            CloudMarkup { TextPosition: not null } callout => callout.Align != align && Do(() => callout.Align = align),
+            _ => false,
+        });
+    }
+
+    /// <summary>Sets where new text sits up and down in its box, and changes the selected text and callouts.</summary>
+    public void ApplyTextVerticalAlign(TextVerticalAlign align)
+    {
+        CurrentTextVerticalAlign = align;
+        ChangeSelected(markup => markup switch
+        {
+            TextMarkup text => text.VerticalAlign != align && Do(() => text.VerticalAlign = align),
+            CloudMarkup { TextPosition: not null } callout => callout.VerticalAlign != align && Do(() => callout.VerticalAlign = align),
+            _ => false,
+        });
     }
 
     /// <summary>
@@ -982,6 +1000,8 @@ public sealed partial class MarkupCanvas : Canvas
                 area.FontSize = CurrentFontSize;
                 area.Ending = LeaderEnding;
                 area.Font = CurrentFont;
+                area.Align = CurrentTextAlign;
+                area.VerticalAlign = CurrentTextVerticalAlign;
                 OpenTextEditor(clickPosition, area.FontSize, CurrentColor, area.Font, "", text =>
                 {
                     if (text.Length == 0 && area.Style == AreaLineStyle.None) return; // nothing would show
@@ -1137,7 +1157,7 @@ public sealed partial class MarkupCanvas : Canvas
             // shortcut: the box wraps the text as line breaks, so lines wrapped before stay broken where they were when edited; store the text unwrapped to reflow it.
             var label = new TextMarkup
             {
-                TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont, Align = CurrentTextAlign,
+                TextPosition = textPosition, FontSize = textFontSize, Color = CurrentColor, LineWidth = CurrentLineWidth, Font = CurrentFont, Align = CurrentTextAlign, VerticalAlign = CurrentTextVerticalAlign,
                 BoxWidth = wrapWidth, BoxHeight = wrapWidth != null ? box.Height : null,
             };
             OpenTextEditor(topLeft, textFontSize, label.Color, label.Font, "", AddIfNotEmpty(text =>
@@ -2612,14 +2632,15 @@ public sealed partial class MarkupCanvas : Canvas
         TextBlock.SetLineHeight(_textEditor, fontSize * TextLayout.LineHeightPerFontSize); // lines as far apart as the label's
         TextBlock.SetLineStackingStrategy(_textEditor, LineStackingStrategy.BlockLineHeight);
         if (wrapWidth is { } width) _textEditor.Width = width + 2 * TextBoxTextMargin; // wraps where the added text will
-        if (preview is TextMarkup { Align: not TextAlign.Left } aligned) // the caret where the centred or right-aligned letters go
-            _textEditor.TextAlignment = aligned.Align == TextAlign.Center ? TextAlignment.Center : TextAlignment.Right;
+        if (preview != null && StyleMatch.AlignOf(preview) is { } align and not TextAlign.Left) // the caret where the centred or right-aligned letters go
+            _textEditor.TextAlignment = align == TextAlign.Center ? TextAlignment.Center : TextAlignment.Right;
         if (preview != null)
         {
             void ShowText()
             {
                 string text = _textEditor!.Text.Replace("\r\n", "\n");
                 KeepKneeSquared(preview, () => SetText(preview, wrapWidth is { } wrap ? TextLayout.Wrap(text, fontSize, wrap, font) : text)); // as it will be when done
+                SetTop(_textEditor, position.Y + TextDrop(preview)); // the caret on the lines, lower in the box as they sit lower
                 RedrawOverlay();
             }
             ShowText();
@@ -2628,7 +2649,7 @@ public sealed partial class MarkupCanvas : Canvas
         _textEditor.PreviewKeyDown += OnTextEditorKeyDown;
         _textEditor.LostKeyboardFocus += (_, _) => CommitTextEditor();
         SetLeft(_textEditor, position.X - TextBoxTextMargin);
-        SetTop(_textEditor, position.Y);
+        SetTop(_textEditor, position.Y + (preview == null ? 0 : TextDrop(preview)));
         SetZIndex(_textEditor, 1); // markups are redrawn after it, but must not cover it
         Children.Add(_textEditor);
         Dispatcher.BeginInvoke(() =>
@@ -2655,6 +2676,14 @@ public sealed partial class MarkupCanvas : Canvas
         template.Seal();
         return template;
     }
+
+    /// <summary>How far below the top of its box a text's or callout's lines start (see <see cref="LabelGeometry.TextDrop(TextMarkup, PageGeometry)"/>).</summary>
+    double TextDrop(Markup markup) => markup switch
+    {
+        TextMarkup text => LabelGeometry.TextDrop(text, _page!),
+        CloudMarkup { TextPosition: not null } cloud => LabelGeometry.TextDrop(cloud, _page!),
+        _ => 0,
+    };
 
     static void SetText(Markup markup, string text)
     {
@@ -2970,7 +2999,8 @@ public sealed partial class MarkupCanvas : Canvas
                 var frame = LabelGeometry.Frame(text, _page!);
                 foreach (var leader in LabelGeometry.Leaders(text, _page!))
                     foreach (var shape in CreateLeader(leader[0], leader[^1], text.Ending, brush, text.LineWidth, leader.Length == 3 ? leader[1] : null)) yield return shape;
-                yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame, LabelGeometry.AlignWidth(text, _page!));
+                yield return CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame, LabelGeometry.AlignWidth(text, _page!),
+                    LabelGeometry.TextDrop(text, _page!));
                 break;
 
             case CloudMarkup cloud:
@@ -2981,7 +3011,8 @@ public sealed partial class MarkupCanvas : Canvas
                     var tagTopLeft = _page!.ToView(tagPosition);
                     foreach (var tagLeader in LabelGeometry.CloudLeaders(cloud, _page!, vertices))
                         foreach (var shape in CreateLeader(tagLeader[0], tagLeader[^1], cloud.Ending, brush, cloud.LeaderWidth ?? cloud.LineWidth, tagLeader.Length == 3 ? tagLeader[1] : null)) yield return shape;
-                    yield return CreateLabel(cloud.Text, cloud.FontSize, tagTopLeft, brush, hasBorder: false, cloud.LineWidth, cloud.Font);
+                    yield return CreateLabel(cloud.Text, cloud.FontSize, tagTopLeft, brush, hasBorder: false, cloud.LineWidth, cloud.Font, cloud.Align,
+                        LabelGeometry.TagBox(cloud, _page!), LabelGeometry.AlignWidth(cloud, _page!), LabelGeometry.TextDrop(cloud, _page!));
                 }
                 break;
 
@@ -3315,10 +3346,11 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>A label: its text in a box that fits it, or in <paramref name="frame"/> if given (the text stays at its top left).</summary>
     static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left, ViewRect? frame = null,
-        double? alignWidth = null)
+        double? alignWidth = null, double drop = 0)
     {
         var box = frame ?? LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
         var content = LabelText(text, fontSize, brush, font, align, alignWidth);
+        content.Margin = new Thickness(0, drop, 0, 0); // lower in a taller box, for middle or bottom alignment
         content.HorizontalAlignment = HorizontalAlignment.Left; // lines up on its widest line (or in a dragged box), as in the file, not on a wider box
         if (alignWidth is { } width && content is TextBlock) content.Width = width;
         content.VerticalAlignment = VerticalAlignment.Top;

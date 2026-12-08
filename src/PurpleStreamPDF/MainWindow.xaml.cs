@@ -1209,6 +1209,9 @@ public partial class MainWindow : Window
     void OnTextAlignChecked(object sender, RoutedEventArgs e) =>
         MarkupLayer?.ApplyTextAlign(Enum.Parse<TextAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
 
+    void OnTextVerticalAlignChecked(object sender, RoutedEventArgs e) =>
+        MarkupLayer?.ApplyTextVerticalAlign(Enum.Parse<TextVerticalAlign>((string)((FrameworkElement)sender).Tag)); // null while the window loads
+
     /// <summary>A Move, Copy, Rotate or Mirror started with nothing selected: it waits for a selection, and Enter starts it on that.</summary>
     TransformCommand? _transformAfterSelect;
 
@@ -2788,7 +2791,9 @@ public partial class MainWindow : Window
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;
         if (ending is { } end) SelectByTag(LineEndPicker, tag => tag == end.ToString());
         if (markup is LineMarkup { StartEnding: var tail }) SelectByTag(LineStartPicker, tag => tag == tail.ToString());
-        if (markup is TextMarkup label) (label.Align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
+        if (StyleMatch.AlignOf(markup) is { } align) (align switch { TextAlign.Right => AlignRightButton, TextAlign.Center => AlignCenterButton, _ => AlignLeftButton }).IsChecked = true;
+        if (StyleMatch.VerticalAlignOf(markup) is { } verticalAlign)
+            (verticalAlign switch { TextVerticalAlign.Bottom => AlignBottomButton, TextVerticalAlign.Middle => AlignMiddleButton, _ => AlignTopButton }).IsChecked = true;
     }
 
     /// <summary>

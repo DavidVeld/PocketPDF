@@ -50,8 +50,19 @@ public static class StyleMatch
                 case TextMarkup text: text.FontSize = size; break;
                 case CloudMarkup { TextPosition: not null } callout: callout.FontSize = size; break;
             }
-        if (source is TextMarkup sourceText && target is TextMarkup targetText)
-            (targetText.Align, targetText.HasBorder) = (sourceText.Align, sourceText.HasBorder);
+        if (AlignOf(source) is { } align)
+            switch (target)
+            {
+                case TextMarkup text: text.Align = align; break;
+                case CloudMarkup { TextPosition: not null } callout: callout.Align = align; break;
+            }
+        if (VerticalAlignOf(source) is { } verticalAlign)
+            switch (target)
+            {
+                case TextMarkup text: text.VerticalAlign = verticalAlign; break;
+                case CloudMarkup { TextPosition: not null } callout: callout.VerticalAlign = verticalAlign; break;
+            }
+        if (source is TextMarkup sourceText && target is TextMarkup targetText) targetText.HasBorder = sourceText.HasBorder;
         return target.Fingerprint() != before;
     }
 
@@ -73,6 +84,22 @@ public static class StyleMatch
     static LineEnding? EndingOf(Markup markup) => markup switch
     {
         TextMarkup { Leaders.Count: > 0 } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } callout => callout.Ending, _ => null,
+    };
+
+    /// <summary>How a text's or callout's lines line up; null for markups without text lines.</summary>
+    public static TextAlign? AlignOf(Markup markup) => markup switch
+    {
+        TextMarkup text => text.Align,
+        CloudMarkup { TextPosition: not null } callout => callout.Align,
+        _ => null,
+    };
+
+    /// <summary>Where a text's or callout's lines sit in its box, up and down; null for markups without text lines.</summary>
+    public static TextVerticalAlign? VerticalAlignOf(Markup markup) => markup switch
+    {
+        TextMarkup text => text.VerticalAlign,
+        CloudMarkup { TextPosition: not null } callout => callout.VerticalAlign,
+        _ => null,
     };
 
     static bool TakesFont(Markup markup) => markup is TextMarkup or MeasureMarkup or CloudMarkup { TextPosition: not null };

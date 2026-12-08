@@ -32,6 +32,22 @@ public static class LabelGeometry
     public static double? AlignWidth(TextMarkup text, PageGeometry page) =>
         text.BoxWidth == null ? null : Frame(text, page).Width - 2 * TextInset(text.HasBorder, text.LineWidth);
 
+    /// <summary>
+    /// How far below the top of a text's box, inside its padding, its lines start: nothing when top-aligned or when the box
+    /// fits the text; half the room to spare when in the middle; all of it at the bottom.
+    /// </summary>
+    public static double TextDrop(TextMarkup text, PageGeometry page) =>
+        Drop(Frame(text, page).Height - 2 * TextInset(text.HasBorder, text.LineWidth), text.Text, text.FontSize, text.Font, text.VerticalAlign);
+
+    /// <summary>How far below the top of a callout's box its lines start, as <see cref="TextDrop(TextMarkup, PageGeometry)"/>.</summary>
+    public static double TextDrop(CloudMarkup cloud, PageGeometry page) => Drop(TagBox(cloud, page).Height, cloud.Text, cloud.FontSize, cloud.Font, cloud.VerticalAlign);
+
+    static double Drop(double room, string text, double fontSize, string? font, TextVerticalAlign align) =>
+        Math.Max(0, room - TextLayout.Measure(text, fontSize, font).Height) * align switch { TextVerticalAlign.Middle => 0.5, TextVerticalAlign.Bottom => 1, _ => 0 };
+
+    /// <summary>The width a callout's lines are centred or right-aligned in: its box's, when set; null when it fits the text.</summary>
+    public static double? AlignWidth(CloudMarkup cloud, PageGeometry page) => cloud.TagWidth == null ? null : TagBox(cloud, page).Width;
+
     /// <summary>The eight points a leader can start at: the corners and side middles, clockwise from the top left.</summary>
     public static ViewPoint[] BoxPoints(ViewRect box)
     {
