@@ -289,7 +289,9 @@ public partial class MainWindow
         CadInputSecond.Text = both ? FormatMm(_settings.SymbolDepths.GetValueOrDefault(key, drawing.Depth!.Value)) : "";
         CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
         _symbolSizeApplied = SymbolSizeTyped;
-        MeasureStatus.Text = "Type a size, then press Enter or move the mouse: the symbol is redrawn at it";
+        MeasureStatus.Text = both
+            ? "Type a size, then Enter or Space for the depth, then again (or move the mouse a second): the symbol is redrawn at them. Then Space or R turns it"
+            : "Type a size, then Enter, Space or move the mouse a second: the symbol is redrawn at it. Then Space or R turns it";
     }
 
     static string Capitalized(string word) => char.ToUpperInvariant(word[0]) + word[1..];

@@ -40,7 +40,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   PDF file the same way. It saves in the PDF, so other viewers show it too.
 - **Match properties**: select a markup, then click others to give them its style: line to line (colour, weight, line
   style, line end), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border).
-- **CAD tools** (experimental, once the sheet has a scale): line (or polyline), rectangle, circle, offset, trim,
+- **CAD tools** (once the sheet has a scale): line (or polyline), rectangle, circle, offset, trim,
   hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
@@ -97,7 +97,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     to the standard hex bolt, nut and washer tables. *Bolt side* shows a bolt from the side, through a joint: washer and head
     above the joint's face (its insertion point, on the axis), the shank, then a washer, nut and three threads past it, the
     head and nut seen across their corners. While it follows the cursor, its length is the gap between its two washers (the joint it clamps), typed in
-    the Length box in the status bar (100 to start with, remembered): Enter, or moving the mouse, redraws it. *Bolt top* shows the head from
+    the Length box in the status bar (100 to start with, remembered): Enter, Space, or moving the mouse for a second
+    redraws it, and then Space or R turns it again. *Bolt top* shows the head from
     above with its chamfer circle and washer, placed with centre lines and no hatch.
   - *Screws*: also in Fixings, seen from the side with their thread drawn to the point, each with a length typed in the
     status bar while placing, like the bolts. *Screw*: general screws ø3.5 to ø12, a flat head 2d across, threaded from under the head
@@ -213,14 +214,16 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Place PDF or image | | Puts a PDF page or an image on the page (Tools menu, or Ctrl+V a copied image or PDF file). A bar above the drawing sets its opacity, colour, clip and alignment; drag its edge to move it, a corner to resize it. In the Tools menu only. |
 | Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too. The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. The file changes when you save. In the Tools menu only. |
 
-**CAD tools** (experimental, on once the sheet has a scale). Type sizes in real millimetres in the status bar.
+**CAD tools** (on once the sheet has a scale). Type sizes in real millimetres in the status bar. Enter or Space takes
+a size; with a second box (a rectangle's length, a symbol's depth) it goes on to that first, as moving the mouse for a
+second also does. A line's or rectangle's size can be negative: it goes the other way from the cursor.
 Or click the picker beside a size box and click two points on the sheet: what is being drawn or placed waits, the
 line between the points goes in the box as its length, and the command carries on (Enter or a click uses it). Esc drops the pick.
 
 | Tool | What it does |
 | --- | --- |
-| Line | Clicks, or typed lengths towards the cursor. With **Polyline** ticked in the status bar (the default) it carries on from point to point: Esc ends it at the last point (open, and the line tool stays on for the next one; Esc again leaves it), Enter, Space or a click on the first point closes it. With **Fill** ticked a closed polyline is filled in the fill colour, type and opacity picked (the line colour while No fill is picked); one ended with Esc stays open, without a fill. Polyline unticked: two points make a line. |
-| Rectangle | Two corners, or a typed width and length. |
+| Line | Clicks, or typed lengths towards the cursor (a negative one away from it). With **Polyline** ticked in the status bar (the default) it carries on from point to point: Esc ends it at the last point (open, and the line tool stays on for the next one; Esc again leaves it), Enter, Space or a click on the first point closes it. With **Fill** ticked a closed polyline is filled in the fill colour, type and opacity picked (the line colour while No fill is picked); one ended with Esc stays open, without a fill. Polyline unticked: two points make a line. |
+| Rectangle | Two corners, or a typed width and length (negative: the other way). |
 | Circle | The centre, then a point on it, or a typed diameter or radius. |
 | Offset | Copies a CAD line or circle, or a line of the drawing itself (a dashed gridline whole), to one side at the typed distance. |
 | Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Trim and offset show a small square pick cursor. |

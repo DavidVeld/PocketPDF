@@ -1917,7 +1917,7 @@ public sealed partial class MarkupCanvas : Canvas
         return angle < OrthoLeanDegrees ? new(point.X, origin.Y) : angle > 90 - OrthoLeanDegrees ? new(origin.X, point.Y) : point;
     }
 
-    /// <summary>Where the next CAD line point lands: <paramref name="toward"/>, or the typed length from <paramref name="from"/> in its direction.</summary>
+    /// <summary>Where the next CAD line point lands: <paramref name="toward"/>, or the typed length from <paramref name="from"/> in its direction (a negative one the opposite way).</summary>
     ViewPoint NextCadLinePoint(ViewPoint from, ViewPoint toward, double? lengthMm)
     {
         if (lengthMm is not { } mm) return toward;
@@ -1927,10 +1927,13 @@ public sealed partial class MarkupCanvas : Canvas
         return new(from.X + dx * scale, from.Y + dy * scale);
     }
 
-    /// <summary>A CAD rectangle's corner opposite <paramref name="corner"/>: the typed width and height on the cursor's side, or the cursor's.</summary>
+    /// <summary>
+    /// A CAD rectangle's corner opposite <paramref name="corner"/>: the typed width and height on the cursor's side (a
+    /// negative one on the other side), or the cursor's.
+    /// </summary>
     ViewPoint OppositeCorner(ViewPoint corner, ViewPoint toward) => new(
-        _typedFirstMm is { } width ? corner.X + Math.CopySign(width / MmPerPoint, toward.X - corner.X) : toward.X,
-        _typedSecondMm is { } height ? corner.Y + Math.CopySign(height / MmPerPoint, toward.Y - corner.Y) : toward.Y);
+        _typedFirstMm is { } width ? corner.X + Math.CopySign(width / MmPerPoint, toward.X - corner.X) * (width < 0 ? -1 : 1) : toward.X,
+        _typedSecondMm is { } height ? corner.Y + Math.CopySign(height / MmPerPoint, toward.Y - corner.Y) * (height < 0 ? -1 : 1) : toward.Y);
 
     ViewPoint SnappedToDrawing(ViewPoint point, ViewPoint? from)
     {

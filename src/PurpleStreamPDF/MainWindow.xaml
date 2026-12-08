@@ -361,7 +361,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE710;" /></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="_CAD tools" ToolTip="Experimental. On once the sheet has a scale (Tools ▸ Calibrate, or the scale in the status bar)">
+            <MenuItem Header="_CAD tools" ToolTip="On once the sheet has a scale (Tools ▸ Calibrate, or the scale in the status bar)">
                 <MenuItem Header="_Line" Tag="CadLineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=CadLineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=CadLineTool}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadLine}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadLineEnds}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
@@ -980,12 +980,12 @@
                         ToolTip="Place a PDF page or an image on this page, such as the architect's plan over the structure: see-through, in one colour if you like, clipped, and lined up on two points. Ctrl+V pastes a copied image or PDF file the same way">
                     <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8B9;" />
                 </Button>
-                <!-- Experimental CAD tools: on once the sheet has a scale, as they take real lengths. Set apart with a heading. -->
+                <!-- CAD tools: on once the sheet has a scale, as they take real lengths. Set apart with a heading. -->
                 <Border Height="2" Margin="0,10,0,4" Background="{DynamicResource AccentFillColorDefaultBrush}" />
                 <TextBlock Text="CAD" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,4"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="Experimental CAD tools: on once the sheet has a scale" />
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="CAD tools: on once the sheet has a scale" />
                 <RadioButton x:Name="CadLineTool" Tag="CadLine" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD line (experimental): click its points, or type a length and press Enter (it goes towards the cursor). With Polyline ticked in the status bar it carries on: Esc ends it at the last point, Enter or Space closes it (and fills it, with Fill ticked). Unticked, two points make a line. Ctrl: horizontal or vertical (like F8). Needs the sheet's scale">
+                             ToolTip="CAD line: click its points, or type a length and press Enter (it goes towards the cursor). With Polyline ticked in the status bar it carries on: Esc ends it at the last point, Enter or Space closes it (and fills it, with Fill ticked). Unticked, two points make a line. Ctrl: horizontal or vertical (like F8). Needs the sheet's scale">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadLine}" />
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadLineEnds}" />
@@ -993,50 +993,50 @@
                 </RadioButton>
                 <!-- Hidden for now: the line tool draws polylines with its Polyline box ticked. -->
                 <RadioButton x:Name="CadPolylineTool" Tag="CadPolyline" Visibility="Collapsed" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD polyline (experimental): click its points, or type each length and press Enter; double-click, Enter or right-click ends it, a click on the first point closes it. Ctrl: horizontal or vertical. Esc cancels">
+                             ToolTip="CAD polyline: click its points, or type each length and press Enter; double-click, Enter or right-click ends it, a click on the first point closes it. Ctrl: horizontal or vertical. Esc cancels">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadPolyline}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadRectangleTool" Tag="CadRectangle" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD rectangle (experimental): click one corner, then the opposite corner. Or after the first corner, type its width and length in the status bar (Enter between them); it goes towards the cursor">
+                             ToolTip="CAD rectangle: click one corner, then the opposite corner. Or after the first corner, type its width and length in the status bar (Enter between them); it goes towards the cursor">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadRectangle}" />
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadRectangleCorners}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadCircleTool" Tag="CadCircle" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD circle (experimental): click the centre, then a point on the circle, or type its diameter or radius in the status bar and press Enter">
+                             ToolTip="CAD circle: click the centre, then a point on the circle, or type its diameter or radius in the status bar and press Enter">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadCircle}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadOffsetTool" Tag="CadOffset" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD offset (experimental): click a CAD line or circle, then the side to copy it to, at the distance in the status bar (type a new one there and press Enter). Repeat for more copies">
+                             ToolTip="CAD offset: click a CAD line or circle, then the side to copy it to, at the distance in the status bar (type a new one there and press Enter). Repeat for more copies">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadOffset}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadTrimTool" Tag="CadTrim" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD trim (experimental): click the piece of a CAD line or circle to cut away, up to the lines crossing it, or for a polyline or rectangle up to its own corners and where it crosses itself (a line nothing crosses is deleted), or drag a window from empty space: every line its edge crosses is trimmed there. Shift turns it into extend: a clicked line end (or each line the window crosses) runs on to the next line, or to the page edge">
+                             ToolTip="CAD trim: click the piece of a CAD line or circle to cut away, up to the lines crossing it, or for a polyline or rectangle up to its own corners and where it crosses itself (a line nothing crosses is deleted), or drag a window from empty space: every line its edge crosses is trimmed there. Shift turns it into extend: a clicked line end (or each line the window crosses) runs on to the next line, or to the page edge">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadTrim}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadHatchTool" Tag="CadHatch" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD hatch (experimental): click inside a region closed off by CAD lines or circles to fill it, as hatch, crosshatch or solid (picked at the top) in the colour picked">
+                             ToolTip="CAD hatch: click inside a region closed off by CAD lines or circles to fill it, as hatch, crosshatch or solid (picked at the top) in the colour picked">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadHatch}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadDimensionTool" Tag="CadDimension" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD dimension (experimental): click two points (they snap to the drawing, CAD lines and markups), then where the dimension line goes. Double-click a dimension with the Select tool to type a new length: the shape it ends on stretches or moves to fit">
+                             ToolTip="CAD dimension: click two points (they snap to the drawing, CAD lines and markups), then where the dimension line goes. Double-click a dimension with the Select tool to type a new length: the shape it ends on stretches or moves to fit">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadDimension}" />
                     </Grid>
                 </RadioButton>
                 <Button x:Name="CadJoinButton" Click="OnCadJoin" IsEnabled="False"
-                        ToolTip="Join CAD lines (experimental): select the lines with the Select tool, then click this. They become one polyline with clean corners, closed if they go all round">
+                        ToolTip="Join CAD lines: select the lines with the Select tool, then click this. They become one polyline with clean corners, closed if they go all round">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadJoin}" />
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadJoinCorners}" />

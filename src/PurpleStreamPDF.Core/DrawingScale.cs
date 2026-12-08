@@ -51,6 +51,9 @@ public static class DrawingScale
             && value > 0 && MmPerUnit(unit) is { } mmPerUnit ? value * mmPerUnit : null;
     }
 
+    /// <summary>As <see cref="ParseLengthMm"/>, but "-600" is a length too: -600 mm, drawn the other way.</summary>
+    public static double? ParseSignedLengthMm(string text) => text.TrimStart() is ['-', .. var rest] ? -ParseLengthMm(rest) : ParseLengthMm(text);
+
     public static string FormatArea(double squareMm) => $"{(squareMm / 1e6).ToString("#,0.00", CultureInfo.CurrentCulture)} m²";
 
     /// <summary>

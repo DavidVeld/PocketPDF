@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     List<Point>? _alignPoints; // points clicked so far while aligning (two on the old revision, then two on the new), otherwise null
     int _renderVersion;
     Point? _panPreviousPosition;
+    /// <summary>A size typed in the status bar and the mouse moving on the sheet: a second of that takes the size, as Enter does.</summary>
+    readonly DispatcherTimer _acceptTypedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer _rerenderTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     // Once scrolling or zooming stops, the part in view is drawn sharp (see RenderSharpPatch).
     readonly DispatcherTimer _sharpenTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -100,11 +102,16 @@ public partial class MainWindow : Window
             Focus();
             _offsetBeforeTyping = null; // a click uses the distance typed: it stays
         };
-        // A symbol's size typed, then the mouse moved on the sheet: as good as Enter.
+        // A size typed, then the mouse moved on the sheet for a second: as good as Enter.
         MarkupLayer.PreviewMouseMove += (_, _) =>
         {
-            if (_sizingSymbol == null || !CadInputBar.IsKeyboardFocusWithin || MarkupLayer.IsPickingLength || SymbolSizeTyped == _symbolSizeApplied) return;
-            if (ApplySymbolSize()) Focus();
+            if (CadInputBar.IsKeyboardFocusWithin && !MarkupLayer.IsPickingLength && Keyboard.FocusedElement is TextBox { Tag: null } && !_acceptTypedTimer.IsEnabled)
+                _acceptTypedTimer.Start();
+        };
+        _acceptTypedTimer.Tick += (_, _) =>
+        {
+            _acceptTypedTimer.Stop();
+            if (CadInputBar.IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox box && box.Tag == null) AcceptCadInput(box, Key.Enter, byMouse: true);
         };
         MarkupLayer.PlacingEnded += () =>
         {
@@ -926,7 +933,7 @@ public partial class MainWindow : Window
         UpdateCadTools();
     }
 
-    // ---- CAD tools (experimental) -------------------------------------------------------------
+    // ---- CAD tools -------------------------------------------------------------
 
     /// <summary>Shows the size boxes in the status bar that fit the CAD tool: a length, width × length, a circle's size, or the offset.</summary>
     void ShowCadInput(MarkupTool tool)
@@ -950,10 +957,10 @@ public partial class MainWindow : Window
         MeasureStatus.Text = tool switch
         {
             MarkupTool.CadLine when MarkupLayer.CadChain =>
-                $"Polyline: click its points, or type a length, then click or Enter. Shift: 0, 30, 45, 60, 90°…. Esc ends it at the last point; Enter or Space closes it{(MarkupLayer.CadChainFill ? " and fills it" : "")}",
-            MarkupTool.CadLine => "Line: click the start, then the end. Or type a length, then click or Enter: it goes towards the cursor. Shift: 0, 30, 45, 60, 90°…",
+                $"Polyline: click its points, or type a length (minus: the other way), then click, Enter or Space. Shift: 0, 30, 45, 60, 90°…. Esc ends it at the last point; Enter or Space closes it{(MarkupLayer.CadChainFill ? " and fills it" : "")}",
+            MarkupTool.CadLine => "Line: click the start, then the end. Or type a length, then click, Enter or Space: it goes towards the cursor (minus: away from it). Shift: 0, 30, 45, 60, 90°…",
             MarkupTool.CadPolyline => "Polyline: click its points, or type a length, then click or Enter. Shift: 0, 30, 45, 60, 90°…. Double-click or Enter ends it",
-            MarkupTool.CadRectangle => "Rectangle: click a corner, then the opposite one. Or type the width, Enter or Tab, the height, then click or Enter: it goes towards the cursor. Shift: whole mm (to 1:20) or tens",
+            MarkupTool.CadRectangle => "Rectangle: click a corner, then the opposite one. Or type the width, Enter, Space or Tab (or move the mouse a second), the height, then click or Enter: it goes towards the cursor (minus: away from it). Shift: whole mm (to 1:20) or tens",
             MarkupTool.CadCircle => $"Circle: click the centre, then a point on it, {typing}",
             MarkupTool.CadOffset => OffsetHint(),
             MarkupTool.CadTrim => "Trim: click the piece to cut away, or drag a window across lines to trim them all where its edge crosses. Shift: extend instead, to the next line or the page edge",
@@ -998,7 +1005,9 @@ public partial class MainWindow : Window
     void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
     {
         if (CadInputBar.Visibility != Visibility.Visible || Keyboard.FocusedElement is TextBox) return;
-        if (e.Text is not [var typed] || !(char.IsDigit(typed) || typed is '.' or ',' || (typed == '-' && MarkupLayer.Transforming == TransformCommand.Rotate))) return;
+        bool signed = MarkupLayer.Transforming == TransformCommand.Rotate
+            || MarkupLayer.Transforming == null && MarkupLayer.Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle; // -600: the other way
+        if (e.Text is not [var typed] || !(char.IsDigit(typed) || typed is '.' or ',' || (typed == '-' && signed))) return;
         CadInputFirst.Focus();
         CadInputFirst.Text = e.Text;
         CadInputFirst.Tag = null;
@@ -1019,6 +1028,12 @@ public partial class MainWindow : Window
 
     void OnCadInputPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None) // as Enter; a unit goes on without a space ("10cm")
+        {
+            AcceptCadInput((TextBox)sender, Key.Space);
+            e.Handled = true;
+            return;
+        }
         if (e.Key is Key.Left or Key.Right or Key.Home or Key.End or Key.Back or Key.Delete) ((TextBox)sender).Tag = null;
     }
 
@@ -1029,6 +1044,7 @@ public partial class MainWindow : Window
     void OnCadInputTextChanged(object sender, TextChangedEventArgs e)
     {
         if (sender is not TextBox { IsKeyboardFocused: true } box) return;
+        _acceptTypedTimer.Stop(); // still typing: a second of moving counts from the next move
         if (MarkupLayer.Transforming is { } command)
         {
             MarkupLayer.TypedTransform = command == TransformCommand.Rotate ? ParseDegrees(box.Text) : DrawingScale.ParseLengthMm(box.Text);
@@ -1043,7 +1059,7 @@ public partial class MainWindow : Window
             return;
         }
         if (MarkupLayer.Tool is not (MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle)) return;
-        var typed = DrawingScale.ParseLengthMm(box.Text);
+        var typed = DrawingScale.ParseSignedLengthMm(box.Text);
         if (box == CadInputFirst) MarkupLayer.TypedFirstMm = typed;
         else MarkupLayer.TypedSecondMm = typed;
     }
@@ -1081,24 +1097,45 @@ public partial class MainWindow : Window
         });
     }
 
-    /// <summary>Enter applies the typed size (in a rectangle's width, Enter or Tab moves on to an empty height first); Esc drops it.</summary>
     void OnCadInputKeyDown(object sender, KeyEventArgs e)
     {
-        if (_sizingSymbol is { } sizing && e.Key is Key.Escape or Key.Enter)
+        if (AcceptCadInput((TextBox)sender, e.Key)) e.Handled = true;
+    }
+
+    /// <summary>
+    /// Enter or Space (or a second of moving the mouse, <paramref name="byMouse"/>) takes the typed size: with a second box
+    /// to fill (a rectangle's height, a symbol's depth) it moves on to that first, Tab too. Esc drops it. True if the key was used.
+    /// </summary>
+    bool AcceptCadInput(TextBox sender, Key key, bool byMouse = false)
+    {
+        _acceptTypedTimer.Stop();
+        var tool = MarkupLayer.Tool;
+        bool accept = key is Key.Enter or Key.Space;
+        if (sender == CadInputFirst && (accept || key == Key.Tab) && CadInputSecond.Visibility == Visibility.Visible
+            && MarkupLayer.Transforming == null && (_sizingSymbol != null || tool == MarkupTool.CadRectangle))
         {
-            e.Handled = true;
-            if (e.Key == Key.Enter && !ApplySymbolSize())
+            if (_sizingSymbol != null && SymbolSizeTyped != _symbolSizeApplied) ApplySymbolSize(); // redrawn at the length so far
+            CadInputSecond.Focus();
+            if (_sizingSymbol == null) CadInputSecond.Text = ""; // a rectangle's height follows the cursor until one is typed
+            CadInputSecond.SelectAll();
+            CadInputSecond.Tag = true; // the first key typed replaces it
+            return true;
+        }
+        if (_sizingSymbol != null && (accept || key == Key.Escape))
+        {
+            if (accept && SymbolSizeTyped != _symbolSizeApplied && !ApplySymbolSize())
             {
                 MeasureStatus.Text = "Type a size, for example 100, 10 cm or 0.1 m";
-                return;
+                return true;
             }
-            Focus();
-            if (e.Key == Key.Escape) EscapeCommand(); // the typed size and the placing both dropped
-            return;
+            Focus(); // out of the box: Space and R turn the symbol again
+            if (key == Key.Escape) EscapeCommand(); // the typed size and the placing both dropped
+            return true;
         }
-        if (e.Key == Key.Escape)
+        if (byMouse) return false; // a line, circle, offset or move takes the typed size at once: the click places it
+        if (key == Key.Escape)
         {
-            if (MarkupLayer.Tool == MarkupTool.CadOffset)
+            if (tool == MarkupTool.CadOffset)
             {
                 if (_offsetBeforeTyping is { } before) MarkupLayer.OffsetDistanceMm = before;
                 ShowCadInput(MarkupTool.CadOffset); // the distance as it was
@@ -1107,44 +1144,34 @@ public partial class MainWindow : Window
             MarkupLayer.TypedTransform = null;
             Focus();
             EscapeCommand(); // Esc ends the command, typing or not
-            e.Handled = true;
-            return;
+            return true;
         }
-        if (MarkupLayer.Transforming is { } transform && e.Key == Key.Enter)
+        if (!accept) return false;
+        if (MarkupLayer.Transforming is { } transform)
         {
-            e.Handled = true;
             bool rotate = transform == TransformCommand.Rotate;
             if ((rotate ? ParseDegrees(CadInputFirst.Text) : DrawingScale.ParseLengthMm(CadInputFirst.Text)) is not { } value)
             {
                 MeasureStatus.Text = rotate ? "Type an angle in degrees, for example 90 or 22.5" : "Type a distance, for example 600, 60 cm or 0.6 m";
-                return;
+                return true;
             }
             Focus();
             if (!MarkupLayer.ApplyTypedTransform(value))
                 MeasureStatus.Text = rotate ? "Click the centre and a reference point first, then type the angle" : "Click the base point first, then type the distance";
-            return;
-        }
-        var tool = MarkupLayer.Tool;
-        bool toHeight = sender == CadInputFirst && tool == MarkupTool.CadRectangle;
-        if (e.Key != Key.Enter && !(e.Key == Key.Tab && toHeight)) return;
-        e.Handled = true;
-        if (toHeight) // Enter or Tab
-        {
-            CadInputSecond.Focus();
-            CadInputSecond.Text = ""; // the height follows the cursor until one is typed
-            return;
+            return true;
         }
         if (tool == MarkupTool.CadRectangle) // the width and height typed so far are already with the markup layer
         {
             Focus();
             if (!MarkupLayer.ApplyTypedSize(0)) MeasureStatus.Text = "Click the first corner, then type the size";
-            return;
+            return true;
         }
-        double? first = DrawingScale.ParseLengthMm(CadInputFirst.Text);
+        bool signed = tool is MarkupTool.CadLine or MarkupTool.CadPolyline; // -600: the other way from the cursor
+        double? first = signed ? DrawingScale.ParseSignedLengthMm(CadInputFirst.Text) : DrawingScale.ParseLengthMm(CadInputFirst.Text);
         if (first == null)
         {
             MeasureStatus.Text = "Type a length, for example 600, 60 cm or 0.6 m";
-            return;
+            return true;
         }
         Focus();
         if (tool == MarkupTool.CadOffset)
@@ -1154,6 +1181,7 @@ public partial class MainWindow : Window
         }
         else if (!MarkupLayer.ApplyTypedSize(tool == MarkupTool.CadCircle && CadCircleSizeKind.SelectedIndex == 0 ? first.Value / 2 : first.Value))
             MeasureStatus.Text = "Click the first point, then type the size";
+        return true;
     }
 
     /// <summary>The CAD tools take real lengths, so they're on only once the sheet has a scale.</summary>
@@ -1524,15 +1552,6 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Shift && e.Key == Key.T && SelectTextTool.IsEnabled)
         {
             SelectTextTool.IsChecked = true;
-            e.Handled = true;
-            return;
-        }
-        // A symbol's size typed: Space takes it, as Enter does, and turns the symbol (a unit goes on without a space: "10cm").
-        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Space && _sizingSymbol != null && CadInputBar.IsKeyboardFocusWithin
-            && (SymbolSizeTyped == _symbolSizeApplied || ApplySymbolSize()))
-        {
-            Focus();
-            MarkupLayer.TurnPlacing();
             e.Handled = true;
             return;
         }

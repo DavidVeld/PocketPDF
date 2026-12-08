@@ -203,6 +203,16 @@ public class CadTests
     public void Anything_else_is_not_a_length(string typed) => Assert.Null(DrawingScale.ParseLengthMm(typed));
 
     [Fact]
+    public void A_line_or_box_length_can_be_negative()
+    {
+        Assert.Equal(-600, DrawingScale.ParseSignedLengthMm("-600"));
+        Assert.Equal(-100, DrawingScale.ParseSignedLengthMm(" -10cm"));
+        Assert.Equal(600, DrawingScale.ParseSignedLengthMm("600"));
+        Assert.Null(DrawingScale.ParseSignedLengthMm("-0"));
+        Assert.Null(DrawingScale.ParseSignedLengthMm("--5"));
+    }
+
+    [Fact]
     public void Text_in_a_box_wraps_at_spaces_to_its_width()
     {
         Assert.Equal("one two\nthree\nfour", TextLayout.Wrap("one two three\nfour", 10, TextLayout.LineWidth("one two", 10) + 0.1));
