@@ -562,8 +562,9 @@
                 <ComboBoxItem Content="Black fill" Tag="#000000" />
                 <ComboBoxItem x:Name="CustomFillItem" Content="Custom…" />
             </ComboBox>
-            <ComboBox x:Name="FillOpacityPicker" Width="70" SelectedIndex="0" SelectionChanged="OnFillOpacityChanged" Margin="4,0,0,0"
-                      ToolTip="Fill opacity: how solid fills and hatches are, so the drawing shows through. For new filled shapes, polygons and hatches, and changes the selected ones too. Masks stay solid">
+            <ComboBox x:Name="FillOpacityPicker" Width="84" SelectedIndex="0" SelectionChanged="OnFillOpacityChanged" Margin="4,0,0,0"
+                      IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="OnPointsPickerKey" LostKeyboardFocus="OnPointsPickerLeft"
+                      ToolTip="Fill opacity: how solid fills and hatches are, so the drawing shows through. Pick one, or type your own % and press Enter. For new filled shapes and hatches, and changes the selected ones too. Masks stay solid">
                 <ComboBoxItem Content="100%" Tag="100" />
                 <ComboBoxItem Content="75%" Tag="75" />
                 <ComboBoxItem Content="50%" Tag="50" />

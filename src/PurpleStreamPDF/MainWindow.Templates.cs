@@ -100,6 +100,7 @@ public partial class MainWindow
             if (picker == ColorPicker) picker.SelectedItem = ColorItem(ColorPicker, CustomColorItem, tag);
             else if (picker == FillPicker && tag != "None") picker.SelectedItem = ColorItem(FillPicker, CustomFillItem, tag);
             else if (picker == LineWidthPicker || picker == FontSizePicker) SelectPoints(picker, double.Parse(tag, System.Globalization.CultureInfo.InvariantCulture));
+            else if (picker == FillOpacityPicker) PickFillOpacity(double.Parse(tag, System.Globalization.CultureInfo.InvariantCulture) / 100);
             else SelectByTag(picker, item => item == tag);
         }
     }

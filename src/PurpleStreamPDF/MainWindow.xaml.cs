@@ -2777,7 +2777,7 @@ public partial class MainWindow : Window
         picker.Text = (string)item.Content; // what was typed ("1,5", "1.50") reads as the list does
     }
 
-    /// <summary>Enter takes the size typed in the line weight or text size picker; Esc puts back the one picked.</summary>
+    /// <summary>Enter takes the size typed in the line weight, text size or fill opacity picker; Esc puts back the one picked.</summary>
     void OnPointsPickerKey(object sender, KeyEventArgs e)
     {
         var picker = (ComboBox)sender;
@@ -2799,6 +2799,18 @@ public partial class MainWindow : Window
     {
         var current = (picker.SelectedItem as ComboBoxItem)?.Content as string ?? "";
         if (picker.Text == current) return;
+        if (picker == FillOpacityPicker)
+        {
+            string percent = picker.Text.Replace("%", "").Trim().Replace(',', '.');
+            if (double.TryParse(percent, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && value >= 1 && value <= 100)
+                PickFillOpacity(Math.Round(value) / 100);
+            else
+            {
+                picker.Text = current;
+                NoticeStatus.Text = "Fill opacity: type a percentage from 1 to 100";
+            }
+            return;
+        }
         var (min, max) = picker == LineWidthPicker ? (0.1, 20.0) : (2.0, 200.0);
         string typed = picker.Text.Replace("pt", "", StringComparison.OrdinalIgnoreCase).Trim().Replace(',', '.');
         if (double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out double points) && points >= min && points <= max)
@@ -2921,6 +2933,7 @@ public partial class MainWindow : Window
             FillOpacityPicker.Items.Insert(items.Count(listed => double.Parse((string)listed.Tag, CultureInfo.InvariantCulture) > opacity * 100), item);
         }
         FillOpacityPicker.SelectedItem = item;
+        FillOpacityPicker.Text = (string)item.Content;
     }
 
     void OnHatchPatternChanged(object sender, SelectionChangedEventArgs e)

@@ -19,7 +19,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Markups**: text, callouts, tags, clouds, pen, highlight, lines, rectangles and masks, in a choice of colour,
   line weight, line end and text size. Select, move, edit, copy and paste them, also between open documents.
 - **Fills**: any closed shape (rectangle, cloud or area, text box, closed CAD polyline or circle) can be
-  filled with a colour as hatch, crosshatch or solid, at an opacity of 100, 75, 50 or 25% so the drawing shows through;
+  filled with a colour as hatch, crosshatch or solid, at an opacity (100, 75, 50, 25% or one typed in) so the drawing shows through;
   CAD hatches take the opacity too, masks always stay solid. *Company colours* in the fill picker swaps its colours for the company's material
   colours (existing structure, concrete, steel, timber…), read from `company-colours.txt` in
   `%AppData%\PurpleStreamPDF` (written with the defaults the first time; one `#RRGGBB name` per line, edit it to change
@@ -238,7 +238,7 @@ its tool's.
 | --- | --- |
 | Line | Colour (also of text), line end (arrow, dot, none), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
-| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25%), fill type (hatch, crosshatch, solid) |
+| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;
