@@ -51,7 +51,8 @@
         <Geometry x:Key="IconBox">M6.5,13.5 H18.5 V18.5 H6.5 Z</Geometry>
         <Geometry x:Key="IconAreaCloud">M7.5,14.5 A1.5,1.5 0 0 1 10.5,14.5 A1.5,1.5 0 0 1 13.5,14.5 A1.5,1.5 0 0 1 16.5,14.5 A1.5,1.5 0 0 1 16.5,17.5 A1.5,1.5 0 0 1 13.5,17.5 A1.5,1.5 0 0 1 10.5,17.5 A1.5,1.5 0 0 1 7.5,17.5 A1.5,1.5 0 0 1 7.5,14.5 Z</Geometry>
         <Geometry x:Key="IconCloud">M15.54,12.3 A2.76,2.76 0 1 1 12.3,15.54 A2.76,2.76 0 1 1 7.7,15.54 A2.76,2.76 0 1 1 4.46,12.3 A2.76,2.76 0 1 1 4.46,7.7 A2.76,2.76 0 1 1 7.7,4.46 A2.76,2.76 0 1 1 12.3,4.46 A2.76,2.76 0 1 1 15.54,7.7 A2.76,2.76 0 1 1 15.54,12.3 Z</Geometry>
-        <Geometry x:Key="IconStraightLine">M3,17 L17,3</Geometry>
+        <Geometry x:Key="IconStraightLine">M3,17 L14,6</Geometry>
+        <Geometry x:Key="IconStraightLineArrow">M17,3 V9 L11,3 Z</Geometry>
         <Geometry x:Key="IconCadLine">M4,16 L16,4</Geometry>
         <Geometry x:Key="IconCadLineEnds">M2.5,14.5 h3 v3 h-3 Z M14.5,2.5 h3 v3 h-3 Z</Geometry>
         <Geometry x:Key="IconCadPolyline">M3,17 L6,6 L13,14 L17,3</Geometry>
@@ -297,7 +298,7 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7E6;" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Line" Tag="LineTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=LineTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=LineTool}">
-                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" /></Grid></Viewbox></MenuItem.Icon>
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconStraightLineArrow}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_Rectangle" Tag="RectangleTool" Click="OnToolMenu" IsChecked="{Binding IsChecked, ElementName=RectangleTool, Mode=OneWay}" IsEnabled="{Binding IsEnabled, ElementName=RectangleTool}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE739;" /></MenuItem.Icon>
@@ -947,7 +948,7 @@
                 </RadioButton>
                 <RadioButton x:Name="LineTool" Tag="Line" Checked="OnToolChecked" ToolTip="Line: click the start (where the arrow goes, if on), then the end">
                     <Grid Style="{StaticResource DrawnIcon}">
-                        <Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" />
+                        <Path Style="{StaticResource IconLine}" Data="{StaticResource IconStraightLine}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconStraightLineArrow}" />
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="RectangleTool" Tag="Rectangle" Checked="OnToolChecked" ToolTip="Rectangle: click one corner, then the opposite corner">
