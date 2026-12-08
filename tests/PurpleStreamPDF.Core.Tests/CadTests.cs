@@ -144,6 +144,57 @@ public class CadTests
     }
 
     [Fact]
+    public void Ansi_patterns_draw_their_line_families_dashed_as_the_standard_says()
+    {
+        List<PdfPoint> square = [new(0, 0), new(200, 0), new(200, 200), new(0, 200)];
+        static string Strokes(List<(PdfPoint A, PdfPoint B)> lines) => string.Join(";", lines.Select(line => $"{line.A.X:0.###},{line.A.Y:0.###},{line.B.X:0.###},{line.B.Y:0.###}"));
+        Assert.Equal(Strokes(CadGeometry.HatchStrokes(square, HatchPattern.Lines)), Strokes(CadGeometry.HatchStrokes(square, HatchPattern.Ansi31))); // ANSI31 is the plain hatch
+
+        // ANSI32: lines in pairs 3.175 mm (9 pt) apart, a pair every 27 pt, all unbroken.
+        var steel = CadGeometry.HatchStrokes(square, HatchPattern.Ansi32);
+        var offsets = steel.Select(line => Math.Round((line.A.Y - line.A.X) / Math.Sqrt(2), 3)).Distinct().Order().ToList(); // distance across the 45° lines
+        Assert.All(offsets, offset => Assert.Contains(((offset % 27) + 27) % 27, new[] { 0.0, 18, 27 })); // the second line 9 pt below the first
+        Assert.Contains(offsets, offset => Math.Abs(((offset % 27) + 27) % 27 - 18) < 1e-3);
+
+        // ANSI33: the second line of each pair is dashed 9 pt on, 4.5 off; the first unbroken.
+        var bronze = CadGeometry.HatchStrokes(square, HatchPattern.Ansi33);
+        double Length((PdfPoint A, PdfPoint B) line) => CadGeometry.Distance(line.A, line.B);
+        var dashes = bronze.Where(line => Length(line) < 9 + 1e-6).ToList();
+        Assert.True(dashes.Count > 50);
+        Assert.True(dashes.Count(line => Math.Abs(Length(line) - 9) < 1e-6) > dashes.Count / 2); // whole dashes, but at the edges
+
+        // Spacing scales a pattern, the angle turns it: twice the spacing gives half as many lines the other way.
+        var turned = CadGeometry.HatchStrokes(square, HatchPattern.Ansi37, CadHatchMarkup.DefaultSpacing, 0);
+        Assert.All(turned, line => Assert.True(Math.Abs(line.A.X - line.B.X) < 1e-6 || Math.Abs(line.A.Y - line.B.Y) < 1e-6)); // turned 45° back: square to the page
+        Assert.InRange(CadGeometry.HatchStrokes(square, HatchPattern.Ansi37, CadHatchMarkup.DefaultSpacing * 2, 0).Count, turned.Count / 2 - 2, turned.Count / 2 + 2);
+        Assert.All(CadGeometry.AnsiHatches.Keys, pattern => Assert.NotEmpty(CadGeometry.HatchStrokes(square, pattern)));
+    }
+
+    [Fact]
+    public void Dash_dot_lines_are_centred_on_their_middle_so_gridlines_cross_on_their_dots()
+    {
+        double[] dashDot = [16, 3, 2, 3]; // the dot runs from 19 to 21 in the pattern
+        foreach (double length in new[] { 100.0, 37, 24, 5 })
+            Assert.Equal(20, (CloudMarkup.DashPhase(dashDot, length) + length / 2) % 24, 9); // the middle of the line is the middle of a dot
+        Assert.Equal(20, CloudMarkup.DashPhase(dashDot, 0)); // halves drawn from the middle out start halfway through the dot
+        Assert.Equal(4, (CloudMarkup.DashPhase([8, 4], 100) + 50) % 12, 9); // a dashed line: the middle of a dash
+    }
+
+    [Fact]
+    public void Cad_entities_know_their_length_and_closed_ones_their_area()
+    {
+        Assert.Equal((50.0, (double?)null), CadGeometry.Size(Line(0, 0, 30, 40)));
+        var box = Line(0, 0, 100, 0, 100, 50, 0, 50);
+        Assert.Equal(250, CadGeometry.Size(box)!.Value.Length, 9); // open: three sides
+        box.Closed = true;
+        Assert.Equal((300.0, (double?)5000), CadGeometry.Size(box));
+        Assert.Equal((300.0, (double?)5000), CadGeometry.Size(new CadHatchMarkup { Boundary = box.Points }));
+        var (length, area) = CadGeometry.Size(new CadCircleMarkup { Center = new(5, 5), Radius = 10 })!.Value;
+        Assert.Equal((20 * Math.PI, 100 * Math.PI), (length, area!.Value));
+        Assert.Null(CadGeometry.Size(new CadDimensionMarkup { Start = new(0, 0), End = new(10, 0) }));
+    }
+
+    [Fact]
     public void Joined_lines_meet_in_clean_corners_and_close_when_they_go_all_round()
     {
         // A 100 x 50 box from four trimmed lines, picked in any order and direction: ends overshoot, fall short or meet.
@@ -240,7 +291,7 @@ public class CadTests
             new CadLineMarkup { Points = [new(10, 10), new(60, 10), new(60, 50)], Closed = true, Color = "#000000", LineWidth = 0.5 },
             new CadCircleMarkup { Center = new(100, 60), Radius = 25 },
             new CadHatchMarkup { Boundary = [new(10, 10), new(60, 10), new(60, 50)], LineWidth = 0.25 },
-            new CadHatchMarkup { Boundary = [new(70, 10), new(90, 10), new(90, 50)], Pattern = HatchPattern.Crosshatch, Color = "#1E88E5" },
+            new CadHatchMarkup { Boundary = [new(70, 10), new(90, 10), new(90, 50)], Pattern = HatchPattern.Ansi33, Color = "#1E88E5" },
             new CadHatchMarkup { Boundary = [new(100, 10), new(120, 10), new(120, 50)], Pattern = HatchPattern.Solid, Color = "#43A047" },
             new CadDimensionMarkup { Start = new(10, 100), End = new(60, 130), Offset = -15, MmPerPoint = 20, Font = "Courier New" },
             new CadDimensionMarkup { Start = new(100, 100), End = new(160, 100), Offset = 10, MmPerPoint = 5, Ending = LineEnding.Arrow, TextSize = 11.5 },

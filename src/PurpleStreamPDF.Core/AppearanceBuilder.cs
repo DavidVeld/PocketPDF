@@ -53,23 +53,23 @@ sealed class AppearanceBuilder
         Append($"{Number(from.X)} {Number(from.Y)} m {Number(to.X)} {Number(to.Y)} l S");
 
     /// <summary>A stroke through the points with round ends, like a pen; dashed if <paramref name="dashes"/> (in points) are given.</summary>
-    public AppearanceBuilder Polyline(IReadOnlyList<ViewPoint> points, double[]? dashes = null)
+    public AppearanceBuilder Polyline(IReadOnlyList<ViewPoint> points, double[]? dashes = null, double dashPhase = 0)
     {
-        Append($"{DashOperator(dashes)} 1 J {Number(points[0].X)} {Number(points[0].Y)} m");
+        Append($"{DashOperator(dashes, dashPhase)} 1 J {Number(points[0].X)} {Number(points[0].Y)} m");
         foreach (var point in points.Skip(1)) Append($"{Number(point.X)} {Number(point.Y)} l");
         return Append("S Q");
     }
 
     /// <summary>Saves the graphics state and sets the dash pattern, so the closing Q ends it.</summary>
-    string DashOperator(double[]? dashes) => dashes == null ? "q" : $"q [{string.Join(' ', dashes.Select(Number))}] 0 d";
+    string DashOperator(double[]? dashes, double phase = 0) => dashes == null ? "q" : $"q [{string.Join(' ', dashes.Select(Number))}] {Number(phase)} d";
 
     /// <summary>
     /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
     /// <paramref name="to"/> as asked. Returns the points the ending reaches.
     /// </summary>
-    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth, ViewPoint? knee = null, double[]? dashes = null)
+    public ViewPoint[] Leader(ViewPoint from, ViewPoint to, LineEnding ending, string color, double lineWidth, ViewPoint? knee = null, double[]? dashes = null, double dashPhase = 0)
     {
-        Stroke(color, lineWidth).Append(DashOperator(dashes));
+        Stroke(color, lineWidth).Append(DashOperator(dashes, dashPhase));
         if (knee is { } bend)
         {
             Append($"{Number(from.X)} {Number(from.Y)} m");
@@ -142,9 +142,9 @@ sealed class AppearanceBuilder
     }
 
     /// <summary>A closed outline through the corners, solid or dashed (<paramref name="dashes"/> in points).</summary>
-    public AppearanceBuilder ClosedOutline(IReadOnlyList<ViewPoint> corners, double[]? dashes)
+    public AppearanceBuilder ClosedOutline(IReadOnlyList<ViewPoint> corners, double[]? dashes, double dashPhase = 0)
     {
-        Append(DashOperator(dashes));
+        Append(DashOperator(dashes, dashPhase));
         Append($"{Number(corners[0].X)} {Number(corners[0].Y)} m");
         foreach (var corner in corners.Skip(1)) Append($"{Number(corner.X)} {Number(corner.Y)} l");
         return Append("h S Q");

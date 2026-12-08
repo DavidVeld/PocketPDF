@@ -19,7 +19,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Markups**: text, callouts, tags, clouds, pen, highlight, lines, rectangles and masks, in a choice of colour,
   line weight, line ends and text size. Select, move, edit, copy and paste them, also between open documents.
 - **Fills**: any closed shape (rectangle, cloud or area, text box, closed CAD polyline or circle) can be
-  filled with a colour as hatch, crosshatch or solid, at an opacity (100, 75, 50, 25% or one typed in) so the drawing shows through;
+  filled with a colour as hatch, crosshatch, solid or one of the basic ANSI patterns (ANSI31 to ANSI38), at an opacity (100, 75, 50, 25% or one typed in) so the drawing shows through;
   CAD hatches take the opacity too, masks always stay solid. *Company colours* in the fill picker swaps its colours for the company's material
   colours (existing structure, concrete, steel, timber…), read from `company-colours.txt` in
   `%AppData%\PurpleStreamPDF` (written with the defaults the first time; one `#RRGGBB name` per line, edit it to change
@@ -227,7 +227,7 @@ line between the points goes in the box as its length, and the command carries o
 | Circle | The centre, then a point on it, or a typed diameter or radius. |
 | Offset | Copies a CAD line or circle, or a line of the drawing itself (a dashed gridline whole), to one side at the typed distance. |
 | Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Trim and offset show a small square pick cursor. |
-| Hatch | Fills a region closed off by CAD lines, as hatch, crosshatch or solid, in the fill colour. |
+| Hatch | Fills a region closed off by CAD lines, as hatch, crosshatch, solid or an ANSI pattern, in the fill colour. |
 | Dimension | Two points, then where the dimension line goes: drawn as in CAD, with ticks and the length above, in the dimension style set in File ▸ Settings. Double-click it (Select tool) and type a new length: a shape both ends sit on stretches (a circle grows), a shape only the far end sits on moves, and dimensions on them follow. Changing the scale leaves dimensions at the scale they were drawn at, and new dimensions use the new scale; the refresh button beside the scale brings a page's dimensions up to it. |
 | Join | Joins the selected CAD lines into one polyline with clean corners. |
 
@@ -242,13 +242,17 @@ its tool's.
 | --- | --- |
 | Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
-| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid) |
+| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;
 the refresh button beside the scale in the status bar (Tools ▸ Refresh to scale) sizes every dashed line on the page
 for the current scale, and brings its dimensions up to it. Symbols' centre lines are dash-dot, sized for the scale
-they are placed at.
+they are placed at. The pattern is centred on the middle of the line, a dot on the middle, so both halves match and
+gridlines drawn across each other cross on their dots.
+
+Properties (Alt+Enter) on a CAD line, polyline, circle or hatch also gives its length at the page's scale (the whole way
+round a closed one) and, for a closed one, its area.
 
 ### Menus
 

@@ -2943,8 +2943,9 @@ public sealed partial class MarkupCanvas : Canvas
                 var (start, end) = (_page!.ToView(line.Start), _page.ToView(line.End));
                 var middle = new ViewPoint((start.X + end.X) / 2, (start.Y + end.Y) / 2); // each half from the middle out to its own ending, as saved
                 var dashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
-                foreach (var shape in CreateLeader(middle, start, line.StartEnding, brush, line.LineWidth, dashes: dashes)) yield return shape;
-                foreach (var shape in CreateLeader(middle, end, line.Ending, brush, line.LineWidth, dashes: dashes)) yield return shape;
+                double phase = dashes == null ? 0 : CloudMarkup.DashPhase(dashes, 0);
+                foreach (var shape in CreateLeader(middle, start, line.StartEnding, brush, line.LineWidth, dashes: dashes, dashPhase: phase)) yield return shape;
+                foreach (var shape in CreateLeader(middle, end, line.Ending, brush, line.LineWidth, dashes: dashes, dashPhase: phase)) yield return shape;
                 break;
             }
 
@@ -2980,7 +2981,9 @@ public sealed partial class MarkupCanvas : Canvas
                 Shape path = line.Closed ? new Polygon { Points = linePoints } : new Polyline { Points = linePoints };
                 path.Stroke = brush;
                 path.StrokeThickness = CadStroke(line);
-                path.StrokeDashArray = WpfDashes(CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint), path.StrokeThickness);
+                var lineDashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
+                path.StrokeDashArray = WpfDashes(lineDashes, path.StrokeThickness);
+                if (lineDashes != null && path.StrokeThickness > 0) path.StrokeDashOffset = CloudMarkup.DashPhase(lineDashes, CadGeometry.Size(line)?.Length ?? 0) / path.StrokeThickness;
                 path.StrokeLineJoin = PenLineJoin.Round;
                 yield return path;
                 break;
@@ -3302,12 +3305,12 @@ public sealed partial class MarkupCanvas : Canvas
     /// A line from <paramref name="from"/> to <paramref name="to"/>, bent at <paramref name="knee"/> if given, ending at
     /// <paramref name="to"/> in a filled arrow, dot or tick if asked.
     /// </summary>
-    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth, ViewPoint? knee = null, double[]? dashes = null)
+    static IEnumerable<Shape> CreateLeader(ViewPoint from, ViewPoint to, LineEnding ending, Brush brush, double lineWidth, ViewPoint? knee = null, double[]? dashes = null, double dashPhase = 0)
     {
         var start = from;
         if (knee is { } bend) from = bend; // the ending points along the last stretch
         var lineEnd = ending == LineEnding.Arrow ? LabelGeometry.ArrowLineEnd(from, to, lineWidth) : to; // the line's square end stays inside the head
-        var line = new Polyline { Stroke = brush, StrokeThickness = lineWidth, StrokeDashArray = WpfDashes(dashes, lineWidth) };
+        var line = new Polyline { Stroke = brush, StrokeThickness = lineWidth, StrokeDashArray = WpfDashes(dashes, lineWidth), StrokeDashOffset = lineWidth > 0 ? dashPhase / lineWidth : 0 };
         foreach (var point in knee == null ? new[] { start, lineEnd } : new[] { start, from, lineEnd }) line.Points.Add(ToWpfPoint(point));
         yield return line;
         if (ending == LineEnding.Arrow)

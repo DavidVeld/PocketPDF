@@ -269,6 +269,17 @@ public sealed class CloudMarkup : Markup, IFillable
         };
     }
 
+    /// <summary>
+    /// The dash phase that centres <paramref name="dashes"/> on the middle of a line <paramref name="length"/> long: the dot of
+    /// a dash-dot (the middle of a dash of a dashed line) sits on the middle, so both halves match and gridlines cross on
+    /// their dots. A length of 0 gives the phase for a stroke that starts at the middle.
+    /// </summary>
+    public static double DashPhase(double[] dashes, double length)
+    {
+        double period = dashes.Sum(), middle = dashes.Length >= 4 ? dashes[0] + dashes[1] + dashes[2] / 2 : dashes[0] / 2;
+        return ((middle - length / 2) % period + period) % period;
+    }
+
     /// <summary>A polygon's corners, or two opposite corners of a box or of the box round a circle.</summary>
     public List<PdfPoint> Vertices { get; set; } = [];
     public AreaShape Shape { get; set; }

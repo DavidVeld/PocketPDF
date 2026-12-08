@@ -598,7 +598,7 @@
                 <ComboBoxItem Content="50%" Tag="50" />
                 <ComboBoxItem Content="25%" Tag="25" />
             </ComboBox>
-            <ComboBox x:Name="HatchPicker" Width="148" SelectedIndex="0" SelectionChanged="OnHatchPatternChanged" Margin="4,0,0,0" ToolTip="Fill type: hatch lines, crosshatch or solid. For filled rectangles and the CAD hatch tool (which draws in the fill colour), and changes the selected closed shapes and hatches too. Remembered for next time">
+            <ComboBox x:Name="HatchPicker" Width="148" SelectedIndex="0" SelectionChanged="OnHatchPatternChanged" Margin="4,0,0,0" ToolTip="Fill type: hatch lines, crosshatch, solid or an ANSI pattern (pick ANSI hatching to list them). For filled rectangles and the CAD hatch tool (which draws in the fill colour), and changes the selected closed shapes and hatches too. Remembered for next time">
                 <ComboBoxItem Tag="Lines">
                     <StackPanel Orientation="Horizontal">
                         <Grid Width="20" Height="14" Margin="0,0,6,0"><Path Style="{StaticResource IconLine}" Data="M2.5,2.5 H17.5 V11.5 H2.5 Z M2.5,8.5 L8.5,2.5 M6.5,11.5 L15.5,2.5 M12.5,11.5 L17.5,6.5" /></Grid>
@@ -617,6 +617,8 @@
                         <TextBlock Text="Solid fill" VerticalAlignment="Center" />
                     </StackPanel>
                 </ComboBoxItem>
+                <!-- Swaps hatch and crosshatch for the basic ANSI patterns (the code adds them before this) and back. -->
+                <ComboBoxItem x:Name="HatchSetItem" Content="ANSI hatching" Tag="Ansi" ToolTip="List the basic ANSI hatch patterns, ANSI31 to ANSI38" />
             </ComboBox>
             <Separator />
             <!-- Tool templates: the code puts a button here for each one. Hidden for now. -->

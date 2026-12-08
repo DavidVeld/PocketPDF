@@ -94,8 +94,8 @@ public sealed class CadDimensionMarkup : CadMarkup
     }
 }
 
-/// <summary>How a hatch fills its region: parallel 45° lines, lines both ways, or solid colour.</summary>
-public enum HatchPattern { Lines, Crosshatch, Solid }
+/// <summary>How a hatch fills its region: parallel 45° lines, lines both ways, solid colour, or one of the basic ANSI patterns (see <see cref="CadGeometry.AnsiHatches"/>).</summary>
+public enum HatchPattern { Lines, Crosshatch, Solid, Ansi31, Ansi32, Ansi33, Ansi34, Ansi35, Ansi36, Ansi37, Ansi38 }
 
 /// <summary>A region bounded by <see cref="Boundary"/>, filled in its <see cref="Pattern"/>.</summary>
 public sealed class CadHatchMarkup : CadMarkup

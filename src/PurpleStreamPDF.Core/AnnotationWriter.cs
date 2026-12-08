@@ -222,8 +222,9 @@ static class AnnotationWriter
                 var (start, end) = (page.ToView(line.Start), page.ToView(line.End));
                 var middle = new ViewPoint((start.X + end.X) / 2, (start.Y + end.Y) / 2); // each half from the middle out to its own ending
                 var lineDashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
-                var tail = appearance.Leader(middle, start, line.StartEnding, line.Color, line.LineWidth, dashes: lineDashes);
-                var head = appearance.Leader(middle, end, line.Ending, line.Color, line.LineWidth, dashes: lineDashes);
+                double phase = lineDashes == null ? 0 : CloudMarkup.DashPhase(lineDashes, 0);
+                var tail = appearance.Leader(middle, start, line.StartEnding, line.Color, line.LineWidth, dashes: lineDashes, dashPhase: phase);
+                var head = appearance.Leader(middle, end, line.Ending, line.Color, line.LineWidth, dashes: lineDashes, dashPhase: phase);
 
                 drawnArea = ViewRect.Around([start, end, .. tail, .. head]).Inflate(line.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName("/Line");
@@ -308,8 +309,9 @@ static class AnnotationWriter
                 WriteFill(document, annotation, appearance, line, page);
                 appearance.Stroke(line.Color, line.LineWidth);
                 var lineDashes = CloudMarkup.DashLengths(line.Style, line.LineWidth, line.DashMmPerPoint);
-                if (line.Closed) appearance.ClosedOutline(points, lineDashes);
-                else appearance.Polyline(points, lineDashes);
+                double phase = lineDashes == null ? 0 : CloudMarkup.DashPhase(lineDashes, CadGeometry.Size(line)?.Length ?? 0);
+                if (line.Closed) appearance.ClosedOutline(points, lineDashes, phase);
+                else appearance.Polyline(points, lineDashes, phase);
 
                 drawnArea = ViewRect.Around(points).Inflate(line.LineWidth);
                 annotation.Elements["/Subtype"] = new PdfName(line.Closed ? "/Polygon" : "/PolyLine");

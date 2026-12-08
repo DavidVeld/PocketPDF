@@ -356,28 +356,74 @@ public static class CadGeometry
         return polygon;
     }
 
-    /// <summary>The lines a hatch is drawn with: one set for lines, a second set square to it for a crosshatch, none for solid.</summary>
+    /// <summary>
+    /// The lines a hatch is drawn with: one set for lines, a second set square to it for a crosshatch, the line families of
+    /// an ANSI pattern (dashed where the pattern is), none for solid.
+    /// </summary>
     public static List<(PdfPoint A, PdfPoint B)> HatchStrokes(CadHatchMarkup hatch) => HatchStrokes(hatch.Boundary, hatch.Pattern, hatch.Spacing, hatch.AngleDegrees);
 
+    /// <summary>
+    /// For an ANSI pattern <paramref name="spacing"/> scales it (<see cref="CadHatchMarkup.DefaultSpacing"/> is its own size)
+    /// and <paramref name="angleDegrees"/> turns it (45 is as the standard draws it).
+    /// </summary>
     public static List<(PdfPoint A, PdfPoint B)> HatchStrokes(IReadOnlyList<PdfPoint> boundary, HatchPattern pattern,
         double spacing = CadHatchMarkup.DefaultSpacing, double angleDegrees = 45) => pattern switch
     {
         HatchPattern.Lines => HatchLines(boundary, spacing, angleDegrees),
         HatchPattern.Crosshatch => [.. HatchLines(boundary, spacing, angleDegrees), .. HatchLines(boundary, spacing, angleDegrees + 90)],
+        _ when AnsiHatches.TryGetValue(pattern, out var ansi) => [.. ansi.Families.SelectMany(family =>
+            PatternLines(boundary, family, spacing / CadHatchMarkup.DefaultSpacing, angleDegrees - 45))],
         _ => [],
     };
 
+    /// <summary>
+    /// One family of parallel lines of a hatch pattern, in PDF points at the pattern's own size: the angle of the lines,
+    /// a point one of them passes through (where its dashes start), how far each next line's dashes are shifted along it,
+    /// the spacing between lines, and the dashes (a dash, a gap as a negative length, 0 a dot), or none for unbroken lines.
+    /// </summary>
+    public sealed record HatchFamily(double AngleDegrees, double X, double Y, double Shift, double Spacing, double[]? Dashes = null);
+
+    /// <summary>The basic ANSI patterns, by their name and the materials they stand for, as the standard defines them (in inches, 72 points each).</summary>
+    public static readonly Dictionary<HatchPattern, (string Name, HatchFamily[] Families)> AnsiHatches = new()
+    {
+        [HatchPattern.Ansi31] = ("ANSI31 Iron, general", [Family(45, 0, 0, 0, .125)]),
+        [HatchPattern.Ansi32] = ("ANSI32 Steel", [Family(45, 0, 0, 0, .375), Family(45, .176776695, 0, 0, .375)]),
+        [HatchPattern.Ansi33] = ("ANSI33 Bronze, brass, copper", [Family(45, 0, 0, 0, .25), Family(45, .176776695, 0, 0, .25, .125, -.0625)]),
+        [HatchPattern.Ansi34] = ("ANSI34 Rubber, plastic", [Family(45, 0, 0, 0, .75), Family(45, .176776695, 0, 0, .75),
+            Family(45, .353553391, 0, 0, .75), Family(45, .530330086, 0, 0, .75)]),
+        [HatchPattern.Ansi35] = ("ANSI35 Fire brick", [Family(45, 0, 0, 0, .25), Family(45, .176776695, 0, 0, .25, .3125, -.0625, 0, -.0625)]),
+        [HatchPattern.Ansi36] = ("ANSI36 Marble, slate, glass", [Family(45, 0, 0, .21875, .125, .3125, -.0625, 0, -.0625)]),
+        [HatchPattern.Ansi37] = ("ANSI37 Lead, zinc, alloys", [Family(45, 0, 0, 0, .125), Family(135, 0, 0, 0, .125)]),
+        [HatchPattern.Ansi38] = ("ANSI38 Aluminium", [Family(45, 0, 0, 0, .125), Family(135, 0, 0, .25, .125, .3125, -.1875)]),
+    };
+
+    static HatchFamily Family(double angle, double x, double y, double shift, double spacing, params double[] dashes) =>
+        new(angle, x * 72, y * 72, shift * 72, spacing * 72, dashes.Length == 0 ? null : [.. dashes.Select(dash => dash * 72)]);
+
     /// <summary>Parallel lines <paramref name="spacing"/> apart across the polygon, at <paramref name="angleDegrees"/>. Lines sit on a fixed grid, so neighbouring hatches line up.</summary>
-    public static List<(PdfPoint A, PdfPoint B)> HatchLines(IReadOnlyList<PdfPoint> boundary, double spacing, double angleDegrees)
+    public static List<(PdfPoint A, PdfPoint B)> HatchLines(IReadOnlyList<PdfPoint> boundary, double spacing, double angleDegrees) =>
+        PatternLines(boundary, new HatchFamily(angleDegrees, 0, 0, 0, spacing), 1, 0);
+
+    /// <summary>
+    /// The lines of one <paramref name="family"/> across the polygon, the pattern <paramref name="scale"/>d and turned by
+    /// <paramref name="turnDegrees"/> about the page's origin, so neighbouring hatches line up, dashes too.
+    /// </summary>
+    public static List<(PdfPoint A, PdfPoint B)> PatternLines(IReadOnlyList<PdfPoint> boundary, HatchFamily family, double scale, double turnDegrees)
     {
         var lines = new List<(PdfPoint, PdfPoint)>();
+        double spacing = family.Spacing * scale;
         if (boundary.Count < 3 || spacing <= 0) return lines;
-        double angle = angleDegrees * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
-        // Turned by -angle the hatch lines run along x; each one is cut where it crosses the outline.
-        var turned = boundary.Select(point => new PdfPoint(point.X * cos + point.Y * sin, -point.X * sin + point.Y * cos)).ToList();
+        double turn = turnDegrees * Math.PI / 180, angle = (family.AngleDegrees + turnDegrees) * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
+        var origin = new PdfPoint(scale * (family.X * Math.Cos(turn) - family.Y * Math.Sin(turn)), scale * (family.X * Math.Sin(turn) + family.Y * Math.Cos(turn)));
+        // Turned by -angle the lines run along x; each one is cut where it crosses the outline.
+        var turned = boundary.Select(Turn).ToList();
+        var (startX, startY) = Turn(origin);
         double minY = turned.Min(point => point.Y), maxY = turned.Max(point => point.Y);
-        for (double y = Math.Ceiling(minY / spacing) * spacing; y <= maxY && lines.Count < MaxHatchLines; y += spacing)
+        double[]? dashes = family.Dashes?.Select(dash => dash * scale).ToArray();
+        double period = dashes?.Sum(Math.Abs) ?? 0;
+        for (double k = Math.Ceiling((minY - startY) / spacing); startY + k * spacing <= maxY && lines.Count < MaxHatchLines; k++)
         {
+            double y = startY + k * spacing;
             var crossings = new List<double>();
             for (int i = 0; i < turned.Count; i++)
             {
@@ -386,11 +432,41 @@ public static class CadGeometry
             }
             crossings.Sort();
             for (int i = 0; i + 1 < crossings.Count; i += 2)
-                lines.Add((Unturn(crossings[i], y), Unturn(crossings[i + 1], y)));
+            {
+                var (from, to) = (crossings[i], crossings[i + 1]);
+                if (dashes == null || period <= Epsilon)
+                {
+                    lines.Add((Unturn(from, y), Unturn(to, y)));
+                    continue;
+                }
+                double lineStart = startX + k * family.Shift * scale; // where this line's dashes start
+                for (double x = lineStart + Math.Floor((from - lineStart) / period) * period; x < to && lines.Count < MaxHatchLines;)
+                    foreach (double dash in dashes)
+                    {
+                        double length = dash == 0 ? 0.5 * scale : dash; // a dot, drawn as a short dash so it shows
+                        if (length > 0 && Math.Max(x, from) < Math.Min(x + length, to)) lines.Add((Unturn(Math.Max(x, from), y), Unturn(Math.Min(x + length, to), y)));
+                        x += Math.Abs(dash);
+                    }
+            }
         }
         return lines;
 
+        PdfPoint Turn(PdfPoint point) => new(point.X * cos + point.Y * sin, -point.X * sin + point.Y * cos);
         PdfPoint Unturn(double x, double y) => new(x * cos - y * sin, x * sin + y * cos);
+    }
+
+    /// <summary>
+    /// A CAD entity's length in PDF points (the whole way round a closed one: a closed line, a circle, a hatch's outline)
+    /// and, when it's closed, its area in square points. Null for a dimension.
+    /// </summary>
+    public static (double Length, double? Area)? Size(CadMarkup markup)
+    {
+        if (markup is CadCircleMarkup circle) return (2 * Math.PI * circle.Radius, Math.PI * circle.Radius * circle.Radius);
+        // shortcut: a hatch with holes counts the slits joining them to its outline into its length; strip them if that matters.
+        var (points, closed) = markup is CadHatchMarkup hatch ? (hatch.Boundary, true) : PathOf(markup) ?? (new List<PdfPoint>(), false);
+        if (points.Count < 2) return null;
+        double length = MeasureMarkup.PathLength(points) + (closed ? Distance(points[^1], points[0]) : 0);
+        return (length, closed ? Math.Abs(MeasureMarkup.SignedArea(points)) : null);
     }
 
     /// <summary>

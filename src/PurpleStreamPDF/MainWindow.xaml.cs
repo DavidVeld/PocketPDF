@@ -47,6 +47,9 @@ public partial class MainWindow : Window
             item.Content = ColorSwatch((string)item.Tag, (string)item.Content);
         _standardFills = [.. FillColorItems];
         if (_settings.ShowCompanyFills) ShowFillSet(company: true);
+        foreach (var (pattern, (name, _)) in CadGeometry.AnsiHatches)
+            HatchPicker.Items.Insert(HatchPicker.Items.IndexOf(HatchSetItem), new ComboBoxItem { Tag = pattern.ToString(), Content = HatchSwatch(pattern, name), Visibility = Visibility.Collapsed });
+        ShowHatchSet(_settings.ShowAnsiHatches);
         RestoreWindowSettings();
         ShowRecentFiles();
         UpdateTitle(); // with the version
@@ -2199,6 +2202,12 @@ public partial class MainWindow : Window
         };
         static string When(DateTime? time) => time?.ToString("g", CultureInfo.CurrentCulture) ?? "not known";
         var lines = new List<string> { $"Type: {kind}" };
+        if (markup is CadMarkup cad && CadGeometry.Size(cad) is var (length, area))
+        {
+            double mmPerPoint = CurrentMmPerPoint;
+            lines.Add($"Length: {DrawingScale.FormatLength(length * mmPerPoint)} at {DrawingScale.Describe(mmPerPoint)}");
+            if (area is { } squarePoints) lines.Add($"Area: {DrawingScale.FormatArea(squarePoints * mmPerPoint * mmPerPoint)}");
+        }
         if (markup.Subject != null) lines.Add($"Subject: {markup.Subject}");
         lines.Add($"Drawn by: {markup.Author ?? "not known"}");
         lines.Add($"Drawn: {When(markup.Created)}");
@@ -2958,7 +2967,47 @@ public partial class MainWindow : Window
 
     void OnHatchPatternChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MarkupLayer != null && HatchPicker.SelectedItem is FrameworkElement { Tag: string pattern }) MarkupLayer.ApplyHatchPattern(Enum.Parse<HatchPattern>(pattern));
+        if (MarkupLayer == null || _switchingHatches) return;
+        if (HatchPicker.SelectedItem == HatchSetItem)
+        {
+            var previous = e.RemovedItems.Count > 0 ? e.RemovedItems[0]! : HatchPicker.Items[0];
+            Dispatcher.BeginInvoke(() =>
+            {
+                ShowHatchSet(ansi: (string)HatchSetItem.Tag == "Ansi");
+                _switchingHatches = true;
+                HatchPicker.SelectedItem = previous; // the pattern in use stays picked
+                _switchingHatches = false;
+                HatchPicker.IsDropDownOpen = true; // open on the patterns just listed
+            });
+            return;
+        }
+        if (HatchPicker.SelectedItem is FrameworkElement { Tag: string pattern }) MarkupLayer.ApplyHatchPattern(Enum.Parse<HatchPattern>(pattern));
+    }
+
+    bool _switchingHatches; // the hatch picker is going back to the pattern in use: that changes nothing
+
+    /// <summary>Lists the ANSI patterns in the hatch picker in place of hatch and crosshatch, or those again. Solid fill stays.</summary>
+    void ShowHatchSet(bool ansi)
+    {
+        foreach (var item in HatchPicker.Items.OfType<ComboBoxItem>().Where(item => item != HatchSetItem && (string)item.Tag != "Solid"))
+            item.Visibility = ((string)item.Tag).StartsWith("Ansi") == ansi ? Visibility.Visible : Visibility.Collapsed; // a hidden one still shows when picked
+        (HatchSetItem.Content, HatchSetItem.Tag) = ansi ? ("Standard hatching", "Standard") : ("ANSI hatching", "Ansi");
+        HatchSetItem.ToolTip = ansi ? "Back to hatch and crosshatch" : "List the basic ANSI hatch patterns, ANSI31 to ANSI38";
+        _settings.ShowAnsiHatches = ansi;
+        _settings.Save();
+    }
+
+    /// <summary>A small picture of a hatch pattern, drawn as it hatches, with its name.</summary>
+    StackPanel HatchSwatch(HatchPattern pattern, string name)
+    {
+        // Hatched at a third of its size in a 20 x 14 box, upside down as the screen counts y.
+        var strokes = CadGeometry.HatchStrokes([new(2.5, 2.5), new(17.5, 2.5), new(17.5, 11.5), new(2.5, 11.5)], pattern, CadHatchMarkup.DefaultSpacing / 3);
+        string Point(PdfPoint point) => string.Create(CultureInfo.InvariantCulture, $"{point.X:0.##},{14 - point.Y:0.##}");
+        var data = "M2.5,2.5 H17.5 V11.5 H2.5 Z" + string.Concat(strokes.Select(stroke => $" M{Point(stroke.A)} L{Point(stroke.B)}"));
+        var swatch = new StackPanel { Orientation = Orientation.Horizontal };
+        swatch.Children.Add(new Grid { Width = 20, Height = 14, Margin = new Thickness(0, 0, 6, 0), Children = { new System.Windows.Shapes.Path { Style = (Style)FindResource("IconLine"), Data = Geometry.Parse(data) } } });
+        swatch.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        return swatch;
     }
 
     void OnLineStartChanged(object sender, SelectionChangedEventArgs e)

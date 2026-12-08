@@ -258,7 +258,7 @@ public partial class MainWindow
             "(the leader is 0.5 pt, as in the app: use this for notes rather than separate lines and arrows); " +
             "cadLine: two or more points of a line or polyline drawn as CAD linework, on the CAD layer (closed: true joins the last point to the first); cadCircle: the centre and a point on the circle, on the CAD layer; " +
             "cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer, showing the length at the page's scale (fontSize: its text height on paper); " +
-            "cadHatch: three or more corners of an area to hatch, on the CAD layer: pattern lines (the default), crosshatch or solid, spacing (points on paper between the lines, 9 by default), angleDegrees (45 by default). " +
+            "cadHatch: three or more corners of an area to hatch, on the CAD layer: pattern lines (the default), crosshatch, solid or ansi31 to ansi38, spacing (points on paper between the lines, 9 by default), angleDegrees (45 by default). " +
             "Hatch an area with cadHatch, never with lines. For linework drawn to scale use cadLine and cadCircle, and set_scale first: at 1:N one real mm is 72 / (25.4 x N) page points. " +
             "For steel sections, fixings, grid lines, section marks and other standard symbols use list_symbols and place_symbols, rather than drawing them. " +
             "Optional: text (for text), color (#RRGGBB; red by default, yellow for highlights), lineWidth (points), fontSize (points, 12 by default), subject (what it means, such as \"UB\"). " +

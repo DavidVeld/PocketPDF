@@ -29,7 +29,7 @@ public static class AssistantTools
     /// cadLine: two or more points of a line or polyline on the CAD layer, Closed to join the last to the first;
     /// cadCircle: the centre and a point on the circle, on the CAD layer;
     /// cadDimension: the two points measured and a point the dimension line runs through, on the CAD layer (FontSize is its text height);
-    /// cadHatch: three or more corners of the area hatched, on the CAD layer, in Pattern (lines, crosshatch or solid) with
+    /// cadHatch: three or more corners of the area hatched, on the CAD layer, in Pattern (lines, crosshatch, solid or ansi31 to ansi38) with
     /// lines Spacing points apart at AngleDegrees.
     /// </summary>
     public sealed record MarkupSpec(
@@ -177,7 +177,7 @@ public static class AssistantTools
                     Boundary = points.Select(page.ToPdf).ToList(),
                     Pattern = spec.Pattern == null ? HatchPattern.Lines
                         : Enum.TryParse<HatchPattern>(spec.Pattern, ignoreCase: true, out var pattern) && Enum.IsDefined(pattern) ? pattern
-                        : throw new ArgumentException("pattern must be lines, crosshatch or solid."),
+                        : throw new ArgumentException("pattern must be lines, crosshatch, solid or ansi31 to ansi38."),
                     Spacing = Check(spec.Spacing ?? CadHatchMarkup.DefaultSpacing, 1, 100, "spacing"),
                     AngleDegrees = Check(spec.AngleDegrees ?? 45, -360, 360, "angleDegrees"),
                     LineWidth = IFillable.PatternLineWidth,

@@ -29,6 +29,8 @@ public sealed class AppSettings
     public bool LayersOpen { get; set; }
     /// <summary>The fill picker lists the company's colours (company-colours.txt) instead of its own.</summary>
     public bool ShowCompanyFills { get; set; }
+    /// <summary>The hatch picker lists the ANSI patterns instead of hatch and crosshatch.</summary>
+    public bool ShowAnsiHatches { get; set; }
     /// <summary>Lets AI assistants on this computer read the open drawing and add markups to it, over MCP (see MainWindow.Assistant).</summary>
     public bool AssistantConnection { get; set; }
     /// <summary>The side panel's width (tool palette, layers, search), as dragged at its left edge.</summary>
