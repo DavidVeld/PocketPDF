@@ -27,6 +27,7 @@ namespace PurpleStreamPDF.Core;
 /// length 100 size               the same, called "size" in the palette: a target's
 /// dashed, dashdot               the next line (from the next move) is dashed or dash-dot: a grid line, a section's cut line
 /// text cx cy h                  a text box centred on cx,cy, letters h mm high, typed in when the symbol is placed: a grid bubble's grid ref
+/// text cx cy h A                the same, starting with A typed in (one word): a section mark's ref and sheet
 /// </code>
 /// Any number can be a sum of the size's numbers, written without spaces: b/2-tw, -(h/2-tf).
 /// </summary>
@@ -91,7 +92,8 @@ public static class SymbolScript
         {
             if (pass is { } i) values["i"] = i;
             if (words[0] is "length" or "depth") continue; // read by Given, before any line uses them
-            var n = words.Skip(1).Select(word => Evaluate(word, values, number)).ToArray();
+            string? typed = words is ["text", _, _, _, var word] ? word : null; // a text box's default, not a number
+            var n = words.Skip(1).Take(typed == null ? words.Length : 3).Select(word => Evaluate(word, values, number)).ToArray();
             int needs = words[0] switch
             {
                 "move" or "line" => 2, "arc" => 5, "close" or "fill" or "mask" or "paper" or "asdrawn" or "nohatch" or "dashed" or "dashdot" => 0,
@@ -113,7 +115,7 @@ public static class SymbolScript
                 case "circle": drawing.Circles.Add(new(new(n[0], n[1]), n[2])); break;
                 case "dashed": next = AreaLineStyle.Dashed; break;
                 case "dashdot": next = AreaLineStyle.DashDot; break;
-                case "text": drawing.Texts.Add(new(new(n[0], n[1]), n[2])); break;
+                case "text": drawing.Texts.Add(new(new(n[0], n[1]), n[2], typed)); break;
             }
         }
         End(false);

@@ -1829,12 +1829,13 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>
     /// A placed symbol's text boxes (a grid bubble's grid ref, a section mark's two), typed one after the other, each centred
-    /// on its spot and upright however the symbol turned. Enter (or Esc, or a click away) keeps the text and goes on to the next; one left empty ends it there.
+    /// on its spot and upright however the symbol turned, starting with the script's default if it has one. Enter (or Esc,
+    /// or a click away) keeps the text and goes on to the next; one left empty ends it there.
     /// </summary>
     void TypeSymbolTexts(DxfDrawing drawing, ViewPoint at, int quarterTurns, string? color, int index = 0)
     {
         if (_page == null || index >= drawing.Texts.Count) return;
-        var (center, height) = drawing.Texts[index];
+        var (center, height, typed) = drawing.Texts[index];
         double mmPerPoint = drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint;
         var middle = _page.ToView(DxfPlacement.PlacePoint(center, _page, _page.ToPdf(at), mmPerPoint, quarterTurns));
         double fontSize = height / mmPerPoint, lineHeight = fontSize * TextLayout.LineHeightPerFontSize;
@@ -1845,7 +1846,7 @@ public sealed partial class MarkupCanvas : Canvas
             TextPosition = _page.ToPdf(topLeft), FontSize = fontSize, Color = color ?? CurrentColor, Font = CurrentFont,
             Align = TextAlign.Center, BoxWidth = width, BoxHeight = lineHeight,
         };
-        OpenTextEditor(topLeft, fontSize, label.Color, label.Font, "", text =>
+        OpenTextEditor(topLeft, fontSize, label.Color, label.Font, typed ?? "", text =>
         {
             if (text.Length == 0) return;
             label.Text = text;
@@ -1854,7 +1855,9 @@ public sealed partial class MarkupCanvas : Canvas
             MarkupsChanged?.Invoke();
             Dispatcher.BeginInvoke(() => TypeSymbolTexts(drawing, at, quarterTurns, color, index + 1)); // after this editor has gone
         }, preview: label, singleLine: true);
-        if (_textEditor != null) (_textEditor.Width, _textEditor.TextAlignment) = (width + 2 * TextBoxTextMargin, TextAlignment.Center); // the caret where the letters go
+        if (_textEditor == null) return;
+        _textEditor.Width = width + 2 * TextBoxTextMargin;
+        _textEditor.Dispatcher.BeginInvoke(_textEditor.SelectAll, System.Windows.Threading.DispatcherPriority.Input); // a default: typing replaces it, Enter keeps it
     }
 
     void AddLineWork(List<CadMarkup> placed)

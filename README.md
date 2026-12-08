@@ -121,7 +121,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     mm on paper, so they come out the same size at any scale and need no sheet scale. The grid line's line is dash-dot,
     and once it is placed a text box opens in its bubble for the grid ref. The elevation mark is a split circle with a
     pointer; the section mark adds a dashed cut line with a tail. Once either is placed, a text box opens in the top
-    half for its ref and then in the bottom half for the drawing it is on (Enter goes on; leave one empty to stop).
+    half for its ref and then in the bottom half for the drawing it is on, starting as X and 1100 and selected, so typing
+    replaces them (Enter goes on; leave one empty to stop).
     The targets are drawn their real size at the sheet's scale: the Size typed in the status bar while placing is how
     far across they are in mm (100 to start with, remembered).
   - *Scripted symbols*: a .script file in a symbol folder draws its symbols from commands instead of stored lines:
@@ -135,7 +136,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
     symbol a length `L` (100 unless another length was typed while placing it) to draw with, as the bolts do, a
     `depth 300` line a depth `D` the same way (`length 100 size` calls the length Size in the status bar),
     `dashed` or `dashdot` makes the next line (from the next `move`) dashed or dash-dot, `text cx cy h` opens a text
-    box centred on cx,cy with letters h mm high once the symbol is placed, `mask` closes the line and fills and outlines it white, and
+    box centred on cx,cy with letters h mm high once the symbol is placed (`text cx cy h A` starts it with A typed in), `mask` closes the line and fills and outlines it white, and
     `repeat n` … `end` draws the lines between n times with `i` counting 0, 1, 2…, as the screws' threads do. The shipped steel and timber sections and drawing symbols are all drawn
     this way.
   - *DXF*: File ▸ Import DXF… places the lines, polylines, arcs and circles of an ASCII DXF on

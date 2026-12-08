@@ -1,5 +1,5 @@
 # Elevation mark: a 12 mm circle split across the middle, with a solid pointer looking the way the elevation is seen
-# (R turns it). Its ref goes in the top half and the drawing it is on in the bottom half, typed once placed.
+# (R turns it). Its ref goes in the top half and the drawing it is on in the bottom half, typed once placed (X and 1100 to start with).
 # Insertion point at the centre of the circle. In mm on paper.
 paper
 circle 0 0 6
@@ -11,5 +11,5 @@ line 8.4853 0
 line 4.2426 -4.2426
 arc 0 0 6 -45 90
 fill
-text 0 2.7 3.5
-text 0 -2.7 3.5
+text 0 2.7 3.5 X
+text 0 -2.7 3.5 1100

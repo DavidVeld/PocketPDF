@@ -141,9 +141,9 @@ public class SymbolScriptTests
     [Fact]
     public void Dashed_dash_dot_and_text_lines()
     {
-        var drawing = Assert.Single(SymbolScript.Run("dashdot\nmove 0 0\nline 1 0\nmove 0 1\nline 1 1\ndashed\nmove 0 2\nline 1 2\ntext 3 4 5", "S")).Drawing;
+        var drawing = Assert.Single(SymbolScript.Run("dashdot\nmove 0 0\nline 1 0\nmove 0 1\nline 1 1\ndashed\nmove 0 2\nline 1 2\ntext 3 4 5\ntext 0 0 2 1100", "S")).Drawing;
         Assert.Equal([AreaLineStyle.DashDot, AreaLineStyle.Solid, AreaLineStyle.Dashed], drawing.Polylines.Select(polyline => polyline.Style));
-        Assert.Equal(new DxfTextSlot(new(3, 4), 5), Assert.Single(drawing.Texts));
+        Assert.Equal([new DxfTextSlot(new(3, 4), 5), new DxfTextSlot(new(0, 0), 2, "1100")], drawing.Texts); // the last starts as 1100
     }
 
     [Fact]

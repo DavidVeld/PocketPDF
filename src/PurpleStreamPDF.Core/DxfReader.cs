@@ -15,8 +15,11 @@ public sealed record DxfPolyline(List<DxfPoint> Points, bool Closed, bool Centre
 
 public readonly record struct DxfCircle(DxfPoint Center, double Radius);
 
-/// <summary>A text box typed in when the symbol is placed (a script's <c>text</c>): a grid bubble's grid ref. Centred on <paramref name="Center"/>, letters <paramref name="Height"/> mm high.</summary>
-public readonly record struct DxfTextSlot(DxfPoint Center, double Height);
+/// <summary>
+/// A text box typed in when the symbol is placed (a script's <c>text</c>): a grid bubble's grid ref. Centred on
+/// <paramref name="Center"/>, letters <paramref name="Height"/> mm high, starting with <paramref name="Default"/> typed in.
+/// </summary>
+public readonly record struct DxfTextSlot(DxfPoint Center, double Height, string? Default = null);
 
 /// <summary>The line work of a DXF in millimetres, y up as in the file, blocks exploded.</summary>
 public sealed class DxfDrawing
