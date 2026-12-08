@@ -305,6 +305,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         {
             shape.FillColor = HexOf(fill.Elements.GetObject("/Color"));
             shape.FillPattern = Enum.Parse<HatchPattern>(fill.Elements.GetName("/Pattern").TrimStart('/'));
+            if (fill.Elements.ContainsKey("/Scale")) shape.FillScale = fill.Elements.GetReal("/Scale"); // files from before the scale have 1
         }
         else shape.FillColor = HexOf(annotation.Elements.GetObject("/IC"));
         shape.FillOpacity = FillOpacityOf(annotation);

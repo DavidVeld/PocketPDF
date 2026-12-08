@@ -2,7 +2,7 @@ namespace PurpleStreamPDF.Core;
 
 /// <summary>
 /// Match properties: one markup's style put on another, as far as the other can take it: line to line (colour, weight,
-/// line style, ending), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border).
+/// line style, ending), fill to fill (colour, fill type, opacity, pattern scale), text to text (font, size, alignment, border).
 /// Placed sheets and dimensions (styled from Settings) are left out.
 /// </summary>
 public static class StyleMatch
@@ -18,13 +18,13 @@ public static class StyleMatch
         if (target is CadHatchMarkup hatch)
         {
             // A hatch is all fill: its colour is the fill colour.
-            if (fill is ({ } color, var pattern, var opacity)) (hatch.Color, hatch.Pattern, hatch.FillOpacity) = (color, pattern, opacity);
+            if (fill is ({ } color, var pattern, var opacity, var scale)) (hatch.Color, hatch.Pattern, hatch.FillOpacity, hatch.Spacing) = (color, pattern, opacity, CadHatchMarkup.DefaultSpacing * scale);
         }
         else
         {
             if (source is not CadHatchMarkup) (target.Color, target.LineWidth) = (source.Color, source.LineWidth);
-            if (target is IFillable shape && fill is (var color, var pattern, var opacity) && !Redaction.IsMask(target))
-                (shape.FillColor, shape.FillPattern, shape.FillOpacity) = (color, pattern, opacity);
+            if (target is IFillable shape && fill is (var color, var pattern, var opacity, var scale) && !Redaction.IsMask(target))
+                (shape.FillColor, shape.FillPattern, shape.FillOpacity, shape.FillScale) = (color, pattern, opacity, scale);
         }
 
         if (LineStyleOf(source) is { } style)
@@ -67,10 +67,10 @@ public static class StyleMatch
     }
 
     /// <summary>The fill a markup gives: a closed shape's (its colour null for "no fill") or a hatch's; null if it has none to give.</summary>
-    static (string? Color, HatchPattern Pattern, double Opacity)? FillOf(Markup markup) => markup switch
+    static (string? Color, HatchPattern Pattern, double Opacity, double Scale)? FillOf(Markup markup) => markup switch
     {
-        CadHatchMarkup hatch => (hatch.Color, hatch.Pattern, hatch.FillOpacity),
-        IFillable { CanFill: true } shape when !Redaction.IsMask(markup) => (shape.FillColor, shape.FillPattern, shape.FillOpacity),
+        CadHatchMarkup hatch => (hatch.Color, hatch.Pattern, hatch.FillOpacity, hatch.Spacing / CadHatchMarkup.DefaultSpacing),
+        IFillable { CanFill: true } shape when !Redaction.IsMask(markup) => (shape.FillColor, shape.FillPattern, shape.FillOpacity, shape.FillScale),
         _ => null,
     };
 

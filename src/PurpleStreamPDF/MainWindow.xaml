@@ -634,7 +634,7 @@
             </ComboBox>
             <ComboBox x:Name="HatchScalePicker" Width="64" SelectedIndex="2" SelectionChanged="OnHatchScaleChanged" Margin="4,0,0,0"
                       IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="OnPointsPickerKey" LostKeyboardFocus="OnPointsPickerLeft"
-                      ToolTip="Hatch scale: how far apart the hatch lines are on paper. ×1 as the pattern goes (3.175 mm between hatch lines), ×2 twice as wide, ×0.5 half. Pick one, or type your own and press Enter. For new CAD hatches, and changes the selected ones too">
+                      ToolTip="Hatch scale: how far apart the hatch lines are on paper. ×1 as the pattern goes (3.175 mm between hatch lines), ×2 twice as wide, ×0.5 half. Pick one, or type your own and press Enter. For new hatches and hatched fills, and changes the selected ones too">
                 <ComboBoxItem Content="×0.25" Tag="0.25" />
                 <ComboBoxItem Content="×0.5" Tag="0.5" />
                 <ComboBoxItem Content="×1" Tag="1" />

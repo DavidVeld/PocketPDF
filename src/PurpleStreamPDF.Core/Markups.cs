@@ -131,6 +131,7 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
+    public double FillScale { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [.. LabelGeometry.Frame(this, page).Corners().Select(page.ToPdf)];
 
     /// <summary>Top-left corner of the box as the user sees it.</summary>
@@ -342,6 +343,7 @@ public sealed class CloudMarkup : Markup, IFillable, ILeadered
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
+    public double FillScale { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [.. Outline(page).Select(page.ToPdf)];
 
     protected override void CopyLists() => (Vertices, Leaders) = ([.. Vertices], [.. Leaders]);
@@ -408,6 +410,7 @@ public sealed class RectangleMarkup : Markup, IFillable
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
+    public double FillScale { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [Corner1, new(Corner2.X, Corner1.Y), Corner2, new(Corner1.X, Corner2.Y)];
     /// <summary>False for a mask: the corners are then the edge of the fill.</summary>
     public bool HasOutline { get; set; } = true;
@@ -430,6 +433,10 @@ public interface IFillable
     HatchPattern FillPattern { get; set; }
     /// <summary>How solid the fill is, 0 to 1: under 1 the drawing shows through it.</summary>
     double FillOpacity { get; set; }
+    /// <summary>How far apart a patterned fill's lines are, as a multiple of the pattern's own spacing.</summary>
+    double FillScale { get; set; }
+    /// <summary>The hatch lines of a patterned fill, at <see cref="FillScale"/>.</summary>
+    List<(PdfPoint A, PdfPoint B)> FillStrokes(List<PdfPoint> outline) => CadGeometry.HatchStrokes(outline, FillPattern, CadHatchMarkup.DefaultSpacing * FillScale);
     /// <summary>False for a shape that is open just now (an open CAD polyline).</summary>
     bool CanFill => true;
     /// <summary>The edge of the fill, in PDF points.</summary>

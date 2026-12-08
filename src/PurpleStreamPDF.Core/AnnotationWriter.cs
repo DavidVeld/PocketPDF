@@ -504,11 +504,11 @@ static class AnnotationWriter
         appearance.SeeThrough(shape.FillOpacity, () =>
         {
             appearance.Stroke(color, IFillable.PatternLineWidth);
-            foreach (var (from, to) in CadGeometry.HatchStrokes(outline, shape.FillPattern)) appearance.Line(page.ToView(from), page.ToView(to));
+            foreach (var (from, to) in shape.FillStrokes(outline)) appearance.Line(page.ToView(from), page.ToView(to));
         });
         annotation.Elements[FillKey] = new PdfDictionary(document)
         {
-            Elements = { ["/Color"] = ColorArray(document, color), ["/Pattern"] = new PdfName("/" + shape.FillPattern) },
+            Elements = { ["/Color"] = ColorArray(document, color), ["/Pattern"] = new PdfName("/" + shape.FillPattern), ["/Scale"] = new PdfReal(shape.FillScale) },
         };
     }
 

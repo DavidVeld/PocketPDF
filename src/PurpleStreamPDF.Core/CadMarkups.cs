@@ -18,6 +18,7 @@ public sealed class CadLineMarkup : CadMarkup, IFillable
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
+    public double FillScale { get; set; } = 1;
     public bool CanFill => Closed;
     public List<PdfPoint> FillOutline(PageGeometry page) => Points;
 
@@ -37,6 +38,7 @@ public sealed class CadCircleMarkup : CadMarkup, IFillable
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
+    public double FillScale { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => CadGeometry.PathOf(this)!.Value.Points;
 
     public override void Map(Func<PdfPoint, PdfPoint> map)

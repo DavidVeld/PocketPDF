@@ -34,6 +34,13 @@ public partial class App : Application
             window.Background = PurpleWash; // the theme leaves windows clear for Windows' backdrop: a faint purple over it
             UseDarkTitleBar(window, Current.ThemeMode == ThemeMode.Dark || (Current.ThemeMode == ThemeMode.System && WindowsUsesDarkMode()));
         }));
+        // The theme's dropdown rows have no background, so only their text took clicks: a clear one makes the whole row pickable.
+        // On the template's root grid, not its border, whose background the highlight trigger sets.
+        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ComboBoxItem), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
+        {
+            if (VisualTreeHelper.GetChildrenCount((DependencyObject)sender) > 0 && VisualTreeHelper.GetChild((DependencyObject)sender, 0) is System.Windows.Controls.Panel { Background: null } root)
+                root.Background = Brushes.Transparent;
+        }));
         if (e.Args is ["--combine", var filePath, ..])
         {
             StartCombine(filePath);

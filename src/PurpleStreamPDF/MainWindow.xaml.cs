@@ -2802,7 +2802,11 @@ public partial class MainWindow : Window
         if (markup is IFillable { CanFill: true } shape)
         {
             PickFill(shape.FillColor);
-            if (shape.FillColor != null) SelectByTag(HatchPicker, tag => tag == shape.FillPattern.ToString());
+            if (shape.FillColor != null)
+            {
+                SelectByTag(HatchPicker, tag => tag == shape.FillPattern.ToString());
+                PickHatchScale(shape.FillScale);
+            }
         }
         if (FillOpacityOf(markup) is { } opacity) PickFillOpacity(opacity);
         if (MarkupCanvas.TakesFont(markup)) FontPicker.SelectedItem = markup.Font ?? TextLayout.ScreenFontFamily;

@@ -421,7 +421,7 @@ public sealed partial class MarkupCanvas : Canvas
             CadHatchMarkup hatch => fill != null && hatch.Color != fill && Do(() => hatch.Color = fill), // "No fill" leaves a hatch as it is
             IFillable { CanFill: true } shape => shape.FillColor != fill && Do(() =>
             {
-                if (shape.FillColor == null) shape.FillPattern = CurrentHatchPattern; // filling an empty shape takes the fill type picked too
+                if (shape.FillColor == null) (shape.FillPattern, shape.FillScale) = (CurrentHatchPattern, CurrentHatchScale); // filling an empty shape takes the fill type picked too
                 shape.FillColor = fill;
             }),
             _ => false,
@@ -663,12 +663,17 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>How far apart the lines of new hatches are, as a multiple of the pattern's own spacing.</summary>
     public double CurrentHatchScale { get; set; } = 1;
 
-    /// <summary>Sets the scale of new hatches' patterns, and of the selected hatches.</summary>
+    /// <summary>Sets the scale of new hatches' and fills' patterns, and of the selected hatches and closed shapes.</summary>
     public void ApplyHatchScale(double scale)
     {
         CurrentHatchScale = scale;
         double spacing = CadHatchMarkup.DefaultSpacing * scale;
-        ChangeSelected(markup => markup is CadHatchMarkup hatch && Math.Abs(hatch.Spacing - spacing) > 1e-9 && Do(() => hatch.Spacing = spacing));
+        ChangeSelected(markup => markup switch
+        {
+            CadHatchMarkup hatch => Math.Abs(hatch.Spacing - spacing) > 1e-9 && Do(() => hatch.Spacing = spacing),
+            IFillable { CanFill: true } shape => Math.Abs(shape.FillScale - scale) > 1e-9 && Do(() => shape.FillScale = scale),
+            _ => false,
+        });
     }
 
     /// <summary>Sets the pattern of new hatches and filled rectangles, and of the selected hatches and closed shapes.</summary>
@@ -1781,7 +1786,7 @@ public sealed partial class MarkupCanvas : Canvas
             if (Tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle) cadLine.Style = lineStyle; // an offset copy keeps its own
         }
         if (markup is CadHatchMarkup newHatch) newHatch.FillOpacity = CurrentFillOpacity;
-        else if (markup is IFillable { FillColor: not null } filled && !Redaction.IsMask(markup)) filled.FillOpacity = CurrentFillOpacity;
+        else if (markup is IFillable { FillColor: not null } filled && !Redaction.IsMask(markup)) (filled.FillOpacity, filled.FillScale) = (CurrentFillOpacity, CurrentHatchScale);
         markup.Subject = CurrentSubject;
         markup.StampNew();
         _markups.Add(markup);
@@ -3011,7 +3016,7 @@ public sealed partial class MarkupCanvas : Canvas
             yield return fillArea;
             if (filled.FillPattern != HatchPattern.Solid)
             {
-                var hatchLines = CreateHatchLines(CadGeometry.HatchStrokes(fillOutline, filled.FillPattern), fillBrush, IFillable.PatternLineWidth);
+                var hatchLines = CreateHatchLines(filled.FillStrokes(fillOutline), fillBrush, IFillable.PatternLineWidth);
                 hatchLines.Opacity = filled.FillOpacity;
                 yield return hatchLines;
             }

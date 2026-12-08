@@ -32,6 +32,21 @@ public class FillOpacityAndMatchTests
     }
 
     [Fact]
+    public void A_hatched_shape_keeps_its_pattern_scale()
+    {
+        using var source = TestPdf.Create();
+        using var saved = new TestPdf();
+        var outline = new CadLineMarkup
+        {
+            Points = [new(20, 20), new(180, 20), new(180, 80), new(20, 80)], Closed = true,
+            FillColor = "#000000", FillPattern = HatchPattern.Ansi31, FillScale = 2,
+        };
+        Assert.True(((IFillable)outline).FillStrokes(outline.Points).Count < ((IFillable)new CadLineMarkup { FillPattern = HatchPattern.Ansi31 }).FillStrokes(outline.Points).Count);
+        MarkupFile.Save(MarkupFile.Load(source.FilePath), new Dictionary<int, List<Markup>> { [1] = [outline] }, saved.FilePath);
+        Assert.Equal(2, ((IFillable)MarkupFile.Load(saved.FilePath).MarkupsByPage[1].Single()).FillScale);
+    }
+
+    [Fact]
     public void Match_properties_copies_line_to_line_and_fill_to_fill()
     {
         var line = new LineMarkup { Color = "#1E88E5", LineWidth = 2, Style = AreaLineStyle.Dashed };
