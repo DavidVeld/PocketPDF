@@ -360,7 +360,7 @@ public static class CadGeometry
     /// The lines a hatch is drawn with: one set for lines, a second set square to it for a crosshatch, the line families of
     /// an ANSI pattern (dashed where the pattern is), none for solid.
     /// </summary>
-    public static List<(PdfPoint A, PdfPoint B)> HatchStrokes(CadHatchMarkup hatch) => HatchStrokes(hatch.Boundary, hatch.Pattern, hatch.PaperSpacing, hatch.AngleDegrees);
+    public static List<(PdfPoint A, PdfPoint B)> HatchStrokes(CadHatchMarkup hatch) => HatchStrokes(hatch.Boundary, hatch.Pattern, hatch.Spacing, hatch.AngleDegrees);
 
     /// <summary>
     /// For an ANSI pattern <paramref name="spacing"/> scales it (<see cref="CadHatchMarkup.DefaultSpacing"/> is its own size)

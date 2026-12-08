@@ -904,7 +904,7 @@
             </StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right" Padding="0">
                 <Button x:Name="RescaleDashesButton" Click="OnRescaleDashes" Padding="5,1" MinWidth="0" MinHeight="0" Background="Transparent" BorderThickness="0"
-                        ToolTip="Refresh to scale: redraws the dashed and dash-dot lines, the ANSI hatches and the dimensions on this page at the current scale. Otherwise they keep the scale they were drawn at">
+                        ToolTip="Refresh to scale: redraws the dashed and dash-dot lines and the dimensions on this page at the current scale. Otherwise they keep the scale they were drawn at">
                     <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="12" />
                 </Button>
             </StatusBarItem>

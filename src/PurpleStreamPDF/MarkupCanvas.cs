@@ -622,7 +622,7 @@ public sealed partial class MarkupCanvas : Canvas
         CurrentHatchPattern = pattern;
         ChangeSelected(markup => markup switch
         {
-            CadHatchMarkup hatch => hatch.Pattern != pattern && Do(() => (hatch.Pattern, hatch.MmPerPoint) = (pattern, DashScale)), // an ANSI pattern at its real size at this scale
+            CadHatchMarkup hatch => hatch.Pattern != pattern && Do(() => hatch.Pattern = pattern),
             IFillable { CanFill: true } shape => shape.FillPattern != pattern && Do(() => shape.FillPattern = pattern),
             _ => false,
         });
@@ -659,8 +659,8 @@ public sealed partial class MarkupCanvas : Canvas
     double? DashScale => MmPerPoint == DrawingScale.PaperMmPerPoint ? null : MmPerPoint;
 
     /// <summary>
-    /// Brings this page to its current scale, in one undo step: every dashed line's dashes and ANSI hatch sized for it, and
-    /// every dimension showing its length at it. False if nothing changed.
+    /// Brings this page to its current scale, in one undo step: every dashed line's dashes sized for it, and every dimension
+    /// showing its length at it. False if nothing changed.
     /// </summary>
     public bool RefreshToScale()
     {
@@ -672,7 +672,6 @@ public sealed partial class MarkupCanvas : Canvas
                 // Solid lines would change nothing that shows, only their modified time.
                 LineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
                 CadLineMarkup { Style: not AreaLineStyle.Solid } line => line.DashMmPerPoint != scale && Do(() => line.DashMmPerPoint = scale),
-                CadHatchMarkup hatch when CadGeometry.AnsiHatches.ContainsKey(hatch.Pattern) => hatch.MmPerPoint != scale && Do(() => hatch.MmPerPoint = scale),
                 CadDimensionMarkup dimension => Math.Abs(dimension.MmPerPoint / MmPerPoint - 1) > 1e-4 && Do(() => dimension.MmPerPoint = MmPerPoint), // saved scales come back rounded
                 _ => false,
             };
@@ -896,7 +895,7 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case MarkupTool.CadHatch:
-                if (CadGeometry.RegionAround(CadEdges, _page.ToPdf(clickPosition)) is { } boundary) AddMarkup(new CadHatchMarkup { Boundary = boundary, Pattern = CurrentHatchPattern, MmPerPoint = DashScale });
+                if (CadGeometry.RegionAround(CadEdges, _page.ToPdf(clickPosition)) is { } boundary) AddMarkup(new CadHatchMarkup { Boundary = boundary, Pattern = CurrentHatchPattern });
                 else MeasureReadout?.Invoke("Hatch: no closed region here. Close it off with CAD lines first");
                 break;
 
@@ -1894,7 +1893,7 @@ public sealed partial class MarkupCanvas : Canvas
     {
         var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, color ?? CurrentColor, Math.Min(drawing.LineWidth ?? CurrentLineWidth, CurrentLineWidth));
         // A symbol's hatch as the Hatch tool makes one: the hatch type picked, in the fill colour (the line colour while "No fill" is picked) unless a colour was given.
-        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern, hatch.MmPerPoint) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern, drawing.Paper ? null : DashScale);
+        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern);
         return placed;
     }
 

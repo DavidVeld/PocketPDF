@@ -96,7 +96,6 @@ static partial class AnnotationReader
                 {
                     Boundary = boundary, Spacing = cad.Elements.GetReal("/Spacing"), AngleDegrees = cad.Elements.GetReal("/Angle"),
                     Pattern = cad.Elements.ContainsKey("/Pattern") ? Enum.Parse<HatchPattern>(cad.Elements.GetName("/Pattern").TrimStart('/')) : HatchPattern.Lines,
-                    MmPerPoint = cad.Elements.ContainsKey("/Scale") ? cad.Elements.GetReal("/Scale") : null,
                 },
             _ => null,
         };

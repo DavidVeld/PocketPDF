@@ -180,7 +180,6 @@ public static class AssistantTools
                         : throw new ArgumentException("pattern must be lines, crosshatch, solid or ansi31 to ansi38."),
                     Spacing = Check(spec.Spacing ?? CadHatchMarkup.DefaultSpacing, 1, 100, "spacing"),
                     AngleDegrees = Check(spec.AngleDegrees ?? 45, -360, 360, "angleDegrees"),
-                    MmPerPoint = dimensionStyle?.MmPerPoint, // the page's scale: an ANSI pattern at its real size
                     LineWidth = IFillable.PatternLineWidth,
                 };
                 break;
