@@ -12,7 +12,7 @@ public partial class MainWindow
 {
     /// <summary>The style pickers a template remembers, by name.</summary>
     static readonly string[] TemplatePickers =
-        ["ColorPicker", "LineStartPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "FillOpacityPicker", "HatchPicker"];
+        ["ColorPicker", "LineStartPicker", "LineEndPicker", "LineWidthPicker", "FontSizePicker", "ShapePicker", "LineStylePicker", "FillPicker", "FillOpacityPicker", "HatchPicker", "HatchScalePicker"];
 
     /// <summary>The template buttons on the tool bar and, in the same buttons, in the tool palette.</summary>
     void ShowTemplateButtons()
@@ -101,6 +101,7 @@ public partial class MainWindow
             else if (picker == FillPicker && tag != "None") picker.SelectedItem = ColorItem(FillPicker, CustomFillItem, tag);
             else if (picker == LineWidthPicker || picker == FontSizePicker) SelectPoints(picker, double.Parse(tag, System.Globalization.CultureInfo.InvariantCulture));
             else if (picker == FillOpacityPicker) PickFillOpacity(double.Parse(tag, System.Globalization.CultureInfo.InvariantCulture) / 100);
+            else if (picker == HatchScalePicker) PickHatchScale(double.Parse(tag, System.Globalization.CultureInfo.InvariantCulture));
             else SelectByTag(picker, item => item == tag);
         }
     }
@@ -202,7 +203,11 @@ public partial class MainWindow
         if (markup is not CadHatchMarkup) styles["ColorPicker"] = markup.Color;
         if (markup is CloudMarkup area) styles["ShapePicker"] = area.Shape.ToString();
         if (markup is IFillable fillable) styles["FillPicker"] = fillable.CanFill ? fillable.FillColor ?? "None" : "None";
-        if (markup is CadHatchMarkup hatch) styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+        if (markup is CadHatchMarkup hatch)
+        {
+            styles["FillPicker"] = hatch.Color; // a hatch's colour is the fill picker's
+            styles["HatchScalePicker"] = (hatch.Spacing / CadHatchMarkup.DefaultSpacing).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        }
         if (FillOpacityOf(markup) is { } opacity) styles["FillOpacityPicker"] = Percent(opacity);
         return styles;
     }

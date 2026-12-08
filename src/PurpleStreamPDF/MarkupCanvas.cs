@@ -616,6 +616,17 @@ public sealed partial class MarkupCanvas : Canvas
 
     public HatchPattern CurrentHatchPattern { get; set; }
 
+    /// <summary>How far apart the lines of new hatches are, as a multiple of the pattern's own spacing.</summary>
+    public double CurrentHatchScale { get; set; } = 1;
+
+    /// <summary>Sets the scale of new hatches' patterns, and of the selected hatches.</summary>
+    public void ApplyHatchScale(double scale)
+    {
+        CurrentHatchScale = scale;
+        double spacing = CadHatchMarkup.DefaultSpacing * scale;
+        ChangeSelected(markup => markup is CadHatchMarkup hatch && Math.Abs(hatch.Spacing - spacing) > 1e-9 && Do(() => hatch.Spacing = spacing));
+    }
+
     /// <summary>Sets the pattern of new hatches and filled rectangles, and of the selected hatches and closed shapes.</summary>
     public void ApplyHatchPattern(HatchPattern pattern)
     {
@@ -895,7 +906,7 @@ public sealed partial class MarkupCanvas : Canvas
                 break;
 
             case MarkupTool.CadHatch:
-                if (CadGeometry.RegionAround(CadEdges, _page.ToPdf(clickPosition)) is { } boundary) AddMarkup(new CadHatchMarkup { Boundary = boundary, Pattern = CurrentHatchPattern });
+                if (CadGeometry.RegionAround(CadEdges, _page.ToPdf(clickPosition)) is { } boundary) AddMarkup(new CadHatchMarkup { Boundary = boundary, Pattern = CurrentHatchPattern, Spacing = CadHatchMarkup.DefaultSpacing * CurrentHatchScale });
                 else MeasureReadout?.Invoke("Hatch: no closed region here. Close it off with CAD lines first");
                 break;
 
@@ -1893,7 +1904,7 @@ public sealed partial class MarkupCanvas : Canvas
     {
         var placed = DxfPlacement.ToMarkups(drawing, _page!, _page!.ToPdf(at), drawing.Paper ? DrawingScale.PaperMmPerPoint : MmPerPoint, quarterTurns, color ?? CurrentColor, Math.Min(drawing.LineWidth ?? CurrentLineWidth, CurrentLineWidth));
         // A symbol's hatch as the Hatch tool makes one: the hatch type picked, in the fill colour (the line colour while "No fill" is picked) unless a colour was given.
-        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern);
+        foreach (var hatch in placed.OfType<CadHatchMarkup>()) (hatch.Color, hatch.Pattern, hatch.Spacing) = (color ?? CurrentFill ?? CurrentColor, CurrentHatchPattern, hatch.Spacing * CurrentHatchScale);
         return placed;
     }
 

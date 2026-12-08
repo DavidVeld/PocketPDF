@@ -620,6 +620,15 @@
                 <!-- Swaps hatch and crosshatch for the basic ANSI patterns (the code adds them before this) and back. -->
                 <ComboBoxItem x:Name="HatchSetItem" Content="ANSI hatching" Tag="Ansi" ToolTip="List the basic ANSI hatch patterns, ANSI31 to ANSI38" />
             </ComboBox>
+            <ComboBox x:Name="HatchScalePicker" Width="64" SelectedIndex="2" SelectionChanged="OnHatchScaleChanged" Margin="4,0,0,0"
+                      IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="OnPointsPickerKey" LostKeyboardFocus="OnPointsPickerLeft"
+                      ToolTip="Hatch scale: how far apart the hatch lines are on paper. ×1 as the pattern goes (3.175 mm between hatch lines), ×2 twice as wide, ×0.5 half. Pick one, or type your own and press Enter. For new CAD hatches, and changes the selected ones too">
+                <ComboBoxItem Content="×0.25" Tag="0.25" />
+                <ComboBoxItem Content="×0.5" Tag="0.5" />
+                <ComboBoxItem Content="×1" Tag="1" />
+                <ComboBoxItem Content="×2" Tag="2" />
+                <ComboBoxItem Content="×4" Tag="4" />
+            </ComboBox>
             <Separator />
             <!-- Tool templates: the code puts a button here for each one. Hidden for now. -->
             <StackPanel x:Name="TemplateBar" Orientation="Horizontal" Visibility="Collapsed" />

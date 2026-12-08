@@ -242,7 +242,7 @@ its tool's.
 | --- | --- |
 | Line | Colour (also of text), line start and line end (arrow, dot, none, tick), line weight (0.5 to 3 pt, or type any from 0.1 to 20 and press Enter) |
 | Text | Font, text size (8 to 24 pt, or type any from 2 to 200 and press Enter), align left, centre or right (text tool) |
-| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back) |
+| Box | Shape of clouds and callouts (box, circle, polygon), line style (outlines: cloud, dashed, dash-dot, solid, none; lines and CAD lines: solid, dashed, dash-dot, as for gridlines), fill colour, fill opacity (100, 75, 50, 25% or type your own), fill type (hatch, crosshatch, solid; pick ANSI hatching to list ANSI31 to ANSI38 instead of hatch and crosshatch, Standard hatching to go back), hatch scale (×1 as the pattern goes, ×2 lines twice as far apart, ×0.5 half; type your own) |
 
 Dashed and dash-dot lines are sized for the page's scale when drawn: at 1:20 as the patterns go, closer together at
 smaller scales (half as long at 1:40), between a quarter and twice that length. A line keeps the scale it was drawn at;

@@ -2774,7 +2774,11 @@ public partial class MainWindow : Window
         };
         AreaLineStyle? lineStyle = markup switch { CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup line => line.Style, _ => null };
         if (lineStyle is { } style) SelectByTag(LineStylePicker, tag => tag == style.ToString());
-        if (markup is CadHatchMarkup hatch) SelectByTag(HatchPicker, tag => tag == hatch.Pattern.ToString());
+        if (markup is CadHatchMarkup hatch)
+        {
+            SelectByTag(HatchPicker, tag => tag == hatch.Pattern.ToString());
+            PickHatchScale(hatch.Spacing / CadHatchMarkup.DefaultSpacing);
+        }
         if (markup is IFillable { CanFill: true } shape)
         {
             PickFill(shape.FillColor);
@@ -2806,7 +2810,7 @@ public partial class MainWindow : Window
         picker.Text = (string)item.Content; // what was typed ("1,5", "1.50") reads as the list does
     }
 
-    /// <summary>Enter takes the size typed in the line weight, text size or fill opacity picker; Esc puts back the one picked.</summary>
+    /// <summary>Enter takes the size typed in the line weight, text size, fill opacity or hatch scale picker; Esc puts back the one picked.</summary>
     void OnPointsPickerKey(object sender, KeyEventArgs e)
     {
         var picker = (ComboBox)sender;
@@ -2837,6 +2841,18 @@ public partial class MainWindow : Window
             {
                 picker.Text = current;
                 NoticeStatus.Text = "Fill opacity: type a percentage from 1 to 100";
+            }
+            return;
+        }
+        if (picker == HatchScalePicker)
+        {
+            string factor = picker.Text.Replace("×", "").Replace("x", "", StringComparison.OrdinalIgnoreCase).Trim().Replace(',', '.');
+            if (double.TryParse(factor, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && value >= 0.1 && value <= 20)
+                PickHatchScale(value);
+            else
+            {
+                picker.Text = current;
+                NoticeStatus.Text = "Hatch scale: type a factor from 0.1 to 20, 1 as the pattern goes";
             }
             return;
         }
@@ -2963,6 +2979,28 @@ public partial class MainWindow : Window
         }
         FillOpacityPicker.SelectedItem = item;
         FillOpacityPicker.Text = (string)item.Content;
+    }
+
+    void OnHatchScaleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MarkupLayer != null && HatchScalePicker.SelectedItem is FrameworkElement { Tag: string factor })
+            MarkupLayer.ApplyHatchScale(double.Parse(factor, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Shows a hatch scale in its picker, adding it in order if the list lacks it (a hatch's own, or one typed).</summary>
+    void PickHatchScale(double scale)
+    {
+        // The tag keeps the scale exactly, so showing a hatch's own (a symbol's, say) changes nothing when it gets picked.
+        static double Of(ComboBoxItem item) => double.Parse((string)item.Tag, CultureInfo.InvariantCulture);
+        var items = HatchScalePicker.Items.Cast<ComboBoxItem>().ToList();
+        var item = items.FirstOrDefault(listed => Math.Abs(Of(listed) - scale) < 1e-9);
+        if (item == null)
+        {
+            item = new ComboBoxItem { Content = $"×{Math.Round(scale, 2).ToString(CultureInfo.InvariantCulture)}", Tag = scale.ToString("R", CultureInfo.InvariantCulture) };
+            HatchScalePicker.Items.Insert(items.Count(listed => Of(listed) < scale), item);
+        }
+        HatchScalePicker.SelectedItem = item;
+        HatchScalePicker.Text = (string)item.Content;
     }
 
     void OnHatchPatternChanged(object sender, SelectionChangedEventArgs e)
