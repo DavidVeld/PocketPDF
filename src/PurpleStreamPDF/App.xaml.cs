@@ -36,7 +36,8 @@ public partial class App : Application
         }));
         // The theme's dropdown rows have no background, so only their text took clicks: a clear one makes the whole row pickable.
         // On the template's root grid, not its border, whose background the highlight trigger sets.
-        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ComboBoxItem), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
+        // On SizeChanged, not Loaded: WPF only sends Loaded to elements with a handler of their own, so a class handler never hears it.
+        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ComboBoxItem), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((sender, _) =>
         {
             if (VisualTreeHelper.GetChildrenCount((DependencyObject)sender) > 0 && VisualTreeHelper.GetChild((DependencyObject)sender, 0) is System.Windows.Controls.Panel { Background: null } root)
                 root.Background = Brushes.Transparent;
