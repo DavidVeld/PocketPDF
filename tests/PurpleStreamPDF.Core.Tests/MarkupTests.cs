@@ -32,6 +32,29 @@ public class MarkupTests
         Assert.Equal(LabelGeometry.BoxPoints(box)[7], leader[0]);
         Assert.Equal(250, leader[1].X, 6);
         Assert.Equal(new ViewPoint(200, 150), new ViewPoint(Math.Round(leader[2].X, 6), Math.Round(leader[2].Y, 6))); // the area's right edge, level with the break point
+
+        cloud.Tip = page.ToPdf(new ViewPoint(150, 230)); // its end dragged below the area: it ends on the bottom edge
+        leader = LabelGeometry.CloudLeader(cloud, page, outline);
+        Assert.Equal(new ViewPoint(150, 200), new ViewPoint(Math.Round(leader[2].X, 6), Math.Round(leader[2].Y, 6)));
+    }
+
+    [Fact]
+    public void A_callout_has_its_leader_to_the_area_first_then_further_leaders_from_its_box_as_text_has()
+    {
+        var page = new PageGeometry(0, 0, 600, 800, 0);
+        var cloud = new CloudMarkup
+        {
+            Vertices = [page.ToPdf(new ViewPoint(100, 100)), page.ToPdf(new ViewPoint(200, 200))], Shape = AreaShape.Box, Style = AreaLineStyle.Solid,
+            TextPosition = page.ToPdf(new ViewPoint(300, 50)), Text = "Note", TagHeight = 60,
+            Leaders = [new TextLeader(page.ToPdf(new ViewPoint(400, 300)), null, 4)],
+        };
+        var box = LabelGeometry.TagBox(cloud, page);
+        Assert.Equal(110, box.Bottom, 6); // dragged taller than its one line
+        var leaders = LabelGeometry.CloudLeaders(cloud, page, cloud.Outline(page));
+        Assert.Equal(2, leaders.Count);
+        Assert.Equal(LabelGeometry.CloudLeader(cloud, page, cloud.Outline(page)), leaders[0]);
+        Assert.Equal(LabelGeometry.BoxPoints(box)[4], leaders[1][0]); // from the box's bottom right
+        Assert.Equal(400, leaders[1][^1].X, 6);
     }
 
     [Fact]

@@ -109,13 +109,24 @@ public abstract class Markup
 /// A text's leader: from one of its box's eight points (<see cref="Start"/>, see <see cref="LabelGeometry.BoxPoints"/>)
 /// through a break point (<see cref="Knee"/>, null for a straight leader, which stays put when the text moves) to <see cref="Tip"/>.
 /// </summary>
-public sealed record TextLeader(PdfPoint Tip, PdfPoint? Knee, int Start);
+public sealed record TextLeader(PdfPoint Tip, PdfPoint? Knee, int Start)
+{
+    /// <summary>The leader with its break point and tip moved by <paramref name="map"/>.</summary>
+    public TextLeader Mapped(Func<PdfPoint, PdfPoint> map) => this with { Knee = Knee is { } knee ? map(knee) : null, Tip = map(Tip) };
+}
+
+/// <summary>A markup with text whose box can have leaders (see <see cref="TextLeader"/>), all ending alike: text and callouts.</summary>
+public interface ILeadered
+{
+    List<TextLeader> Leaders { get; set; }
+    LineEnding Ending { get; set; }
+}
 
 /// <summary>
 /// Text in a box, its border shown or not. Text can have any number of leaders (see <see cref="TextLeader"/>), all ending
 /// alike. Text with a leader and no border is a tag. The box can be filled, as callouts from other viewers often are.
 /// </summary>
-public sealed class TextMarkup : Markup, IFillable
+public sealed class TextMarkup : Markup, IFillable, ILeadered
 {
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
@@ -147,7 +158,7 @@ public sealed class TextMarkup : Markup, IFillable
     public override void Map(Func<PdfPoint, PdfPoint> map)
     {
         TextPosition = map(TextPosition);
-        Leaders = [.. Leaders.Select(leader => leader with { Knee = leader.Knee is { } knee ? map(knee) : null, Tip = map(leader.Tip) })];
+        Leaders = [.. Leaders.Select(leader => leader.Mapped(map))];
     }
 }
 
@@ -242,7 +253,7 @@ public enum AreaLineStyle { Cloud, Dashed, Solid, None, DashDot }
 /// An area (polygon, box or circle) outlined as a revision cloud, dashes, a solid line or nothing, optionally with a
 /// leader to a text tag. The callout, tag and cloud tools all draw one; they only start with a different outline.
 /// </summary>
-public sealed class CloudMarkup : Markup, IFillable
+public sealed class CloudMarkup : Markup, IFillable, ILeadered
 {
     /// <summary>Dash and gap lengths of a dashed outline, in line widths of at least a point.</summary>
     public static readonly double[] Dashes = [6, 3];
@@ -309,23 +320,31 @@ public sealed class CloudMarkup : Markup, IFillable
     public int? LeaderStart { get; set; }
     /// <summary>The tag leader's break point; null for a straight leader.</summary>
     public PdfPoint? Knee { get; set; }
+    /// <summary>Where the tag leader's end was dragged to: it ends on the area's outline nearest this; null for nearest its break point or start.</summary>
+    public PdfPoint? Tip { get; set; }
     /// <summary>The tag leader's line weight in points; null for the outline's (callouts saved before leaders had their own).</summary>
     public double? LeaderWidth { get; set; }
-    /// <summary>The tag box's width when set wider than its text (Align text box widths), in points; null to fit the text.</summary>
+    /// <summary>The tag box's width when set wider than its text (Align text box widths, or its resize grip), in points; null to fit the text.</summary>
     public double? TagWidth { get; set; }
+    /// <summary>The tag box's height when dragged taller than its text, in points; null to fit the text.</summary>
+    public double? TagHeight { get; set; }
+    /// <summary>The tag's further leaders, from its box's points to wherever they point, as a text's; the leader to the area is not among them.</summary>
+    public List<TextLeader> Leaders { get; set; } = [];
 
     public string? FillColor { get; set; }
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
     public List<PdfPoint> FillOutline(PageGeometry page) => [.. Outline(page).Select(page.ToPdf)];
 
-    protected override void CopyLists() => Vertices = [.. Vertices];
+    protected override void CopyLists() => (Vertices, Leaders) = ([.. Vertices], [.. Leaders]);
 
     public override void Map(Func<PdfPoint, PdfPoint> map)
     {
         for (int i = 0; i < Vertices.Count; i++) Vertices[i] = map(Vertices[i]);
+        Leaders = [.. Leaders.Select(leader => leader.Mapped(map))];
         if (TextPosition is { } position) TextPosition = map(position);
         if (Knee is { } knee) Knee = map(knee);
+        if (Tip is { } tip) Tip = map(tip);
     }
 }
 

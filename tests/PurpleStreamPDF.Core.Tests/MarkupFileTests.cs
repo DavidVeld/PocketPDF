@@ -331,7 +331,7 @@ public class MarkupFileTests
             new LineMarkup { Start = new(150, 300), End = new(250, 310), Ending = LineEnding.Dot },
             new LineMarkup { Start = new(150, 330), End = new(250, 340), StartEnding = LineEnding.Tick, Ending = LineEnding.Arrow }, // both ends
             new RectangleMarkup { Corner1 = new(330, 150), Corner2 = new(380, 250), Color = "#123456", LineWidth = 2 },
-            new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow, LeaderStart = 6, Knee = new(470, 90), TagWidth = 80, LeaderWidth = 0.5 },
+            new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow, LeaderStart = 6, Knee = new(470, 90), Tip = new(420, 55), TagWidth = 80, TagHeight = 40, Leaders = [new(new(500, 60), new(480, 70), 2), new(new(520, 130), null, 4)], LeaderWidth = 0.5 },
             new CloudMarkup { Vertices = [new(400, 130), new(460, 190)], Shape = AreaShape.Circle, Style = AreaLineStyle.Solid, TextPosition = new(465, 205), Text = "Circle" },
             new CloudMarkup { Vertices = [new(400, 230), new(460, 290)], Shape = AreaShape.Circle, Style = AreaLineStyle.None },
             new RectangleMarkup { Corner1 = new(100, 400), Corner2 = new(160, 440), LineWidth = 2, FillColor = "#FFFF00" },
@@ -518,7 +518,18 @@ public class MarkupFileTests
                 Assert.Equal(cloud.LeaderStart, actualCloud.LeaderStart);
                 Assert.Equal(cloud.Knee.HasValue, actualCloud.Knee.HasValue);
                 if (cloud.Knee is { } tagKnee) AssertClose(tagKnee, actualCloud.Knee!.Value);
+                Assert.Equal(cloud.Tip.HasValue, actualCloud.Tip.HasValue);
+                if (cloud.Tip is { } tagTip) AssertClose(tagTip, actualCloud.Tip!.Value);
                 Assert.Equal(cloud.TagWidth, actualCloud.TagWidth);
+                Assert.Equal(cloud.TagHeight, actualCloud.TagHeight);
+                Assert.Equal(cloud.Leaders.Count, actualCloud.Leaders.Count);
+                for (int i = 0; i < cloud.Leaders.Count; i++)
+                {
+                    AssertClose(cloud.Leaders[i].Tip, actualCloud.Leaders[i].Tip);
+                    Assert.Equal(cloud.Leaders[i].Knee.HasValue, actualCloud.Leaders[i].Knee.HasValue);
+                    if (cloud.Leaders[i].Knee is { } bend) AssertClose(bend, actualCloud.Leaders[i].Knee!.Value);
+                    Assert.Equal(cloud.Leaders[i].Start, actualCloud.Leaders[i].Start);
+                }
                 Assert.Equal(cloud.LeaderWidth, actualCloud.LeaderWidth);
                 break;
             case PenMarkup pen:

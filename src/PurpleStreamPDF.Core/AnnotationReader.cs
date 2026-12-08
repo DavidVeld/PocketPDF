@@ -218,7 +218,13 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             cloud.Ending = tag.Elements.ContainsKey("/End") ? EndingOf(tag.Elements.GetName("/End")) : tag.Elements.GetBoolean("/Arrow") ? LineEnding.Arrow : LineEnding.None;
             if (tag.Elements.ContainsKey("/Start")) cloud.LeaderStart = tag.Elements.GetInteger("/Start");
             if (tag.Elements.GetObject("/Knee") is PdfArray knee) cloud.Knee = Points(knee)[0];
+            if (tag.Elements.GetObject("/Tip") is PdfArray tip) cloud.Tip = Points(tip)[0];
             if (tag.Elements.ContainsKey("/Width")) cloud.TagWidth = tag.Elements.GetReal("/Width");
+            if (tag.Elements.ContainsKey("/Height")) cloud.TagHeight = tag.Elements.GetReal("/Height");
+            if (tag.Elements.GetObject("/Leaders") is PdfArray leaders)
+                cloud.Leaders = [.. leaders.Elements.Select(Resolve).OfType<PdfDictionary>().Where(entry => entry.Elements.GetObject("/Tip") is PdfArray)
+                    .Select(entry => new TextLeader(Points((PdfArray)entry.Elements.GetObject("/Tip")!)[0],
+                        entry.Elements.GetObject("/Knee") is PdfArray bend ? Points(bend)[0] : null, entry.Elements.GetInteger("/Start")))];
             if (tag.Elements.ContainsKey("/LW")) cloud.LeaderWidth = tag.Elements.GetReal("/LW");
         }
         return cloud;

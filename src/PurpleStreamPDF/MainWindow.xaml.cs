@@ -78,7 +78,7 @@ public partial class MainWindow : Window
                 = AlignToMiddleButton.IsEnabled = AlignToBottomButton.IsEnabled = MarkupLayer.Selection.Count > 1;
             SpreadAcrossButton.IsEnabled = SpreadDownButton.IsEnabled = MarkupLayer.Selection.Count > 2;
             AlignWidthsButton.IsEnabled = MarkupLayer.Selection.Count(markup => markup is TextMarkup or CloudMarkup { TextPosition: not null }) > 1;
-            RemoveLeaderButton.IsEnabled = MarkupLayer.Selection.Any(markup => markup is TextMarkup); // a leader may be dragged out while selected
+            RemoveLeaderButton.IsEnabled = MarkupLayer.Selection.Any(markup => markup is TextMarkup or CloudMarkup { TextPosition: not null }); // a leader may be dragged out while selected
             MatchPropertiesButton.IsEnabled = MarkupLayer.Selection is [var only] && StyleMatch.CanMatch(only);
         };
         LoadShortcuts();

@@ -184,10 +184,11 @@ static class AnnotationWriter
                 {
                     // shortcut: the tag lives in the cloud's appearance; a viewer that redraws the polygon from /Vertices drops it. Save it as a grouped callout if that matters.
                     var box = LabelGeometry.TagBox(cloud, page);
-                    var leader = LabelGeometry.CloudLeader(cloud, page, vertices);
-                    var arrowHead = appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LeaderWidth ?? cloud.LineWidth, leader.Length == 3 ? leader[1] : null);
+                    var leaders = LabelGeometry.CloudLeaders(cloud, page, vertices);
+                    var arrowHeads = leaders.SelectMany(leader =>
+                        appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LeaderWidth ?? cloud.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
                     appearance.Text(box.TopLeft, cloud.Text, cloud.FontSize, cloud.Color, cloud.Font);
-                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leader, .. arrowHead]).Inflate(cloud.LineWidth);
+                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leaders.SelectMany(leader => leader), .. arrowHeads]).Inflate(cloud.LineWidth);
                     annotation.Elements["/Contents"] = new PdfString(cloud.Text.Replace("\n", "\r"), PdfStringEncoding.Unicode);
                     var tag = new PdfDictionary(document)
                     {
@@ -200,7 +201,16 @@ static class AnnotationWriter
                     };
                     if (cloud.LeaderStart is { } start) tag.Elements["/Start"] = new PdfInteger(start); // the box point its leader starts at
                     if (cloud.Knee is { } knee) tag.Elements["/Knee"] = Numbers(document, [knee]); // its break point
+                    if (cloud.Tip is { } tip) tag.Elements["/Tip"] = Numbers(document, [tip]); // where its end was dragged to
                     if (cloud.TagWidth is { } width) tag.Elements["/Width"] = new PdfReal(width); // its box's width, when set
+                    if (cloud.TagHeight is { } height) tag.Elements["/Height"] = new PdfReal(height); // and height
+                    if (cloud.Leaders.Count > 0) // its further leaders: each tip, break point if bent, and box point
+                        tag.Elements["/Leaders"] = new PdfArray(document, [.. cloud.Leaders.Select(leader =>
+                        {
+                            var entry = new PdfDictionary(document) { Elements = { ["/Tip"] = Numbers(document, [leader.Tip]), ["/Start"] = new PdfInteger(leader.Start) } };
+                            if (leader.Knee is { } bend) entry.Elements["/Knee"] = Numbers(document, [bend]);
+                            return entry;
+                        })]);
                     if (cloud.LeaderWidth is { } leaderWidth) tag.Elements["/LW"] = new PdfReal(leaderWidth); // its leader's weight, apart from the outline's
                     annotation.Elements[CloudTagKey] = tag;
                 }

@@ -195,7 +195,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Align top, middle, bottom | AT, AM, AB | The same, up and down. |
 | Distribute horizontally, vertically | DH, DV | Three or more selected markups: equal gaps between them, side to side or top to bottom. The outermost two stay put. |
 | Align text box widths | AW | Two or more selected texts, tags or callouts: their text boxes all as wide as the widest, keeping their left edges, so with the left edges lined up their leaders start in line. |
-| Remove leaders | RL | The selected text loses all its leaders and keeps its box. |
+| Remove leaders | RL | The selected text loses all its leaders and keeps its box; a callout keeps only its leader to its area. |
 | Select text | ST | Select the drawing's own text to copy it, or right-click to highlight it. |
 | Text | TX | Click to place text, or drag a box for it to wrap in. |
 | Callout | CA | Mark an area (box, circle or polygon), then click where the text goes. |
@@ -367,7 +367,8 @@ the boxes in the status bar, and Enter applies it.
   adds a corner, Ctrl+click a corner removes it.
 - **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles
   of its sides. A selected text shows its box dotted and the eight points: drag one out to give the text a leader to
-  wherever you drop it (text with a leader is a tag). Text can have as many leaders as you drag out, all ending alike. New leaders, from
+  wherever you drop it (text with a leader is a tag). Text can have as many leaders as you drag out, all ending alike. A new leader ends in the
+  line end picked, or in an arrow while None is picked, as a leader points at something. New leaders, from
   the Tag and Callout tools too, are 0.5 pt whatever line weight is picked; pick another with a tag selected to
   change its leader (a callout's weight is its outline's, and its leader stays 0.5 pt). Click a leader to edit it: the
   box's eight points, the break point and the end show. A leader starts at one of the eight points (drag its start
@@ -380,9 +381,12 @@ the boxes in the status bar, and Enter applies it.
   the ends stay on what the leaders point at, and a straight leader stays straight. Move, Copy, Rotate and Mirror
   take the leaders along. Right-click a leader ▸ Delete leader takes that one off; Remove leaders (RL) takes them all;
   right-click the text elsewhere (on one of its box points) ▸ Add leader puts a short one there, ready to drag its end. The small grip just off the box's bottom-right
-  corner resizes it, and the text wraps to the new width. Callouts work the same: click the leader for the text's
-  eight points and the break point, and drag the text to move it (and the break point) without the area; the
-  leader ends on the area's edge nearest the break point.
+  corner resizes it, and the text wraps to the new width. Callouts work the same: a selected callout shows its
+  text's box dotted, the eight points (drag one out for another leader) and the resize grip, which makes the box
+  wider or taller; click a leader for its break point and end, and the eight points then move its start. Add leader
+  and Delete leader are on the right-click menu too. Drag the text to move it (and the break points) without the
+  area. The callout's first leader always points at its area and can't be deleted: it ends on the area's edge
+  nearest its break point, or nearest where its end was dragged to, so it stays on the area as that changes.
 - **Bring to front, Bring forward, Send backward, Send to back**: change which of the selected markups lie over
   which, one step at a time or all the way. Placed sheets stay under markups, and hatches under the rest. The saved
   file keeps the order, so other viewers stack them the same way.

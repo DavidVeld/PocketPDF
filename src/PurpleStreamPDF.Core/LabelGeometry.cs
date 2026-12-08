@@ -55,30 +55,37 @@ public static class LabelGeometry
         return new(Pull(at.X, start.X, tip.X, reach), Pull(at.Y, start.Y, tip.Y, reach));
     }
 
-    /// <summary>One of a text's leaders, from its box point through its break point (if bent) to its tip.</summary>
-    public static ViewPoint[] Leader(TextMarkup text, TextLeader leader, PageGeometry page) =>
-        [BoxPoints(Frame(text, page))[Math.Clamp(leader.Start, 0, 7)], .. leader.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(leader.Tip)];
+    /// <summary>A leader from a point of <paramref name="box"/> through its break point (if bent) to its tip.</summary>
+    public static ViewPoint[] Leader(ViewRect box, TextLeader leader, PageGeometry page) =>
+        [BoxPoints(box)[Math.Clamp(leader.Start, 0, 7)], .. leader.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(leader.Tip)];
+
+    /// <summary>One of a text's leaders, as <see cref="Leader(ViewRect, TextLeader, PageGeometry)"/> from its box.</summary>
+    public static ViewPoint[] Leader(TextMarkup text, TextLeader leader, PageGeometry page) => Leader(Frame(text, page), leader, page);
 
     /// <summary>All of a text's leaders, each as <see cref="Leader(TextMarkup, TextLeader, PageGeometry)"/>.</summary>
     public static List<ViewPoint[]> Leaders(TextMarkup text, PageGeometry page) => [.. text.Leaders.Select(leader => Leader(text, leader, page))];
 
-    /// <summary>A cloud tag's box round its text, as wide as its set width if that is wider.</summary>
+    /// <summary>A cloud tag's box round its text, as wide and tall as its set size if that is bigger.</summary>
     public static ViewRect TagBox(CloudMarkup cloud, PageGeometry page)
     {
         var fit = Box(page.ToView(cloud.TextPosition ?? default), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font);
-        return fit with { Right = Math.Max(fit.Right, fit.Left + (cloud.TagWidth ?? 0)) };
+        return fit with { Right = Math.Max(fit.Right, fit.Left + (cloud.TagWidth ?? 0)), Bottom = Math.Max(fit.Bottom, fit.Top + (cloud.TagHeight ?? 0)) };
     }
+
+    /// <summary>All of a callout's leaders: the one to its area (<see cref="CloudLeader"/>) first, then its further ones from its box.</summary>
+    public static List<ViewPoint[]> CloudLeaders(CloudMarkup cloud, PageGeometry page, IReadOnlyList<ViewPoint> outline) =>
+        [CloudLeader(cloud, page, outline), .. cloud.Leaders.Select(leader => Leader(TagBox(cloud, page), leader, page))];
 
     /// <summary>
     /// A cloud tag's leader: from the box point picked (or the one nearest the area), through its break point if bent, to
-    /// the point on the area's <paramref name="outline"/> nearest the break point (or the start; unpicked, the box's middle).
+    /// the point on the area's <paramref name="outline"/> nearest its dragged tip, else the break point (or the start; unpicked, the box's middle).
     /// </summary>
     public static ViewPoint[] CloudLeader(CloudMarkup cloud, PageGeometry page, IReadOnlyList<ViewPoint> outline)
     {
         var box = TagBox(cloud, page);
         var points = BoxPoints(box);
         ViewPoint? knee = cloud.Knee is { } bend ? page.ToView(bend) : null;
-        var aim = knee ?? (cloud.LeaderStart is { } picked ? points[Math.Clamp(picked, 0, 7)] : new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
+        var aim = cloud.Tip is { } tip ? page.ToView(tip) : knee ?? (cloud.LeaderStart is { } picked ? points[Math.Clamp(picked, 0, 7)] : new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
         var (_, onCloud) = CloudGeometry.NearestPointOnEdges(outline, aim);
         var start = points[cloud.LeaderStart is { } index ? Math.Clamp(index, 0, 7) : NearestBoxPoint(box, knee ?? onCloud)];
         return knee is { } k ? [start, k, onCloud] : [start, onCloud];
