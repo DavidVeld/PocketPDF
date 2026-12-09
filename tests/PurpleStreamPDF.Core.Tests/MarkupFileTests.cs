@@ -325,6 +325,7 @@ public class MarkupFileTests
         List<Markup> original =
         [
             new TextMarkup { Leaders = [new(new(300, 200), null, 7)], TextPosition = new(400, 300), Text = "Tag", Ending = LineEnding.None },
+            new TextMarkup { Leaders = [new(new(520, 360), null, 3)], TextPosition = new(450, 330), Text = "Turned", HasBorder = true, Rotation = 30 }, // turned: its corner and leader start kept
             new CloudMarkup { Vertices = [new(150, 100), new(250, 100), new(250, 180)], TextPosition = new(300, 120), Text = "Cloud tag", FontSize = 10, Ending = LineEnding.Dot },
             new PenMarkup { Points = [new(120, 320), new(200, 330), new(280, 310)], Color = "#000000", LineWidth = 2 },
             new LineMarkup { Start = new(140, 260), End = new(240, 280), Ending = LineEnding.Arrow, LineWidth = 3 },
@@ -332,7 +333,7 @@ public class MarkupFileTests
             new LineMarkup { Start = new(150, 330), End = new(250, 340), StartEnding = LineEnding.Tick, Ending = LineEnding.Arrow }, // both ends
             new RectangleMarkup { Corner1 = new(330, 150), Corner2 = new(380, 250), Color = "#123456", LineWidth = 2 },
             new CloudMarkup { Vertices = [new(400, 60), new(440, 100)], Shape = AreaShape.Box, Style = AreaLineStyle.Dashed, TextPosition = new(450, 115), Text = "Box", Ending = LineEnding.Arrow, LeaderStart = 6, Knee = new(470, 90), Tip = new(420, 55), TagWidth = 80, TagHeight = 40, Align = TextAlign.Center, VerticalAlign = TextVerticalAlign.Bottom, Leaders = [new(new(500, 60), new(480, 70), 2), new(new(520, 130), null, 4)], LeaderWidth = 0.5 },
-            new CloudMarkup { Vertices = [new(400, 130), new(460, 190)], Shape = AreaShape.Circle, Style = AreaLineStyle.Solid, TextPosition = new(465, 205), Text = "Circle" },
+            new CloudMarkup { Vertices = [new(400, 130), new(460, 190)], Shape = AreaShape.Circle, Style = AreaLineStyle.Solid, TextPosition = new(465, 205), Text = "Circle", TagRotation = -45 },
             new CloudMarkup { Vertices = [new(400, 230), new(460, 290)], Shape = AreaShape.Circle, Style = AreaLineStyle.None },
             new RectangleMarkup { Corner1 = new(100, 400), Corner2 = new(160, 440), LineWidth = 2, FillColor = "#FFFF00" },
             new RectangleMarkup { Corner1 = new(200, 400), Corner2 = new(260, 440), FillColor = RectangleMarkup.MaskFill, HasOutline = false },
@@ -487,6 +488,7 @@ public class MarkupFileTests
                 Assert.Equal(text.Align, actualText.Align);
                 Assert.Equal(text.LineWidth, actualText.LineWidth);
                 Assert.Equal(text.HasBorder, actualText.HasBorder);
+                Assert.Equal(text.Rotation, actualText.Rotation, 6);
                 AssertClose(text.TextPosition, actualText.TextPosition);
                 Assert.Equal(text.Leaders.Count, actualText.Leaders.Count);
                 if (text.Leaders.Count > 0) Assert.Equal(text.Ending, actualText.Ending);
@@ -524,6 +526,7 @@ public class MarkupFileTests
                 Assert.Equal(cloud.TagHeight, actualCloud.TagHeight);
                 Assert.Equal(cloud.Align, actualCloud.Align);
                 Assert.Equal(cloud.VerticalAlign, actualCloud.VerticalAlign);
+                Assert.Equal(cloud.TagRotation, actualCloud.TagRotation, 6);
                 Assert.Equal(cloud.Leaders.Count, actualCloud.Leaders.Count);
                 for (int i = 0; i < cloud.Leaders.Count; i++)
                 {

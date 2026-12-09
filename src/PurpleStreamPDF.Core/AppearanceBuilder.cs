@@ -49,6 +49,21 @@ sealed class AppearanceBuilder
         return Append("Q");
     }
 
+    /// <summary>Draws what <paramref name="draw"/> adds turned <paramref name="degrees"/> anticlockwise as seen about <paramref name="box"/>'s top-left corner.</summary>
+    public AppearanceBuilder Turned(ViewRect box, double degrees, Action draw)
+    {
+        if (degrees == 0)
+        {
+            draw();
+            return this;
+        }
+        double radians = degrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
+        // In view space (y down): x' = x cos + y sin, y' = -x sin + y cos, about the corner.
+        Append($"q {Number(cos)} {Number(-sin)} {Number(sin)} {Number(cos)} {Number(box.Left - box.Left * cos - box.Top * sin)} {Number(box.Top + box.Left * sin - box.Top * cos)} cm");
+        draw();
+        return Append("Q");
+    }
+
     public AppearanceBuilder Line(ViewPoint from, ViewPoint to) =>
         Append($"{Number(from.X)} {Number(from.Y)} m {Number(to.X)} {Number(to.Y)} l S");
 

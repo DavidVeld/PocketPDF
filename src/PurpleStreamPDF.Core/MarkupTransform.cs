@@ -136,11 +136,13 @@ public static class MarkupTransform
     static void KeepLabelsLevel(Markup markup, PageGeometry page, (double XX, double XY, double YX, double YY) m)
     {
         ViewPoint Apply(double x, double y) => new(m.XX * x + m.XY * y, m.YX * x + m.YY * y);
-        PdfPoint Level(PdfPoint movedTopLeft, ViewRect box)
+        PdfPoint Level(PdfPoint movedTopLeft, ViewRect box, double degrees) // a turned box keeps its turn, so its middle is off its corner the turned way
         {
             var view = page.ToView(movedTopLeft);
-            var half = Apply(box.Width / 2, box.Height / 2);
-            return page.ToPdf(new ViewPoint(view.X + half.X - box.Width / 2, view.Y + half.Y - box.Height / 2));
+            var centre = LabelGeometry.Centre(box, degrees);
+            double halfX = centre.X - box.Left, halfY = centre.Y - box.Top;
+            var half = Apply(halfX, halfY);
+            return page.ToPdf(new ViewPoint(view.X + half.X - halfX, view.Y + half.Y - halfY));
         }
         int MovedBoxPoint(ViewRect box, int index)
         {
@@ -152,12 +154,12 @@ public static class MarkupTransform
         {
             case TextMarkup text:
                 var box = LabelGeometry.Frame(text, page);
-                text.TextPosition = Level(text.TextPosition, box);
+                text.TextPosition = Level(text.TextPosition, box, text.Rotation);
                 text.Leaders = [.. text.Leaders.Select(leader => leader with { Start = MovedBoxPoint(box, leader.Start) })];
                 break;
             case CloudMarkup { TextPosition: { } tag } cloud:
                 var label = LabelGeometry.TagBox(cloud, page);
-                cloud.TextPosition = Level(tag, label);
+                cloud.TextPosition = Level(tag, label, cloud.TagRotation);
                 if (cloud.LeaderStart is { } picked) cloud.LeaderStart = MovedBoxPoint(label, picked);
                 cloud.Leaders = [.. cloud.Leaders.Select(leader => leader with { Start = MovedBoxPoint(label, leader.Start) })];
                 break;
@@ -181,13 +183,13 @@ public static class MarkupTransform
             case PlacedSheetMarkup sheet:
                 return sheet.Visible(page);
         }
-        if (markup is TextMarkup text) return LabelGeometry.Frame(text, page); // its box only: lined up, the text moves and its leader stays on what it points at
+        if (markup is TextMarkup text) return ViewRect.Around(LabelGeometry.Corners(LabelGeometry.Frame(text, page), text.Rotation)); // its box only: lined up, the text moves and its leader stays on what it points at
         var points = new List<ViewPoint>();
         markup.Map(point => { points.Add(page.ToView(point)); return point; }); // every point the markup has, left where it is
         switch (markup)
         {
             case CloudMarkup { TextPosition: { } tag } cloud:
-                points.AddRange(LabelGeometry.Box(page.ToView(tag), cloud.Text, cloud.FontSize, hasBorder: false, cloud.LineWidth, cloud.Font).Corners());
+                points.AddRange(LabelGeometry.Corners(LabelGeometry.TagBox(cloud, page), cloud.TagRotation));
                 break;
         }
         return ViewRect.Around(points);

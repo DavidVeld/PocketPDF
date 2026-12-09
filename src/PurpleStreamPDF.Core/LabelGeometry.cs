@@ -48,17 +48,34 @@ public static class LabelGeometry
     /// <summary>The width a callout's lines are centred or right-aligned in: its box's, when set; null when it fits the text.</summary>
     public static double? AlignWidth(CloudMarkup cloud, PageGeometry page) => cloud.TagWidth == null ? null : TagBox(cloud, page).Width;
 
-    /// <summary>The eight points a leader can start at: the corners and side middles, clockwise from the top left.</summary>
-    public static ViewPoint[] BoxPoints(ViewRect box)
+    /// <summary>How far a text's or callout's box is turned (see <see cref="TextMarkup.Rotation"/>); 0 for other markups.</summary>
+    public static double Rotation(Markup markup) => markup switch { TextMarkup text => text.Rotation, CloudMarkup cloud => cloud.TagRotation, _ => 0 };
+
+    /// <summary><paramref name="point"/> of <paramref name="box"/> where it is seen with the box turned <paramref name="degrees"/> anticlockwise about its top-left corner.</summary>
+    public static ViewPoint Turned(ViewPoint point, ViewRect box, double degrees)
+    {
+        if (degrees == 0) return point;
+        double radians = degrees * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians), dx = point.X - box.Left, dy = point.Y - box.Top;
+        return new(box.Left + dx * cos + dy * sin, box.Top - dx * sin + dy * cos); // y runs down the screen
+    }
+
+    /// <summary>The box's corners as seen, turned <paramref name="degrees"/>, clockwise from the top left.</summary>
+    public static ViewPoint[] Corners(ViewRect box, double degrees) => [.. box.Corners().Select(corner => Turned(corner, box, degrees))];
+
+    /// <summary>The box's middle as seen, turned <paramref name="degrees"/>.</summary>
+    public static ViewPoint Centre(ViewRect box, double degrees) => Turned(new((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2), box, degrees);
+
+    /// <summary>The eight points a leader can start at: the corners and side middles, clockwise from the top left, the box turned <paramref name="degrees"/>.</summary>
+    public static ViewPoint[] BoxPoints(ViewRect box, double degrees = 0)
     {
         double midX = (box.Left + box.Right) / 2, midY = (box.Top + box.Bottom) / 2;
-        return [new(box.Left, box.Top), new(midX, box.Top), new(box.Right, box.Top), new(box.Right, midY),
-            new(box.Right, box.Bottom), new(midX, box.Bottom), new(box.Left, box.Bottom), new(box.Left, midY)];
+        return [.. new ViewPoint[] { new(box.Left, box.Top), new(midX, box.Top), new(box.Right, box.Top), new(box.Right, midY),
+            new(box.Right, box.Bottom), new(midX, box.Bottom), new(box.Left, box.Bottom), new(box.Left, midY) }.Select(point => Turned(point, box, degrees))];
     }
 
     /// <summary>Which of <see cref="BoxPoints"/> is closest to <paramref name="point"/>.</summary>
-    public static int NearestBoxPoint(ViewRect box, ViewPoint point) =>
-        BoxPoints(box).Select((corner, index) => (CloudGeometry.Distance(corner, point), index)).Min().index;
+    public static int NearestBoxPoint(ViewRect box, ViewPoint point, double degrees = 0) =>
+        BoxPoints(box, degrees).Select((corner, index) => (CloudGeometry.Distance(corner, point), index)).Min().index;
 
     /// <summary>
     /// A leader's break point pulled level with or plumb over its start or tip when within <paramref name="reach"/> (the nearer
@@ -72,11 +89,11 @@ public static class LabelGeometry
     }
 
     /// <summary>A leader from a point of <paramref name="box"/> through its break point (if bent) to its tip.</summary>
-    public static ViewPoint[] Leader(ViewRect box, TextLeader leader, PageGeometry page) =>
-        [BoxPoints(box)[Math.Clamp(leader.Start, 0, 7)], .. leader.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(leader.Tip)];
+    public static ViewPoint[] Leader(ViewRect box, TextLeader leader, PageGeometry page, double degrees = 0) =>
+        [BoxPoints(box, degrees)[Math.Clamp(leader.Start, 0, 7)], .. leader.Knee is { } knee ? [page.ToView(knee)] : Array.Empty<ViewPoint>(), page.ToView(leader.Tip)];
 
     /// <summary>One of a text's leaders, as <see cref="Leader(ViewRect, TextLeader, PageGeometry)"/> from its box.</summary>
-    public static ViewPoint[] Leader(TextMarkup text, TextLeader leader, PageGeometry page) => Leader(Frame(text, page), leader, page);
+    public static ViewPoint[] Leader(TextMarkup text, TextLeader leader, PageGeometry page) => Leader(Frame(text, page), leader, page, text.Rotation);
 
     /// <summary>All of a text's leaders, each as <see cref="Leader(TextMarkup, TextLeader, PageGeometry)"/>.</summary>
     public static List<ViewPoint[]> Leaders(TextMarkup text, PageGeometry page) => [.. text.Leaders.Select(leader => Leader(text, leader, page))];
@@ -90,7 +107,7 @@ public static class LabelGeometry
 
     /// <summary>All of a callout's leaders: the one to its area (<see cref="CloudLeader"/>) first, then its further ones from its box.</summary>
     public static List<ViewPoint[]> CloudLeaders(CloudMarkup cloud, PageGeometry page, IReadOnlyList<ViewPoint> outline) =>
-        [CloudLeader(cloud, page, outline), .. cloud.Leaders.Select(leader => Leader(TagBox(cloud, page), leader, page))];
+        [CloudLeader(cloud, page, outline), .. cloud.Leaders.Select(leader => Leader(TagBox(cloud, page), leader, page, cloud.TagRotation))];
 
     /// <summary>
     /// A cloud tag's leader: from the box point picked (or the one nearest the area), through its break point if bent, to
@@ -99,11 +116,11 @@ public static class LabelGeometry
     public static ViewPoint[] CloudLeader(CloudMarkup cloud, PageGeometry page, IReadOnlyList<ViewPoint> outline)
     {
         var box = TagBox(cloud, page);
-        var points = BoxPoints(box);
+        var points = BoxPoints(box, cloud.TagRotation);
         ViewPoint? knee = cloud.Knee is { } bend ? page.ToView(bend) : null;
-        var aim = cloud.Tip is { } tip ? page.ToView(tip) : knee ?? (cloud.LeaderStart is { } picked ? points[Math.Clamp(picked, 0, 7)] : new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2));
+        var aim = cloud.Tip is { } tip ? page.ToView(tip) : knee ?? (cloud.LeaderStart is { } picked ? points[Math.Clamp(picked, 0, 7)] : Centre(box, cloud.TagRotation));
         var (_, onCloud) = CloudGeometry.NearestPointOnEdges(outline, aim);
-        var start = points[cloud.LeaderStart is { } index ? Math.Clamp(index, 0, 7) : NearestBoxPoint(box, knee ?? onCloud)];
+        var start = points[cloud.LeaderStart is { } index ? Math.Clamp(index, 0, 7) : NearestBoxPoint(box, knee ?? onCloud, cloud.TagRotation)];
         return knee is { } k ? [start, k, onCloud] : [start, onCloud];
     }
 

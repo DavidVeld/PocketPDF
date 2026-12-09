@@ -83,4 +83,19 @@ public class LabelAndCloudGeometryTests
         Assert.Equal((3, new ViewPoint(0, 2)), CloudGeometry.NearestPointOnEdges(square, new(1, 2))); // closing edge, from the inside
         Assert.Equal((1, new ViewPoint(10, 10)), CloudGeometry.NearestPointOnEdges(square, new(15, 15))); // past a corner: clamped to it
     }
+
+    [Fact]
+    public void A_turned_box_turns_about_its_top_left_corner_anticlockwise_as_seen()
+    {
+        var box = new ViewRect(10, 20, 50, 40);
+        var corners = LabelGeometry.Corners(box, 90);
+        Assert.Equal(new ViewPoint(10, 20), corners[0]); // the corner it turns about stays
+        Assert.Equal(10, corners[1].X, 9); // the top-right corner swings up, as y runs down
+        Assert.Equal(-20, corners[1].Y, 9);
+        var centre = LabelGeometry.Centre(box, 90);
+        Assert.Equal((20, 0), (Math.Round(centre.X, 9), Math.Round(centre.Y, 9)));
+        Assert.Equal(1, LabelGeometry.NearestBoxPoint(box, new ViewPoint(0, 0), 90)); // the top's middle, now on the left
+        var back = LabelGeometry.Turned(LabelGeometry.Turned(new ViewPoint(33, 7), box, 37), box, -37);
+        Assert.Equal((33, 7), (Math.Round(back.X, 9), Math.Round(back.Y, 9)));
+    }
 }

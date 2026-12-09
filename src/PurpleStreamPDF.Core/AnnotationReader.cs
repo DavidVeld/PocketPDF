@@ -169,10 +169,12 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
         label.VerticalAlign = VerticalAlignOf(annotation.Elements.GetInteger(AnnotationWriter.VerticalAlignKey));
+        if (annotation.Elements.GetObject(AnnotationWriter.TurnKey) is PdfArray { Elements.Count: 4 } turn)
+            (label.Rotation, label.TextPosition) = (turn.Elements.GetReal(0), new PdfPoint(turn.Elements.GetReal(2), turn.Elements.GetReal(3)));
         var frame = LabelGeometry.Frame(label, page);
         label.Leaders = [.. calloutLines.Select(line => new TextLeader(line[0],
             line.Count == 3 && CadGeometry.Distance(line[1], line[2]) > 0.01 ? line[1] : null, // a break point on the start is a straight leader
-            LabelGeometry.NearestBoxPoint(frame, page.ToView(line[^1]))))]; // where it leaves the box
+            LabelGeometry.NearestBoxPoint(frame, page.ToView(line[^1]), label.Rotation)))]; // where it leaves the box
         if (calloutLines.Count > 0)
             label.Ending = annotation.Elements.GetName("/LE") is "" ? LineEnding.Arrow : EndingOf(annotation.Elements.GetName("/LE")); // as before: no /LE read as an arrow
         return label;
@@ -224,6 +226,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             cloud.Align = AlignOf(tag.Elements.GetInteger("/Q"));
             cloud.VerticalAlign = VerticalAlignOf(tag.Elements.GetInteger("/VAlign"));
             if (tag.Elements.ContainsKey("/Height")) cloud.TagHeight = tag.Elements.GetReal("/Height");
+            if (tag.Elements.ContainsKey("/Turn")) cloud.TagRotation = tag.Elements.GetReal("/Turn");
             if (tag.Elements.GetObject("/Leaders") is PdfArray leaders)
                 cloud.Leaders = [.. leaders.Elements.Select(Resolve).OfType<PdfDictionary>().Where(entry => entry.Elements.GetObject("/Tip") is PdfArray)
                     .Select(entry => new TextLeader(Points((PdfArray)entry.Elements.GetObject("/Tip")!)[0],

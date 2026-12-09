@@ -32,6 +32,8 @@ static class AnnotationWriter
     internal const string TextBoxKey = "/PocketPDFTextBox";
     /// <summary>Where a text's lines sit in its box, up and down: 1 in the middle, 2 at the bottom; left out at the top.</summary>
     internal const string VerticalAlignKey = "/PocketPDFVAlign";
+    /// <summary>A turned text box: its turn (degrees anticlockwise as seen), 0, and its top-left corner, which /Rect and /RD can't give.</summary>
+    internal const string TurnKey = "/PocketPDFTurn";
 
     /// <summary>The font family of a markup's text, when not the default Helvetica.</summary>
     internal const string FontKey = "/PocketPDFFont";
@@ -116,13 +118,20 @@ static class AnnotationWriter
                 var leaders = LabelGeometry.Leaders(text, page);
                 var endings = leaders.SelectMany(leader =>
                     appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
-                if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
-                appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset + LabelGeometry.TextDrop(text, page)), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
+                appearance.Turned(box, text.Rotation, () =>
+                {
+                    if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
+                    appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset + LabelGeometry.TextDrop(text, page)), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
+                });
+                var seen = ViewRect.Around(LabelGeometry.Corners(box, text.Rotation)); // the box as seen; itself unless turned
 
-                drawnArea = leaders.Count > 0 ? ViewRect.Around([.. box.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : box;
+                drawnArea = leaders.Count > 0 ? ViewRect.Around([.. seen.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : text.Rotation != 0 ? seen.Inflate(text.LineWidth) : box;
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
                 annotation.Elements["/Q"] = new PdfInteger(Quadding(text.Align)); // quadding: how other viewers line the text up
-                annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(box));
+                annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(seen));
+                // shortcut: other viewers that redraw text from /Contents show it level in the turned box's bounds; only this appearance is turned.
+                if (text.Rotation != 0) annotation.Elements[TurnKey] = Numbers(document, [new PdfPoint(text.Rotation, 0), text.TextPosition]);
+                else annotation.Elements.Remove(TurnKey);
                 if (text is { BoxWidth: { } boxWidth, BoxHeight: { } boxHeight })
                     annotation.Elements[TextBoxKey] = new PdfArray(document, new PdfReal(boxWidth), new PdfReal(boxHeight));
                 else annotation.Elements.Remove(TextBoxKey);
@@ -191,8 +200,9 @@ static class AnnotationWriter
                     var leaders = LabelGeometry.CloudLeaders(cloud, page, vertices);
                     var arrowHeads = leaders.SelectMany(leader =>
                         appearance.Leader(leader[0], leader[^1], cloud.Ending, cloud.Color, cloud.LeaderWidth ?? cloud.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
-                    appearance.Text(new ViewPoint(box.Left, box.Top + LabelGeometry.TextDrop(cloud, page)), cloud.Text, cloud.FontSize, cloud.Color, cloud.Font, align: cloud.Align, alignWidth: LabelGeometry.AlignWidth(cloud, page));
-                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. box.Corners(), .. leaders.SelectMany(leader => leader), .. arrowHeads]).Inflate(cloud.LineWidth);
+                    appearance.Turned(box, cloud.TagRotation, () =>
+                        appearance.Text(new ViewPoint(box.Left, box.Top + LabelGeometry.TextDrop(cloud, page)), cloud.Text, cloud.FontSize, cloud.Color, cloud.Font, align: cloud.Align, alignWidth: LabelGeometry.AlignWidth(cloud, page)));
+                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. LabelGeometry.Corners(box, cloud.TagRotation), .. leaders.SelectMany(leader => leader), .. arrowHeads]).Inflate(cloud.LineWidth);
                     annotation.Elements["/Contents"] = new PdfString(cloud.Text.Replace("\n", "\r"), PdfStringEncoding.Unicode);
                     var tag = new PdfDictionary(document)
                     {
@@ -210,6 +220,7 @@ static class AnnotationWriter
                     if (cloud.Align != TextAlign.Left) tag.Elements["/Q"] = new PdfInteger(Quadding(cloud.Align)); // how its lines line up
                     if (cloud.VerticalAlign != TextVerticalAlign.Top) tag.Elements["/VAlign"] = new PdfInteger((int)cloud.VerticalAlign); // and up and down
                     if (cloud.TagHeight is { } height) tag.Elements["/Height"] = new PdfReal(height); // and height
+                    if (cloud.TagRotation != 0) tag.Elements["/Turn"] = new PdfReal(cloud.TagRotation); // and how far it is turned
                     if (cloud.Leaders.Count > 0) // its further leaders: each tip, break point if bent, and box point
                         tag.Elements["/Leaders"] = new PdfArray(document, [.. cloud.Leaders.Select(leader =>
                         {

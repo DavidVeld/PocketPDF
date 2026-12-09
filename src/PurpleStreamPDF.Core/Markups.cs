@@ -132,7 +132,7 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
     public HatchPattern FillPattern { get; set; } = HatchPattern.Solid;
     public double FillOpacity { get; set; } = 1;
     public double FillScale { get; set; } = 1;
-    public List<PdfPoint> FillOutline(PageGeometry page) => [.. LabelGeometry.Frame(this, page).Corners().Select(page.ToPdf)];
+    public List<PdfPoint> FillOutline(PageGeometry page) => [.. LabelGeometry.Corners(LabelGeometry.Frame(this, page), Rotation).Select(page.ToPdf)];
 
     /// <summary>Top-left corner of the box as the user sees it.</summary>
     public PdfPoint TextPosition { get; set; }
@@ -150,6 +150,8 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
     public TextVerticalAlign VerticalAlign { get; set; }
     /// <summary>A border round the box, padded off the text.</summary>
     public bool HasBorder { get; set; }
+    /// <summary>How far the box is turned, in degrees anticlockwise as seen, about its top-left corner (<see cref="TextPosition"/>).</summary>
+    public double Rotation { get; set; }
 
     /// <summary>Its leaders, in the order drawn; none for plain text.</summary>
     public List<TextLeader> Leaders { get; set; } = [];
@@ -337,6 +339,8 @@ public sealed class CloudMarkup : Markup, IFillable, ILeadered
     public TextVerticalAlign VerticalAlign { get; set; }
     /// <summary>The tag box's height when dragged taller than its text, in points; null to fit the text.</summary>
     public double? TagHeight { get; set; }
+    /// <summary>How far the tag box is turned, as a text's <see cref="TextMarkup.Rotation"/>.</summary>
+    public double TagRotation { get; set; }
     /// <summary>The tag's further leaders, from its box's points to wherever they point, as a text's; the leader to the area is not among them.</summary>
     public List<TextLeader> Leaders { get; set; } = [];
 

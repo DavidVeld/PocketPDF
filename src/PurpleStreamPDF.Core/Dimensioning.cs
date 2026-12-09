@@ -44,9 +44,10 @@ public static class Dimensioning
         };
     }
 
-    /// <summary>The centre of a circle markup (or a circular cloud), in view space; null for any other markup.</summary>
+    /// <summary>The centre of a circle markup (or a circular cloud) or of a text's box, in view space; null for any other markup.</summary>
     public static ViewPoint? SnapCenter(Markup markup, PageGeometry page) => markup switch
     {
+        TextMarkup text => LabelGeometry.Centre(LabelGeometry.Frame(text, page), text.Rotation), // so text lines up on line work by its middle
         CadCircleMarkup circle => page.ToView(circle.Center),
         CloudMarkup { Shape: AreaShape.Circle } ellipse when ViewRect.Around(ellipse.Vertices.Select(page.ToView)) is var box =>
             new ViewPoint((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2),
