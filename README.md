@@ -28,8 +28,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   sheet: a page with no scale set uses the "1:###" written furthest bottom right (NTS is skipped). The scale in the status
   bar is green once set, orange while only read off the sheet (confirm it from its menu), and red when there is none. Then measure
   distances, lengths and areas. Measurements are temporary: they go when you press Esc or pick another tool (use
-  the CAD dimension tool for dimensions that stay on the sheet). Points snap to the drawing's line ends, crossings, circle centres and midpoints,
-  square off the last point placed (perpendicular), and to the corners, edges, circle centres and quarter points of the
+  the CAD dimension tool for dimensions that stay on the sheet). Points snap to the drawing's line ends, crossings, circle centres, quadrants (the quarter points
+  of circles and arcs, due left, right, above and below the centre) and midpoints,
+  square off the last point placed (perpendicular), and to the corners, edges, circle centres and quadrants of the
   markups and CAD lines drawn on it. The button next to Snap in the status bar picks which of these are on.
 - **QA checks**: *Check text overlaps* boxes every piece of text on the page that lines, arrows or fills run through;
   *Check spelling* boxes the words that aren't in the dictionary, text in capitals included. *Clear QA markers*
@@ -41,7 +42,7 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Match properties**: select a markup, then click others to give them its style: line to line (colour, weight, line
   style, line end), fill to fill (colour, fill type, opacity), text to text (font, size, alignment, border; a callout's text takes the font, size and alignment).
 - **CAD tools** (once the sheet has a scale): line (or polyline), rectangle, circle, offset, trim,
-  hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
+  fillet or chamfer, hatch, dimension and join, with sizes typed in real millimetres. They sit on their own CAD layer.
 - **Compare**: overlay an old revision (old in red, new in blue), line the two up on two points, put clouds
   round every change (in the style set in File ▸ Settings), and export the overlay or carry on marking it up.
 - **Settings** (File ▸ Settings): a list per tab, one row per setting, edited in place. *General*: the colour, line
@@ -226,7 +227,8 @@ line between the points goes in the box as its length, and the command carries o
 | Rectangle | Two corners, or a typed width and length (negative: the other way). |
 | Circle | The centre, then a point on it, or a typed diameter or radius. |
 | Offset | Copies a CAD line or circle, or a line of the drawing itself (a dashed gridline whole), to one side at the typed distance. |
-| Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Trim and offset show a small square pick cursor. |
+| Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Pointing at a line first shows what a click does: the piece that goes (or, extending, the piece added) thin and dashed. Trim, offset and fillet show a small square pick cursor. |
+| Fillet or chamfer | Click two CAD lines, each on the side to keep: they are cut back or run on to meet, and the corner is rounded with an arc of the radius in the status bar (Fillet) or cut off straight that far back along each line (Chamfer); 0 leaves a sharp corner. The corner shows as it will be while you point at the second line and once it is picked; change the type or distance in the status bar, then Enter or Accept makes it. On a polyline, pick its first or last segment. |
 | Hatch | Fills a region closed off by CAD lines, as hatch, crosshatch, solid or an ANSI pattern, in the fill colour. |
 | Dimension | Two points, then where the dimension line goes: drawn as in CAD, with ticks and the length above, in the dimension style set in File ▸ Settings. Double-click it (Select tool) and type a new length: a shape both ends sit on stretches (a circle grows), a shape only the far end sits on moves, and dimensions on them follow. Changing the scale leaves dimensions at the scale they were drawn at, and new dimensions use the new scale; the refresh button beside the scale brings a page's dimensions up to it. |
 | Join | Joins the selected CAD lines into one polyline with clean corners. |
@@ -315,7 +317,8 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | DL | CAD line (and polyline) | MA | Match properties: click markups to give them the selected one's style; Esc, right-click or empty paper ends it |
 | DR | CAD rectangle | CI | CAD circle |
 | OF | CAD offset | TR | CAD trim |
-| HA | CAD hatch | DI | CAD dimension |
+| FI | CAD fillet or chamfer | HA | CAD hatch |
+| DI | CAD dimension | | |
 | JN | Join CAD lines | FR | Search |
 | ZF or ZE | Fit the page in the window | PP | Properties |
 | DE | Delete | SA | Select all |
@@ -361,8 +364,11 @@ the boxes in the status bar, and Enter applies it.
 - **Middle button double-click**: fit the page in the window.
 - **Select tool**: click to select; drag a window over empty space left to right (solid blue) to select what lies wholly
   inside it, or right to left (dashed green) to select everything it touches; Shift+click to
-  add or remove, drag to move, double-click to edit text. Dragged text snaps its box's edges and middles in line with
-  other text boxes nearby, shown by dashed guides (Ctrl or Snap off: no snap). Shift while dragging keeps the move straight across or
+  add or remove, drag to move, double-click to edit text. A selected markup's outline grows a little under the mouse, which
+  shows the move cross; a grip grows under the mouse and keeps the arrow. Dragged text snaps its box's edges and middles in line with
+  other text boxes nearby, shown by dashed guides, or its middle onto the drawing (Ctrl or Snap off: no snap). Other dragged
+  markups snap by the end point, centre, quadrant or midpoint nearest where they were picked up, and a dragged grip snaps
+  itself, onto the drawing and the other markups, the snap's symbol shown. Shift while dragging keeps the move straight across or
   up, Ctrl+drag drags a copy, Ctrl+Shift+drag a copy straight across or up. Ctrl+click a selected cloud's edge
   adds a corner, Ctrl+click a corner removes it.
 - **Text boxes and leaders**: all text sits in a box, shown or not, with eight points: its corners and the middles

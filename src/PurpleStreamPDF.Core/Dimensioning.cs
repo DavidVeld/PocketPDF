@@ -19,8 +19,8 @@ public static class Dimensioning
     const double OnTolerance = 0.05;
 
     /// <summary>
-    /// The lines a markup offers to snap to, in view space: its edges, or a circle's quarter points as points (its
-    /// outline is many short pieces, whose corners would snap everywhere). A circle's centre comes from <see cref="SnapCenter"/>.
+    /// The lines a markup offers to snap to, in view space: its edges. A circle offers none (its outline is many short
+    /// pieces, whose corners would snap everywhere): its centre and quarter points come from <see cref="SnapCenter"/> and <see cref="SnapQuadrants"/>.
     /// Text, ink and measurements offer none.
     /// </summary>
     public static IEnumerable<(ViewPoint A, ViewPoint B)> SnapSegments(Markup markup, PageGeometry page)
@@ -34,15 +34,17 @@ public static class Dimensioning
             CloudMarkup { Shape: not AreaShape.Circle } cloud => (cloud.FillOutline(page), true),
             _ => null,
         };
-        if (path is var (points, closed)) return CadGeometry.Segments(points, closed).Select(segment => (page.ToView(segment.A), page.ToView(segment.B)));
-        return markup switch
-        {
-            CadCircleMarkup circle => CircleSnaps(page.ToView(circle.Center), circle.Radius, circle.Radius),
-            CloudMarkup { Shape: AreaShape.Circle } ellipse when ViewRect.Around(ellipse.Vertices.Select(page.ToView)) is var box =>
-                CircleSnaps(new((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2), box.Width / 2, box.Height / 2),
-            _ => [],
-        };
+        return path is var (points, closed) ? CadGeometry.Segments(points, closed).Select(segment => (page.ToView(segment.A), page.ToView(segment.B))) : [];
     }
+
+    /// <summary>A circle's (or a circular cloud's) quarter points, due left, right, above and below its centre, in view space; none for any other markup.</summary>
+    public static IEnumerable<ViewPoint> SnapQuadrants(Markup markup, PageGeometry page) => markup switch
+    {
+        CadCircleMarkup circle => Quadrants(page.ToView(circle.Center), circle.Radius, circle.Radius),
+        CloudMarkup { Shape: AreaShape.Circle } ellipse when ViewRect.Around(ellipse.Vertices.Select(page.ToView)) is var box =>
+            Quadrants(new((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2), box.Width / 2, box.Height / 2),
+        _ => [],
+    };
 
     /// <summary>The centre of a circle markup (or a circular cloud) or of a text's box, in view space; null for any other markup.</summary>
     public static ViewPoint? SnapCenter(Markup markup, PageGeometry page) => markup switch
@@ -54,9 +56,8 @@ public static class Dimensioning
         _ => null,
     };
 
-    static IEnumerable<(ViewPoint, ViewPoint)> CircleSnaps(ViewPoint center, double radiusX, double radiusY) =>
-        new ViewPoint[] { new(center.X + radiusX, center.Y), new(center.X - radiusX, center.Y), new(center.X, center.Y + radiusY), new(center.X, center.Y - radiusY) }
-            .Select(point => (point, point));
+    static ViewPoint[] Quadrants(ViewPoint center, double radiusX, double radiusY) =>
+        [new(center.X + radiusX, center.Y), new(center.X - radiusX, center.Y), new(center.X, center.Y + radiusY), new(center.X, center.Y - radiusY)];
 
     /// <summary>Whether <paramref name="point"/> sits on the markup: on an edge, a circle's outline or centre, or a snap point.</summary>
     static bool IsOn(Markup markup, PdfPoint point, PageGeometry page)
@@ -65,6 +66,7 @@ public static class Dimensioning
             return Math.Abs(CadGeometry.Distance(circle.Center, point) - circle.Radius) <= OnTolerance || CadGeometry.Distance(circle.Center, point) <= OnTolerance;
         var onView = page.ToView(point);
         if (SnapCenter(markup, page) is { } center && CloudGeometry.Distance(center, onView) <= OnTolerance) return true;
+        if (SnapQuadrants(markup, page).Any(quadrant => CloudGeometry.Distance(quadrant, onView) <= OnTolerance)) return true;
         return SnapSegments(markup, page).Any(segment =>
             CloudGeometry.Distance(onView, CloudGeometry.NearestPointOnEdges([segment.A, segment.B], onView).Point) <= OnTolerance);
     }

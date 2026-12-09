@@ -49,6 +49,14 @@ public class SnapAndScaleTests
     }
 
     [Fact]
+    public void A_quadrant_snaps_and_can_be_switched_off()
+    {
+        var index = new SnapIndex([(new ViewPoint(0, 0), new ViewPoint(10, 0))], [new ViewPoint(400, 400)], [new ViewPoint(420, 400)]);
+        Assert.Equal(new SnapPoint(new(420, 400), SnapKind.Quadrant), index.Snap(new(417, 402), radius: 8));
+        Assert.Null(index.Snap(new(417, 402), radius: 8, kinds: new HashSet<SnapKind> { SnapKind.Endpoint, SnapKind.Center }));
+    }
+
+    [Fact]
     public void A_centre_under_the_cursor_beats_a_line_end_further_off()
     {
         // A small circle zoomed out: its quadrant point (an end point) is in reach, but the centre is closer.

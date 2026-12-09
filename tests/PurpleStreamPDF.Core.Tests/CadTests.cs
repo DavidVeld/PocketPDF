@@ -67,6 +67,39 @@ public class CadTests
         Assert.True(Near(((CadLineMarkup)end).Points[^1], 60, 0));
 
         Assert.Empty(CadGeometry.Trim(line, [line], new PdfPoint(50, 0))!); // nothing crosses it: deleted
+
+        // What a click there would cut away, shown before it.
+        var away = CadGeometry.TrimmedAway(line, cutters, new PdfPoint(45, 1))!;
+        Assert.True(Near(away[0], 30, 0) && Near(away[^1], 60, 0));
+        Assert.True(Near(CadGeometry.TrimmedAway(line, cutters, new PdfPoint(90, 0))![^1], 100, 0));
+        Assert.Equal(2, CadGeometry.TrimmedAway(line, [line], new PdfPoint(50, 0))!.Count); // the whole line
+    }
+
+    [Fact]
+    public void A_corner_runs_both_lines_to_where_they_meet_keeping_the_picked_sides()
+    {
+        // A line stopping short of the corner and one running past it, as in a T: both end on (100, 0).
+        var across = Line(0, 0, 40, 0);
+        var up = Line(100, -50, 100, 80);
+        var sharp = CadGeometry.Corner(across, new(10, 0), up, new(100, -20), 0, chamfer: false)!;
+        Assert.True(Near(sharp.First[0], 0, 0) && Near(sharp.First[1], 100, 0));
+        Assert.True(Near(sharp.Second[0], 100, -50) && Near(sharp.Second[1], 100, 0));
+        Assert.Null(sharp.Joint);
+
+        // Rounded with a radius of 10: the lines stop 10 short, and the arc runs between, 10 from (90, -10).
+        var round = CadGeometry.Corner(across, new(10, 0), up, new(100, -20), 10, chamfer: false)!;
+        Assert.True(Near(round.First[1], 90, 0) && Near(round.Second[1], 100, -10));
+        var arc = round.Joint!.Points;
+        Assert.True(Near(arc[0], 90, 0) && Near(arc[^1], 100, -10));
+        Assert.All(arc, point => Assert.Equal(10, CadGeometry.Distance(point, new(90, -10)), 6));
+
+        var bevel = CadGeometry.Corner(across, new(10, 0), up, new(100, -20), 10, chamfer: true)!;
+        Assert.Equal(2, bevel.Joint!.Points.Count);
+        Assert.True(Near(bevel.Joint.Points[0], 90, 0) && Near(bevel.Joint.Points[1], 100, -10));
+
+        Assert.Null(CadGeometry.Corner(across, new(10, 0), Line(0, 10, 40, 10), new(10, 10), 0, chamfer: false)); // parallel
+        Assert.Null(CadGeometry.Corner(across, new(10, 0), up, new(100, -20), 200, chamfer: false)); // too short for the radius
+        Assert.Null(CadGeometry.Corner(Line(0, 0, 40, 0, 40, 40, 0, 40), new(40, 20), up, new(100, -20), 0, chamfer: false)); // a middle segment
     }
 
     [Fact]
@@ -381,7 +414,7 @@ public class CadTests
         Assert.True(Dimensioning.Resize(radius, 30, [circle, radius, diameter], Page));
         Assert.Equal(30, circle.Radius, 6);
         Assert.True(Near(radius.End, 30, 0) && Near(diameter.Start, 0, -30) && Near(diameter.End, 0, 30));
-        Assert.Contains((new ViewPoint(30, 600), new ViewPoint(30, 600)), Dimensioning.SnapSegments(circle, Page)); // its quarter points snap
+        Assert.Contains(new ViewPoint(30, 600), Dimensioning.SnapQuadrants(circle, Page)); // its quarter points snap
     }
 
     static double Area(List<PdfPoint> points) =>

@@ -1,7 +1,7 @@
 namespace PurpleStreamPDF.Core;
 
 /// <summary>What a snap lands on, in the order they win when several are in reach.</summary>
-public enum SnapKind { Endpoint, Intersection, Center, Midpoint, Perpendicular, Nearest }
+public enum SnapKind { Endpoint, Intersection, Center, Quadrant, Midpoint, Perpendicular, Nearest }
 
 public readonly record struct SnapPoint(ViewPoint Point, SnapKind Kind);
 
@@ -16,13 +16,16 @@ public sealed class SnapIndex
 
     readonly (ViewPoint A, ViewPoint B)[] _segments;
     readonly ViewPoint[] _centers;
+    readonly ViewPoint[] _quadrants;
     readonly Dictionary<(int X, int Y), List<int>> _cells = [];
 
     /// <param name="centers">Centres of circles, which snap from inside the circle too, away from any line.</param>
-    public SnapIndex(IEnumerable<(ViewPoint A, ViewPoint B)> segments, IEnumerable<ViewPoint>? centers = null)
+    /// <param name="quadrants">The quarter points of circles and arcs: due left, right, above and below their centre.</param>
+    public SnapIndex(IEnumerable<(ViewPoint A, ViewPoint B)> segments, IEnumerable<ViewPoint>? centers = null, IEnumerable<ViewPoint>? quadrants = null)
     {
         _segments = segments.ToArray();
         _centers = centers?.ToArray() ?? [];
+        _quadrants = quadrants?.ToArray() ?? [];
         for (int i = 0; i < _segments.Length; i++)
         {
             // Visit the cells along the segment in half-cell steps. A cell it only clips at a corner can be missed,
@@ -46,7 +49,7 @@ public sealed class SnapIndex
 
     /// <summary>
     /// The best point to snap to within <paramref name="radius"/>, of the <paramref name="kinds"/> asked (all when null), in
-    /// <see cref="SnapKind"/> order: an end point, an intersection, a circle's centre, a midpoint, the foot of the
+    /// <see cref="SnapKind"/> order: an end point, an intersection, a circle's centre or quarter point, a midpoint, the foot of the
     /// perpendicular from <paramref name="from"/> (the point placed before), or else the nearest point on a line.
     /// </summary>
     public SnapPoint? Snap(ViewPoint point, double radius, ViewPoint? from = null, IReadOnlySet<SnapKind>? kinds = null)
@@ -72,6 +75,7 @@ public sealed class SnapIndex
         }
 
         if (On(SnapKind.Center) && Closest(_centers, point, radius) is { } center) exact.Add(new(center, SnapKind.Center));
+        if (On(SnapKind.Quadrant) && Closest(_quadrants, point, radius) is { } quadrant) exact.Add(new(quadrant, SnapKind.Quadrant));
         if (exact.Count > 0) return exact.MinBy(snap => CloudGeometry.Distance(snap.Point, point)); // a tie goes to the earlier kind
 
         var middles = near.Select(i => new ViewPoint((_segments[i].A.X + _segments[i].B.X) / 2, (_segments[i].A.Y + _segments[i].B.Y) / 2));
@@ -88,11 +92,11 @@ public sealed class SnapIndex
 
     /// <summary>
     /// Whether <paramref name="snap"/> beats <paramref name="other"/> (from another index) for the cursor at <paramref name="point"/>:
-    /// the better kind, end points, intersections and centres counting as one, then the closer; a tie keeps <paramref name="snap"/>.
+    /// the better kind, end points, intersections, centres and quarter points counting as one, then the closer; a tie keeps <paramref name="snap"/>.
     /// </summary>
     public static bool Beats(SnapPoint snap, SnapPoint other, ViewPoint point)
     {
-        static int Rank(SnapKind kind) => kind <= SnapKind.Center ? 0 : (int)kind;
+        static int Rank(SnapKind kind) => kind <= SnapKind.Quadrant ? 0 : (int)kind;
         return Rank(snap.Kind) != Rank(other.Kind) ? Rank(snap.Kind) < Rank(other.Kind)
             : CloudGeometry.Distance(snap.Point, point) <= CloudGeometry.Distance(other.Point, point);
     }

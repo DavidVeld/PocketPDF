@@ -13,7 +13,7 @@ public sealed class PdfRenderer
 
     readonly byte[] _pdfBytes;
     readonly Dictionary<int, PageText> _textByPage = []; // guarded by PdfiumLock
-    readonly Dictionary<int, (List<LineSegment> Segments, List<PdfPoint> CircleCenters)> _lineWorkByPage = []; // guarded by PdfiumLock
+    readonly Dictionary<int, (List<LineSegment> Segments, List<PdfPoint> CircleCenters, List<PdfPoint> Quadrants)> _lineWorkByPage = []; // guarded by PdfiumLock
 
     public int PageCount { get; }
 
@@ -58,7 +58,10 @@ public sealed class PdfRenderer
     /// <summary>The centres of the circles in the page's line work, in PDF space, for snapping.</summary>
     public IReadOnlyList<PdfPoint> GetCircleCenters(int pageIndex) => LineWork(pageIndex).CircleCenters;
 
-    (List<LineSegment> Segments, List<PdfPoint> CircleCenters) LineWork(int pageIndex)
+    /// <summary>The quarter points of the circles and arcs in the page's line work, in PDF space, for snapping.</summary>
+    public IReadOnlyList<PdfPoint> GetArcQuadrants(int pageIndex) => LineWork(pageIndex).Quadrants;
+
+    (List<LineSegment> Segments, List<PdfPoint> CircleCenters, List<PdfPoint> Quadrants) LineWork(int pageIndex)
     {
         lock (PdfiumLock)
         {

@@ -96,6 +96,24 @@ public class LineWorkTests
     }
 
     [Fact]
+    public void Arcs_give_the_quarter_points_they_pass_through()
+    {
+        // The circle above: each quarter curve passes two quadrants, its ends, so the four come back twice each.
+        const string circle = "350 230 m 350 241.046 341.046 250 330 250 c 318.954 250 310 241.046 310 230 c "
+            + "310 218.954 318.954 210 330 210 c 341.046 210 350 218.954 350 230 c h S\n";
+        using var pdf = TestPdf.CreateWithLineWork(extra: circle);
+        var quadrants = new PdfRenderer(File.ReadAllBytes(pdf.FilePath)).GetArcQuadrants(0);
+        foreach (var (x, y) in new[] { (350.0, 230.0), (330.0, 250.0), (310.0, 230.0), (330.0, 210.0) })
+            Assert.Contains(quadrants, point => Math.Abs(point.X - x) < 0.05 && Math.Abs(point.Y - y) < 0.05);
+
+        // A half circle bulging up from (0, 0) to (20, 0), clockwise: its top is a quadrant, its ends too. A straight curve has none.
+        var half = VectorExtractor.ArcQuadrants(new(0, 0), new(0, 13.333), new(20, 13.333), new(20, 0)).ToList();
+        Assert.Contains(half, point => Math.Abs(point.X - 10) < 0.3 && Math.Abs(point.Y - 10) < 0.3);
+        Assert.Equal(3, half.Count);
+        Assert.Empty(VectorExtractor.ArcQuadrants(new(0, 0), new(5, 0), new(10, 0), new(20, 0)));
+    }
+
+    [Fact]
     public void A_page_without_line_work_has_none()
     {
         using var pdf = TestPdf.CreateWithText();

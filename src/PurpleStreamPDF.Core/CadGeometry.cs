@@ -92,9 +92,50 @@ public static class CadGeometry
     /// </summary>
     public static List<CadMarkup>? Trim(CadMarkup target, IEnumerable<CadMarkup> cutters, PdfPoint pick)
     {
+        if (PathOf(target) == null) return null;
+        if (TrimCuts(target, cutters) is not var (path, cuts, closed) || cuts.Count == 0) return [];
+        double at = path.Project(pick);
+
+        var pieces = new List<List<PdfPoint>>();
+        if (closed)
+        {
+            if (cuts.Count < 2) return null;
+            double after = cuts.FirstOrDefault(cut => cut > at, cuts[0]);
+            double before = cuts.LastOrDefault(cut => cut < at, cuts[^1]);
+            pieces.Add(path.Between(after, before));
+        }
+        else
+        {
+            if (cuts.LastOrDefault(cut => cut < at, -1) is var before and >= 0) pieces.Add(path.Between(0, before));
+            if (cuts.FirstOrDefault(cut => cut > at, -1) is var after and >= 0) pieces.Add(path.Between(after, path.Length));
+        }
+        return pieces.Where(piece => piece.Count >= 2).Select(piece => (CadMarkup)new CadLineMarkup
+        {
+            Points = piece, Color = target.Color, LineWidth = target.LineWidth,
+        }).ToList();
+    }
+
+    /// <summary>
+    /// The piece <see cref="Trim"/> would cut away at <paramref name="pick"/>, to show before the click: the whole line or
+    /// circle when nothing crosses it. Null when it can't be trimmed there.
+    /// </summary>
+    public static List<PdfPoint>? TrimmedAway(CadMarkup target, IEnumerable<CadMarkup> cutters, PdfPoint pick)
+    {
+        if (TrimCuts(target, cutters) is not var (path, cuts, closed)) return null;
+        if (cuts.Count == 0) return path.Between(0, path.Length);
+        double at = path.Project(pick);
+        if (closed && cuts.Count < 2) return null;
+        return closed
+            ? path.Between(cuts.LastOrDefault(cut => cut < at, cuts[^1]), cuts.FirstOrDefault(cut => cut > at, cuts[0]))
+            : path.Between(cuts.LastOrDefault(cut => cut < at, 0), cuts.FirstOrDefault(cut => cut > at, path.Length));
+    }
+
+    /// <summary>Where <paramref name="target"/> is cut, as distances along its path, in order: see <see cref="Trim"/>. Null for a hatch or a line of one point.</summary>
+    static (PathMeasure Path, List<double> Cuts, bool Closed)? TrimCuts(CadMarkup target, IEnumerable<CadMarkup> cutters)
+    {
         if (PathOf(target) is not var (rawPoints, closed)) return null;
         var points = WithoutRepeats(rawPoints, closed);
-        if (points.Count < 2) return [];
+        if (points.Count < 2) return null;
         var path = new PathMeasure(points, closed);
 
         var cuts = new List<double>();
@@ -126,27 +167,85 @@ public static class CadGeometry
             if (unique.Count == 0 || cut - unique[^1] > Epsilon) unique.Add(cut);
             return unique;
         });
-        if (cuts.Count == 0) return [];
-        double at = path.Project(pick);
-
-        var pieces = new List<List<PdfPoint>>();
-        if (closed)
-        {
-            if (cuts.Count < 2) return null;
-            double after = cuts.FirstOrDefault(cut => cut > at, cuts[0]);
-            double before = cuts.LastOrDefault(cut => cut < at, cuts[^1]);
-            pieces.Add(path.Between(after, before));
-        }
-        else
-        {
-            if (cuts.LastOrDefault(cut => cut < at, -1) is var before and >= 0) pieces.Add(path.Between(0, before));
-            if (cuts.FirstOrDefault(cut => cut > at, -1) is var after and >= 0) pieces.Add(path.Between(after, path.Length));
-        }
-        return pieces.Where(piece => piece.Count >= 2).Select(piece => (CadMarkup)new CadLineMarkup
-        {
-            Points = piece, Color = target.Color, LineWidth = target.LineWidth,
-        }).ToList();
+        return (path, cuts, closed);
     }
+
+    // ---- Fillet and chamfer -------------------------------------------------------------------
+
+    /// <summary>The two lines' new points after <see cref="Corner"/>, and the arc or bevel it adds between them (none for a sharp corner).</summary>
+    public sealed record CornerResult(List<PdfPoint> First, List<PdfPoint> Second, CadLineMarkup? Joint);
+
+    /// <summary>
+    /// Joins two open CAD lines at a corner: each is cut back or run on to where they meet, keeping the side
+    /// <paramref name="pickFirst"/> and <paramref name="pickSecond"/> are on, then the corner is rounded off with an arc of
+    /// radius <paramref name="distance"/>, or with <paramref name="chamfer"/> cut off <paramref name="distance"/> along each
+    /// line. A distance of 0 leaves a sharp corner. On a polyline the pick must be on its first or last segment. Null when
+    /// the lines are parallel, not open lines, picked on a middle segment, or too short for the distance.
+    /// </summary>
+    public static CornerResult? Corner(CadMarkup first, PdfPoint pickFirst, CadMarkup second, PdfPoint pickSecond, double distance, bool chamfer)
+    {
+        if (first == second || first is not CadLineMarkup { Closed: false } a || second is not CadLineMarkup { Closed: false } b || distance < 0) return null;
+        var (pointsA, pointsB) = (WithoutRepeats(a.Points, closed: false), WithoutRepeats(b.Points, closed: false));
+        if (pointsA.Count < 2 || pointsB.Count < 2) return null;
+        int segmentA = NearestSegment(pointsA, pickFirst), segmentB = NearestSegment(pointsB, pickSecond);
+        if (LineCrossing(pointsA[segmentA], pointsA[segmentA + 1], pointsB[segmentB], pointsB[segmentB + 1]) is not { } corner) return null;
+
+        // Each line's direction away from the corner, towards its pick: the side kept.
+        (double X, double Y)? Away(List<PdfPoint> points, int segment, PdfPoint pick)
+        {
+            var (from, to) = (points[segment], points[segment + 1]);
+            double length = Distance(from, to), ux = (to.X - from.X) / length, uy = (to.Y - from.Y) / length;
+            double along = (pick.X - corner.X) * ux + (pick.Y - corner.Y) * uy;
+            return Math.Abs(along) < Epsilon ? null : along > 0 ? (ux, uy) : (-ux, -uy);
+        }
+        if (Away(pointsA, segmentA, pickFirst) is not var (ax, ay) || Away(pointsB, segmentB, pickSecond) is not var (bx, by)) return null;
+        double angle = Math.Acos(Math.Clamp(ax * bx + ay * by, -1, 1));
+        if (angle < 1e-6 || angle > Math.PI - 1e-6) return null; // in line: no corner
+
+        double reach = distance == 0 ? 0 : chamfer ? distance : distance / Math.Tan(angle / 2); // from the corner along each line
+        var ends = (A: new PdfPoint(corner.X + ax * reach, corner.Y + ay * reach), B: new PdfPoint(corner.X + bx * reach, corner.Y + by * reach));
+        if (Ended(pointsA, segmentA, ax, ay, ends.A) is not { } newA || Ended(pointsB, segmentB, bx, by, ends.B) is not { } newB) return null;
+
+        CadLineMarkup? joint = null;
+        if (reach > Epsilon)
+        {
+            joint = (CadLineMarkup)a.CopyMapped(point => point);
+            joint.Points = chamfer ? [ends.A, ends.B] : Arc(corner, (ax, ay), (bx, by), angle, distance, ends.A, ends.B);
+        }
+        return new(newA, newB, joint);
+
+        // The line's points with its end on the corner's side moved to `end`; null if that would leave nothing on the kept side.
+        List<PdfPoint>? Ended(List<PdfPoint> points, int segment, double ux, double uy, PdfPoint end)
+        {
+            double Along(PdfPoint point) => (point.X - corner.X) * ux + (point.Y - corner.Y) * uy;
+            int last = points.Count - 1;
+            // The end of the line the picked segment holds; a two-point line's end nearer the corner, or past it.
+            int moved = segment == 0 && segment == last - 1 ? (Along(points[0]) <= Along(points[last]) ? 0 : last)
+                : segment == 0 ? 0 : segment == last - 1 ? last : -1;
+            if (moved < 0) return null;
+            int kept = moved == 0 ? 1 : last - 1;
+            if (Along(points[kept]) <= reach + Epsilon) return null;
+            return new List<PdfPoint>(points) { [moved] = end };
+        }
+    }
+
+    /// <summary>The fillet's arc from where it meets the first line to the second, round the corner's inside.</summary>
+    static List<PdfPoint> Arc(PdfPoint corner, (double X, double Y) first, (double X, double Y) second, double angle, double radius, PdfPoint from, PdfPoint to)
+    {
+        double bx = first.X + second.X, by = first.Y + second.Y, length = Math.Sqrt(bx * bx + by * by);
+        double toCenter = radius / Math.Sin(angle / 2);
+        var center = new PdfPoint(corner.X + bx / length * toCenter, corner.Y + by / length * toCenter);
+        double start = Math.Atan2(from.Y - center.Y, from.X - center.X), end = Math.Atan2(to.Y - center.Y, to.X - center.X);
+        double sweep = Math.IEEERemainder(end - start, 2 * Math.PI); // the short way: a fillet's arc is under a half turn
+        int pieces = Math.Max(2, (int)Math.Ceiling(Math.Abs(sweep) / (2 * Math.PI / CircleSides)));
+        var points = Enumerable.Range(0, pieces + 1)
+            .Select(i => new PdfPoint(center.X + radius * Math.Cos(start + sweep * i / pieces), center.Y + radius * Math.Sin(start + sweep * i / pieces))).ToList();
+        (points[0], points[^1]) = (from, to); // exactly on the lines' new ends
+        return points;
+    }
+
+    static int NearestSegment(List<PdfPoint> points, PdfPoint pick) =>
+        Enumerable.Range(0, points.Count - 1).MinBy(i => Distance(pick, Nearest(points[i], points[i + 1], pick)));
 
     // ---- Extend -------------------------------------------------------------------------------
 

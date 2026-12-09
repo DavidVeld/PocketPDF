@@ -23,15 +23,53 @@ public static partial class VectorExtractor
     const int TextObject = 1, PathObject = 2, FormObject = 5;
     const int LineTo = 0, BezierTo = 1, MoveTo = 2;
 
-    /// <summary>The page's line work, and the centres of the circles in it (closed paths of curves only, round to within 2%).</summary>
-    internal static (List<LineSegment> Segments, List<PdfPoint> CircleCenters) Extract(byte[] pdfBytes, int pageIndex) => WithPage(pdfBytes, pageIndex, page =>
+    /// <summary>
+    /// The page's line work, the centres of the circles in it (closed paths of curves only, round to within 2%), and the
+    /// quarter points its circles and arcs pass through.
+    /// </summary>
+    internal static (List<LineSegment> Segments, List<PdfPoint> CircleCenters, List<PdfPoint> Quadrants) Extract(byte[] pdfBytes, int pageIndex) => WithPage(pdfBytes, pageIndex, page =>
     {
-        var (segments, centers) = (new List<LineSegment>(), new List<PdfPoint>());
+        var (segments, centers, quadrants) = (new List<LineSegment>(), new List<PdfPoint>(), new List<PdfPoint>());
         int count = Native.FPDFPage_CountObjects(page);
         for (int i = 0; i < count && segments.Count < MaxSegments; i++)
-            AddObject(Native.FPDFPage_GetObject(page, i), Matrix.Identity, segments, centers);
-        return (segments, centers);
+            AddObject(Native.FPDFPage_GetObject(page, i), Matrix.Identity, segments, centers, quadrants);
+        return (segments, centers, quadrants);
     });
+
+    /// <summary>
+    /// The quarter points (due left, right, above and below the centre) a curve passes through, if it is a circular arc
+    /// to within 2% of its radius; none for any other curve.
+    /// </summary>
+    public static IEnumerable<PdfPoint> ArcQuadrants(PdfPoint start, PdfPoint control1, PdfPoint control2, PdfPoint end)
+    {
+        PdfPoint At(double t)
+        {
+            double u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            return new(a * start.X + b * control1.X + c * control2.X + d * end.X, a * start.Y + b * control1.Y + c * control2.Y + d * end.Y);
+        }
+        var middle = At(0.5);
+        double denominator = 2 * (start.X * (middle.Y - end.Y) + middle.X * (end.Y - start.Y) + end.X * (start.Y - middle.Y));
+        if (Math.Abs(denominator) < 1e-9) yield break; // straight
+        double s2 = start.X * start.X + start.Y * start.Y, m2 = middle.X * middle.X + middle.Y * middle.Y, e2 = end.X * end.X + end.Y * end.Y;
+        var center = new PdfPoint(
+            (s2 * (middle.Y - end.Y) + m2 * (end.Y - start.Y) + e2 * (start.Y - middle.Y)) / denominator,
+            (s2 * (end.X - middle.X) + m2 * (start.X - end.X) + e2 * (middle.X - start.X)) / denominator);
+        double Radius(PdfPoint point) => Math.Sqrt(Math.Pow(point.X - center.X, 2) + Math.Pow(point.Y - center.Y, 2));
+        double radius = Radius(start);
+        if (radius < 0.5 || new[] { 0.25, 0.75 }.Any(t => Math.Abs(Radius(At(t)) - radius) > 0.02 * radius)) yield break;
+
+        // Angles anticlockwise from the start; the arc runs to the end the way that passes the middle.
+        double Turn(PdfPoint point) => (Math.Atan2(point.Y - center.Y, point.X - center.X) - Math.Atan2(start.Y - center.Y, start.X - center.X) + 4 * Math.PI) % (2 * Math.PI);
+        double sweep = Turn(end);
+        bool anticlockwise = Turn(middle) <= sweep;
+        const double Slack = 0.01; // radians: a curve ending on a quadrant, its centre found a hair off, still reaches it
+        for (int quarter = 0; quarter < 4; quarter++)
+        {
+            var quadrant = new PdfPoint(center.X + radius * Math.Cos(quarter * Math.PI / 2), center.Y + radius * Math.Sin(quarter * Math.PI / 2));
+            double turn = Turn(quadrant);
+            if (anticlockwise ? turn <= sweep + Slack || turn > 2 * Math.PI - Slack : turn >= sweep - Slack || turn < Slack) yield return quadrant;
+        }
+    }
 
     /// <summary>The centre of a closed outline if it is a circle: every point within 2% of the same distance from the middle.</summary>
     internal static PdfPoint? CircleCenter(IReadOnlyList<PdfPoint> outline)
@@ -185,7 +223,7 @@ public static partial class VectorExtractor
     }
 
     /// <summary>Adds a path's segments, or a form's contents, mapped through <paramref name="outer"/> (the matrices of the forms around it).</summary>
-    static void AddObject(IntPtr pageObject, Matrix outer, List<LineSegment> segments, List<PdfPoint> centers)
+    static void AddObject(IntPtr pageObject, Matrix outer, List<LineSegment> segments, List<PdfPoint> centers, List<PdfPoint> quadrants)
     {
         int type = Native.FPDFPageObj_GetType(pageObject);
         if (type is not (PathObject or FormObject)) return;
@@ -195,7 +233,7 @@ public static partial class VectorExtractor
         {
             int count = Native.FPDFFormObj_CountObjects(pageObject);
             for (int i = 0; i < count && segments.Count < MaxSegments; i++)
-                AddObject(Native.FPDFFormObj_GetObject(pageObject, (uint)i), matrix, segments, centers);
+                AddObject(Native.FPDFFormObj_GetObject(pageObject, (uint)i), matrix, segments, centers, quadrants);
             return;
         }
 
@@ -230,6 +268,7 @@ public static partial class VectorExtractor
                     segment = Native.FPDFPath_GetPathSegment(pageObject, i + 2);
                     var end = PointOf(segment, matrix);
                     AddBezier(segments, from, point, control2, end, outline);
+                    quadrants.AddRange(ArcQuadrants(from, point, control2, end));
                     current = end;
                     i += 2;
                     break;

@@ -73,6 +73,7 @@ public partial class MainWindow : Window
             ShowSelectedMarkupStyle();
             UpdateFontPicker();
             ShowSheetControls();
+            LoadLineWork(); // a selected markup's drag snaps to the drawing
             ToFrontButton.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = ToBackButton.IsEnabled = MarkupLayer.Selection.Count > 0;
             AlignToLeftButton.IsEnabled = AlignToCentreButton.IsEnabled = AlignToRightButton.IsEnabled = AlignToTopButton.IsEnabled
                 = AlignToMiddleButton.IsEnabled = AlignToBottomButton.IsEnabled = MarkupLayer.Selection.Count > 1;
@@ -481,6 +482,7 @@ public partial class MainWindow : Window
         foreach (var (kind, header) in new[]
         {
             (SnapKind.Endpoint, "_End points"), (SnapKind.Intersection, "_Intersections"), (SnapKind.Center, "_Centres of circles"),
+            (SnapKind.Quadrant, "_Quadrants of circles and arcs"),
             (SnapKind.Midpoint, "_Midpoints"), (SnapKind.Perpendicular, "_Perpendicular (square off the last point)"), (SnapKind.Nearest, "_Nearest point on a line"),
         })
         {
@@ -841,7 +843,8 @@ public partial class MainWindow : Window
         try
         {
             snaps = await Task.Run(() => new SnapIndex(
-                pdf.GetLineWork(pageIndex).Select(segment => (page.ToView(segment.A), page.ToView(segment.B))), pdf.GetCircleCenters(pageIndex).Select(page.ToView)));
+                pdf.GetLineWork(pageIndex).Select(segment => (page.ToView(segment.A), page.ToView(segment.B))), pdf.GetCircleCenters(pageIndex).Select(page.ToView),
+                pdf.GetArcQuadrants(pageIndex).Select(page.ToView)));
         }
         catch (Exception ex)
         {
@@ -854,7 +857,7 @@ public partial class MainWindow : Window
         }
         if (pageIndex != CurrentPageIndex || !ReferenceEquals(loaded, _doc?.Loaded) || !MarkupLayer.NeedsLineWork) return; // the user moved on meanwhile
         MarkupLayer.Snaps = snaps;
-        if (snaps.Count == 0 && !MarkupLayer.IsPlacing) NoticeStatus.Text = "No line work to snap to on this page (a scan?)"; // placing keeps its hint
+        if (snaps.Count == 0 && !MarkupLayer.IsPlacing && MarkupLayer.Tool != MarkupTool.Select) NoticeStatus.Text = "No line work to snap to on this page (a scan?)"; // placing keeps its hint
         else if (snaps.Count >= VectorExtractor.MaxSegments) NoticeStatus.Text = "Very dense page: snapping covers only part of it";
     }
 
@@ -942,19 +945,20 @@ public partial class MainWindow : Window
     void ShowCadInput(MarkupTool tool)
     {
         bool line = tool is MarkupTool.CadLine or MarkupTool.CadPolyline, rectangle = tool == MarkupTool.CadRectangle;
-        bool circle = tool == MarkupTool.CadCircle, offset = tool == MarkupTool.CadOffset;
+        bool circle = tool == MarkupTool.CadCircle, offset = tool == MarkupTool.CadOffset, fillet = tool == MarkupTool.CadFillet;
         if (CadInputBar.IsKeyboardFocusWithin) Focus();
-        CadInputBar.Visibility = line || rectangle || circle || offset ? Visibility.Visible : Visibility.Collapsed;
+        CadInputBar.Visibility = line || rectangle || circle || offset || fillet ? Visibility.Visible : Visibility.Collapsed;
+        CadFilletOptions.Visibility = fillet ? Visibility.Visible : Visibility.Collapsed;
         bool area = tool is MarkupTool.Cloud or MarkupTool.Callout;
         AreaShapeBar.Visibility = area ? Visibility.Visible : Visibility.Collapsed;
         CadChainOptions.Visibility = tool == MarkupTool.CadLine ? Visibility.Visible : Visibility.Collapsed;
         CadCircleSizeKind.Visibility = circle ? Visibility.Visible : Visibility.Collapsed;
         CadInputLabel.Visibility = circle ? Visibility.Collapsed : Visibility.Visible;
-        CadInputLabel.Text = line ? "Length" : rectangle ? "Width" : "Offset";
+        CadInputLabel.Text = line ? "Length" : rectangle ? "Width" : fillet ? FilletLabel : "Offset";
         CadPickFirst.Visibility = Visibility.Visible;
         CadInputSecondLabel.Visibility = CadInputSecond.Visibility = rectangle ? Visibility.Visible : Visibility.Collapsed;
         CadInputSecondLabel.Text = "× length"; // a symbol's Depth while placing (ShowSymbolSize)
-        CadInputFirst.Text = offset ? FormatMm(MarkupLayer.OffsetDistanceMm) : "";
+        CadInputFirst.Text = offset ? FormatMm(MarkupLayer.OffsetDistanceMm) : fillet ? FormatMm(MarkupLayer.FilletDistanceMm) : "";
         CadInputSecond.Text = "";
         CadInputFirst.Tag = CadInputSecond.Tag = true; // shown, not typed: the first key typed replaces it
         _offsetBeforeTyping = null;
@@ -977,7 +981,8 @@ public partial class MainWindow : Window
             MarkupTool.CadRectangle => "Rectangle: click a corner, then the opposite one. Or type the width, Enter, Space or Tab (or move the mouse a second), the height, then click or Enter: it goes towards the cursor (minus: away from it). Shift: whole mm (to 1:20) or tens",
             MarkupTool.CadCircle => $"Circle: click the centre, then a point on it, {typing}",
             MarkupTool.CadOffset => OffsetHint(),
-            MarkupTool.CadTrim => "Trim: click the piece to cut away, or drag a window across lines to trim them all where its edge crosses. Shift: extend instead, to the next line or the page edge",
+            MarkupTool.CadTrim => "Trim: point at a line to see the piece that goes (dashed), click to cut it away, or drag a window across lines to trim them all where its edge crosses. Shift: extend instead, to the next line or the page edge",
+            MarkupTool.CadFillet => FilletHint(),
             MarkupTool.CadHatch => "Hatch: click inside a closed region",
             MarkupTool.CadDimension => "Dimension: click two points, then where the dimension line goes. Double-click one with the Select tool to type a new length: the shape it ends on changes to fit",
             _ => "",
@@ -990,6 +995,26 @@ public partial class MainWindow : Window
         (_settings.CadChain, _settings.CadChainFill) = (CadChainBox.IsChecked == true, CadChainFillBox.IsChecked == true);
         (MarkupLayer.CadChain, MarkupLayer.CadChainFill) = (_settings.CadChain, _settings.CadChainFill);
         if (MarkupLayer.Tool == MarkupTool.CadLine) ShowCadInput(MarkupTool.CadLine);
+    }
+
+    string FilletLabel => MarkupLayer.FilletChamfer ? "Distance" : "Radius";
+
+    string FilletHint() => $"{(MarkupLayer.FilletChamfer ? "Chamfer" : "Fillet")} {DrawingScale.FormatLength(MarkupLayer.FilletDistanceMm)}: click two CAD lines, each on the side to keep, then Enter or Accept. Type a {FilletLabel.ToLowerInvariant()} to change it (0: a sharp corner)";
+
+    void OnCadFilletKindChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return; // the XAML setting its first item
+        MarkupLayer.FilletChamfer = CadFilletKind.SelectedIndex == 1;
+        CadInputLabel.Text = FilletLabel;
+        MeasureStatus.Text = FilletHint();
+        MarkupLayer.RefreshFillet();
+    }
+
+    void OnCadFilletAccept(object sender, RoutedEventArgs e)
+    {
+        if (CadInputBar.IsKeyboardFocusWithin && DrawingScale.ParseLengthMm(CadInputFirst.Text) is >= 0 and var distance) MarkupLayer.FilletDistanceMm = distance;
+        Focus();
+        if (!MarkupLayer.ApplyFillet()) MeasureStatus.Text = "Fillet: click two CAD lines first, each on the side to keep";
     }
 
     string OffsetHint() =>
@@ -1062,6 +1087,14 @@ public partial class MainWindow : Window
         if (MarkupLayer.Transforming is { } command)
         {
             MarkupLayer.TypedTransform = command == TransformCommand.Rotate ? ParseDegrees(box.Text) : DrawingScale.ParseLengthMm(box.Text);
+            return;
+        }
+        if (MarkupLayer.Tool == MarkupTool.CadFillet)
+        {
+            if (DrawingScale.ParseLengthMm(box.Text) is not (>= 0 and var radius)) return; // half typed: keeps the last one
+            MarkupLayer.FilletDistanceMm = radius;
+            MeasureStatus.Text = FilletHint();
+            MarkupLayer.RefreshFillet();
             return;
         }
         if (MarkupLayer.Tool == MarkupTool.CadOffset)
@@ -1180,6 +1213,20 @@ public partial class MainWindow : Window
             if (!MarkupLayer.ApplyTypedSize(0)) MeasureStatus.Text = "Click the first corner, then type the size";
             return true;
         }
+        if (tool == MarkupTool.CadFillet)
+        {
+            if (DrawingScale.ParseLengthMm(CadInputFirst.Text) is not (>= 0 and var radius))
+            {
+                MeasureStatus.Text = "Type a radius or distance, for example 50, 5 cm or 0 for a sharp corner";
+                return true;
+            }
+            MarkupLayer.FilletDistanceMm = radius;
+            Focus();
+            ShowCadInput(tool); // shows the new distance
+            MarkupLayer.RefreshFillet();
+            MarkupLayer.ApplyFillet(); // with both lines picked, Enter makes it
+            return true;
+        }
         bool signed = tool is MarkupTool.CadLine or MarkupTool.CadPolyline; // -600: the other way from the cursor
         double? first = signed ? DrawingScale.ParseSignedLengthMm(CadInputFirst.Text) : DrawingScale.ParseLengthMm(CadInputFirst.Text);
         if (first == null)
@@ -1202,7 +1249,7 @@ public partial class MainWindow : Window
     void UpdateCadTools()
     {
         bool on = _doc?.ComparePdf == null && HasScale;
-        foreach (var button in new System.Windows.Controls.Primitives.ButtonBase[] { CadLineTool, CadPolylineTool, CadRectangleTool, CadCircleTool, CadOffsetTool, CadTrimTool, CadHatchTool, CadDimensionTool, CadJoinButton })
+        foreach (var button in new System.Windows.Controls.Primitives.ButtonBase[] { CadLineTool, CadPolylineTool, CadRectangleTool, CadCircleTool, CadOffsetTool, CadTrimTool, CadFilletTool, CadHatchTool, CadDimensionTool, CadJoinButton })
             button.IsEnabled = on;
         if (!on && MarkupCanvas.IsCadTool(MarkupLayer.Tool)) SelectTool.IsChecked = true;
     }
@@ -1251,7 +1298,7 @@ public partial class MainWindow : Window
             return;
         }
         CadInputBar.Visibility = Visibility.Visible;
-        CadChainOptions.Visibility = Visibility.Collapsed;
+        CadChainOptions.Visibility = CadFilletOptions.Visibility = Visibility.Collapsed;
         CadCircleSizeKind.Visibility = CadInputSecondLabel.Visibility = CadInputSecond.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
         CadInputLabel.Text = command == TransformCommand.Rotate ? "Angle °" : "Distance";

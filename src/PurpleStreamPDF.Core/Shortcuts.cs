@@ -52,6 +52,7 @@ public sealed class ShortcutMap
         new("CadCircle", "CAD circle", "CI"),
         new("CadOffset", "CAD offset", "OF"),
         new("CadTrim", "CAD trim", "TR"),
+        new("CadFillet", "CAD fillet or chamfer", "FI"),
         new("CadHatch", "CAD hatch", "HA"),
         new("CadDimension", "CAD dimension", "DI"),
         new("CadJoin", "Join CAD lines", "JN"),

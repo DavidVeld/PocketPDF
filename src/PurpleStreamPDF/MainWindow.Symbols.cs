@@ -277,7 +277,7 @@ public partial class MainWindow
         if (!_symbolLengthKeys.TryGetValue(file.Path, out var key) || (drawing.Length, drawing.Depth) is (null, null)) return;
         _sizingSymbol = file;
         CadInputBar.Visibility = Visibility.Visible;
-        CadChainOptions.Visibility = Visibility.Collapsed;
+        CadChainOptions.Visibility = CadFilletOptions.Visibility = Visibility.Collapsed;
         CadCircleSizeKind.Visibility = Visibility.Collapsed;
         CadInputLabel.Visibility = Visibility.Visible;
         CadInputLabel.Text = drawing.Length != null ? Capitalized(drawing.LengthName ?? "length") : "Depth";

@@ -12,7 +12,7 @@ namespace PurpleStreamPDF;
 public enum MarkupTool
 {
     Select, Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask, SelectText, Measure,
-    CadLine, CadPolyline, CadRectangle, CadCircle, CadOffset, CadTrim, CadHatch, CadDimension,
+    CadLine, CadPolyline, CadRectangle, CadCircle, CadOffset, CadTrim, CadFillet, CadHatch, CadDimension,
 }
 
 /// <summary>Where the arrange commands move the selected markups in the stack.</summary>
@@ -38,6 +38,10 @@ public sealed partial class MarkupCanvas : Canvas
     const double SelectionGlowScreenSize = 12;
     /// <summary>One shared glow, so a zoom change resizes it on every selected shape at once.</summary>
     readonly DropShadowEffect _selectionGlow = new() { Color = Colors.DodgerBlue, ShadowDepth = 0, BlurRadius = SelectionGlowScreenSize, Opacity = 1 };
+    /// <summary>How much a selected markup's glow and outline grow while the mouse is over it, as it can be dragged.</summary>
+    const double HoverGrowth = 1.75;
+    readonly DropShadowEffect _hoverGlow = new() { Color = Colors.DodgerBlue, ShadowDepth = 0, BlurRadius = SelectionGlowScreenSize * HoverGrowth, Opacity = 1 };
+    Markup? _hoveredSelection; // the selected markup under the mouse
     static readonly FontFamily LabelFont = new(TextLayout.ScreenFontFamily);
 
     PageGeometry? _page;
@@ -61,6 +65,7 @@ public sealed partial class MarkupCanvas : Canvas
     bool _dragMovedMarkup;
     ViewPoint _dragStart;
     (double X, double Y) _dragOffset; // how far the drag has moved the markups so far, in view space
+    ViewPoint _dragFrom; // the point a drag carries to a snap: the dragged grip, or the selection's snap point nearest where it was picked up
     bool _dragCopies; // Ctrl: the first move drops copies, and the copies are dragged
     Markup? _deselectIfClicked; // Shift on a selected markup: a click takes it out of the selection, a drag moves the selection
     TextBox? _textEditor;
@@ -182,10 +187,16 @@ public sealed partial class MarkupCanvas : Canvas
     double CadStroke(CadMarkup markup) => _cadHairlines ? 1 / _screenUnitsPerPoint : markup.LineWidth;
 
     public static bool IsCadTool(MarkupTool tool) =>
-        tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle or MarkupTool.CadCircle or MarkupTool.CadOffset or MarkupTool.CadTrim or MarkupTool.CadHatch or MarkupTool.CadDimension;
+        tool is MarkupTool.CadLine or MarkupTool.CadPolyline or MarkupTool.CadRectangle or MarkupTool.CadCircle or MarkupTool.CadOffset or MarkupTool.CadTrim or MarkupTool.CadFillet or MarkupTool.CadHatch or MarkupTool.CadDimension;
 
     /// <summary>How far the Offset tool copies, in real mm, as typed in the status bar.</summary>
     public double OffsetDistanceMm { get; set; } = 200;
+
+    /// <summary>The Fillet tool's radius, or with <see cref="FilletChamfer"/> how far back along each line the corner is cut, in real mm. 0: a sharp corner.</summary>
+    public double FilletDistanceMm { get; set; }
+
+    /// <summary>Whether the Fillet tool cuts the corner off straight (a chamfer) rather than rounding it.</summary>
+    public bool FilletChamfer { get; set; }
 
     /// <summary>
     /// The size of the CAD shape being drawn, up to the cursor, in real mm: a line's length (and 0), a rectangle's width
@@ -243,8 +254,8 @@ public sealed partial class MarkupCanvas : Canvas
     }
 
     /// <summary>
-    /// Select tool: over a selected markup the move cross, as it can be dragged; with Shift held, + over a markup a click adds
-    /// to the selection, - over one it takes out.
+    /// Select tool: over a selected markup the move cross, as it can be dragged, and its outline grows; with Shift held, + over
+    /// a markup a click adds to the selection, - over one it takes out.
     /// </summary>
     void ShowSelectionCursor()
     {
@@ -254,6 +265,15 @@ public sealed partial class MarkupCanvas : Canvas
             : Keyboard.Modifiers == ModifierKeys.Shift ? _selection.Contains(markup) ? RemoveFromSelectionCursor : AddToSelectionCursor
             : _selection.Contains(markup) ? Cursors.SizeAll
             : null;
+        ShowHoveredSelection(markup != null && _selection.Contains(markup) && _dragPreviousPosition == null ? markup : null);
+    }
+
+    void ShowHoveredSelection(Markup? hovered)
+    {
+        if (hovered == _hoveredSelection) return;
+        var redrawn = new[] { _hoveredSelection, hovered }.OfType<Markup>().Where(_markups.Contains).ToList();
+        _hoveredSelection = hovered;
+        if (redrawn.Count > 0) RedrawMarkups(redrawn);
     }
 
     public void SelectAll() => Select(VisibleMarkups);
@@ -324,6 +344,7 @@ public sealed partial class MarkupCanvas : Canvas
         {
             _screenUnitsPerPoint = value;
             _selectionGlow.BlurRadius = SelectionGlowScreenSize / value; // the blur is in canvas units, so it would grow with the zoom
+            _hoverGlow.BlurRadius = SelectionGlowScreenSize * HoverGrowth / value;
             if (_cadHairlines || _selection.Count > 0) Redraw(); // the hairlines and selection outlines keep their width on screen too
             else RedrawOverlay(); // grips, snap symbols and sizes keep their size on screen
         }
@@ -342,7 +363,7 @@ public sealed partial class MarkupCanvas : Canvas
             Cursor = value switch
             {
                 MarkupTool.SelectText => Cursors.IBeam,
-                MarkupTool.CadTrim or MarkupTool.CadOffset => PickboxCursor,
+                MarkupTool.CadTrim or MarkupTool.CadOffset or MarkupTool.CadFillet => PickboxCursor,
                 MarkupTool.Pen => PenCursor,
                 MarkupTool.Highlight => HighlightCursor,
                 MarkupTool.Measure => MeasureCursor,
@@ -801,6 +822,11 @@ public sealed partial class MarkupCanvas : Canvas
             Redraw();
             return true;
         }
+        if (key == Key.Enter && _filletSecond != null)
+        {
+            ApplyFillet();
+            return true;
+        }
         if (key == Key.Enter && _cadPoints.Count > 0)
         {
             FinishCadLine(closed: Chains); // Enter closes a polyline
@@ -957,6 +983,10 @@ public sealed partial class MarkupCanvas : Canvas
                 Trim(clickPosition);
                 break;
 
+            case MarkupTool.CadFillet:
+                PickFilletLine(clickPosition);
+                break;
+
             case MarkupTool.CadHatch:
                 if (CadGeometry.RegionAround(CadEdges, _page.ToPdf(clickPosition)) is { } boundary) AddMarkup(new CadHatchMarkup { Boundary = boundary, Pattern = CurrentHatchPattern, Spacing = CadHatchMarkup.DefaultSpacing * CurrentHatchScale });
                 else MeasureReadout?.Invoke("Hatch: no closed region here. Close it off with CAD lines first");
@@ -1083,6 +1113,8 @@ public sealed partial class MarkupCanvas : Canvas
         if (UsesSnapping && _dragPreviousPosition == null) _mousePosition = Snapped(_mousePosition, LastDrawnPoint);
         else _snapMarker = null;
         bool markerMoved = _snapMarker != previousMarker;
+        if (Tool == MarkupTool.CadTrim) ShowTrimPreview();
+        if (Tool == MarkupTool.CadFillet && _filletSecond == null) ShowCornerPreview();
         if (Tool == MarkupTool.Measure && _measurePoints.Count > 0) ShowMeasureReadout();
         if (_cadPoints.Count > 0)
         {
@@ -1124,7 +1156,9 @@ public sealed partial class MarkupCanvas : Canvas
                 if (Math.Abs(dx) >= Math.Abs(dy)) dy = 0;
                 else dx = 0;
             }
-            if (_draggedGrip == null) (dx, dy) = (straight ? null : CentreSnappedDrag(dx, dy)) ?? AlignedDrag(dx, dy, freeX: !straight || dx != 0, freeY: !straight || dy != 0);
+            if (_draggedGrip is { } dragged) (dx, dy) = (straight || !SnapsWhenDragged(dragged) ? null : PointSnappedDrag(dx, dy)) ?? (dx, dy);
+            else if (_selection.Any(markup => LabelBox(markup) == null)) (dx, dy) = (straight ? null : PointSnappedDrag(dx, dy)) ?? (dx, dy);
+            else (dx, dy) = (straight ? null : CentreSnappedDrag(dx, dy)) ?? AlignedDrag(dx, dy, freeX: !straight || dx != 0, freeY: !straight || dy != 0);
             if ((dx, dy) != _dragOffset) // capturing the mouse raises a move to the same spot: that's no drag
             {
                 if (_dragCopies && !_dragMovedMarkup)
@@ -1353,6 +1387,8 @@ public sealed partial class MarkupCanvas : Canvas
         _dragOffset = (0, 0);
         _dragCopies = copies && grip == null;
         _draggedGrip = grip;
+        _dragFrom = grip != null ? GripPoints(grip.Markup).Where(found => found.Index == grip.Index).Select(found => found.Point).DefaultIfEmpty(position).First() : DragBasePoint(position);
+        ShowHoveredSelection(null);
         _dragMovedMarkup = false;
         CaptureMouse();
     }
@@ -1494,6 +1530,39 @@ public sealed partial class MarkupCanvas : Canvas
             .Select(pair => (pair.Other, new ViewPoint(pair.Moved.X + shiftX, pair.Moved.Y + shiftY)))];
         _snapMarker = _kneeGuides.Length > 0 ? new SnapPoint(_kneeGuides[0].To, SnapKind.Intersection) : null;
         return (dx + shiftX, dy + shiftY);
+    }
+
+    /// <summary>
+    /// The point a drag of the selection carries to a snap: the selection's own end point, centre, quadrant or midpoint
+    /// nearest where it was picked up, within snap reach, else the point picked up.
+    /// </summary>
+    ViewPoint DragBasePoint(ViewPoint position)
+    {
+        if (_page == null || _selection.Count == 0) return position;
+        var own = new SnapIndex(_selection.SelectMany(markup => Dimensioning.SnapSegments(markup, _page)),
+            _selection.Select(markup => Dimensioning.SnapCenter(markup, _page)).OfType<ViewPoint>(),
+            _selection.SelectMany(markup => Dimensioning.SnapQuadrants(markup, _page)));
+        return own.Snap(position, SnapRadius, kinds: DragBaseKinds)?.Point ?? position;
+    }
+
+    static readonly HashSet<SnapKind> DragBaseKinds = [SnapKind.Endpoint, SnapKind.Intersection, SnapKind.Center, SnapKind.Quadrant, SnapKind.Midpoint];
+
+    /// <summary>Whether a dragged grip snaps as it goes: a point of the shape, not a text box's grips (their leaders snap their own way) or a placed sheet's corner.</summary>
+    static bool SnapsWhenDragged(Grip grip) => LabelGrip(grip) < 0 && grip.Markup is not PlacedSheetMarkup;
+
+    /// <summary>
+    /// A drag of a grip or of whole markups pulled so the point it carries (see <see cref="_dragFrom"/>) lands on a snap of the
+    /// drawing or of a markup not dragged, within reach, its symbol shown; null when none is near, or with Snap off, or
+    /// Ctrl held (except while dragging a copy, which Ctrl started).
+    /// </summary>
+    (double X, double Y)? PointSnappedDrag(double dx, double dy)
+    {
+        if (!SnapEnabled || (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && !_dragCopies)) return null;
+        var moved = new ViewPoint(_dragFrom.X + dx, _dragFrom.Y + dy);
+        var snapped = SnappedToLineWork(moved, null, [.. VisibleMarkups.Except(_selection)]);
+        if (_snapMarker == null) return null;
+        _kneeGuides = [];
+        return (snapped.X - _dragFrom.X, snapped.Y - _dragFrom.Y);
     }
 
     /// <summary>A text's or callout's text box; null for other markups.</summary>
@@ -1877,6 +1946,7 @@ public sealed partial class MarkupCanvas : Canvas
         _cadPoints.Clear();
         (_typedFirstMm, _typedSecondMm) = (null, null);
         _offsetSource = null;
+        (_filletFirst, _filletSecond, _cornerPreview, _trimPreview) = (null, null, null, null);
         _snapMarker = null;
         EndMatchProperties();
         CancelPicking();
@@ -1884,7 +1954,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>True while a markup is half drawn: Esc cancels it, and moving the mouse redraws its rubber band.</summary>
     bool IsDrawing => _cloudVertices.Count > 0 || _areaAwaitingTag != null || _firstPoint != null || _measurePoints.Count > 0 || _picks != null
-        || _cadPoints.Count > 0 || _offsetSource != null;
+        || _cadPoints.Count > 0 || _offsetSource != null || _filletFirst != null;
 
     // ---- Snapping and measuring ---------------------------------------------------------------
 
@@ -1912,7 +1982,7 @@ public sealed partial class MarkupCanvas : Canvas
         || _picks != null;
 
     /// <summary>Whether the tool needs the drawing's line work: to snap to, or (offset) to pick a line of the drawing to copy.</summary>
-    public bool NeedsLineWork => UsesSnapping || Tool == MarkupTool.CadOffset;
+    public bool NeedsLineWork => UsesSnapping || Tool == MarkupTool.CadOffset || (Tool == MarkupTool.Select && _selection.Count > 0);
 
     /// <summary>Whether points snap to the drawing. Holding Ctrl turns snapping off while it is held.</summary>
     public bool SnapEnabled { get; set; } = true;
@@ -2148,7 +2218,8 @@ public sealed partial class MarkupCanvas : Canvas
         // shortcut: the markups' snap index is rebuilt on every move; cache it if pages with thousands of markups lag.
         var onMarkups = _page != null && _pickSnaps == null
             ? new SnapIndex((markups ?? VisibleMarkups).SelectMany(markup => Dimensioning.SnapSegments(markup, _page)),
-                (markups ?? VisibleMarkups).Select(markup => Dimensioning.SnapCenter(markup, _page)).OfType<ViewPoint>()).Snap(point, SnapRadius, from, SnapKinds)
+                (markups ?? VisibleMarkups).Select(markup => Dimensioning.SnapCenter(markup, _page)).OfType<ViewPoint>(),
+                (markups ?? VisibleMarkups).SelectMany(markup => Dimensioning.SnapQuadrants(markup, _page))).Snap(point, SnapRadius, from, SnapKinds)
             : null;
         _snapMarker = onMarkups is { } m && (onDrawing is not { } d || SnapIndex.Beats(m, d, point)) ? onMarkups : onDrawing;
         return _snapMarker?.Point ?? point;
@@ -2386,9 +2457,144 @@ public sealed partial class MarkupCanvas : Canvas
             ? new CadLineMarkup { Points = [_page!.ToPdf(a), _page.ToPdf(b)], Color = CurrentColor, LineWidth = CurrentLineWidth }
             : null;
 
+    // ---- Trim and fillet previews ---------------------------------------------------------------
+
+    /// <summary>The CAD line under the cursor with the trim tool, and the piece a click would cut away (or, extending, add), drawn thin and dashed.</summary>
+    (CadMarkup Target, PdfPoint Pick, List<PdfPoint> Piece, bool Adds)? _trimPreview;
+
+    /// <summary>The two lines the fillet tool would change, and how: shown before it is applied.</summary>
+    (CadMarkup First, CadMarkup Second, CadGeometry.CornerResult Result)? _cornerPreview;
+
+    /// <summary>The fillet tool's lines, each with where it was clicked: the side kept.</summary>
+    (CadMarkup Line, PdfPoint Pick)? _filletFirst, _filletSecond;
+
+    void ShowTrimPreview()
+    {
+        (CadMarkup Target, PdfPoint Pick, List<PdfPoint> Piece, bool Adds)? preview = null;
+        if (_windowStart == null && _page != null && CadEdgeAt(_mousePosition) is { } target)
+        {
+            var pick = _page.ToPdf(_mousePosition);
+            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                preview = CadGeometry.TrimmedAway(target, CadEdges, pick) is { } away ? (target, pick, away, false) : null;
+            else if (target is CadLineMarkup line && CadGeometry.Extend(target, CadEdges, pick, PageBox) is { } longer)
+                preview = (target, pick, CadGeometry.Distance(longer[0], line.Points[0]) > 1e-9 ? [line.Points[0], longer[0]] : [line.Points[^1], longer[^1]], true);
+        }
+        if (preview is { } now && _trimPreview is { } before
+            && now.Target == before.Target && now.Adds == before.Adds && now.Piece.SequenceEqual(before.Piece)) return;
+        var redrawn = new[] { _trimPreview?.Target, preview?.Target }.OfType<CadMarkup>().Distinct().ToList();
+        _trimPreview = preview;
+        RedrawMarkups(redrawn);
+    }
+
+    /// <summary>The fillet as it would be: with the second line picked, or else with the line under the cursor.</summary>
+    void ShowCornerPreview()
+    {
+        (CadMarkup First, CadMarkup Second, CadGeometry.CornerResult Result)? preview = null;
+        var second = _filletSecond;
+        if (second == null && _page != null && CadEdgeAt(_mousePosition) is { } under) second = (under, _page.ToPdf(_mousePosition));
+        if (_filletFirst is var (firstLine, firstPick) && second is var (secondLine, secondPick)
+            && CadGeometry.Corner(firstLine, firstPick, secondLine, secondPick, FilletDistanceMm / MmPerPoint, FilletChamfer) is { } result)
+            preview = (firstLine, secondLine, result);
+        if (preview is { } now && _cornerPreview is { } before && now.First == before.First && now.Second == before.Second
+            && now.Result.First.SequenceEqual(before.Result.First) && now.Result.Second.SequenceEqual(before.Result.Second)
+            && now.Result.Joint?.Points.Count == before.Result.Joint?.Points.Count) return;
+        var redrawn = new[] { _cornerPreview?.First, _cornerPreview?.Second, preview?.First, preview?.Second }.OfType<CadMarkup>().Distinct().ToList();
+        _cornerPreview = preview;
+        RedrawMarkups(redrawn);
+    }
+
+    /// <summary>A line the trim or fillet tool is about to change, drawn as it will be; null for any other markup.</summary>
+    List<FrameworkElement>? PreviewedShapes(Markup markup)
+    {
+        if (_trimPreview is var (target, pick, piece, adds) && markup == target)
+        {
+            var shapes = (adds ? CreateShapes(markup) : (CadGeometry.Trim(target, CadEdges, pick) ?? []).SelectMany(CreateShapes)).ToList();
+            shapes.Add(DashedPiece(markup, piece));
+            return shapes;
+        }
+        if (_cornerPreview is var (first, second, result) && (markup == first || markup == second))
+        {
+            var changed = (CadLineMarkup)markup.CopyMapped(point => point);
+            changed.Points = markup == first ? result.First : result.Second;
+            var shapes = CreateShapes(changed).ToList();
+            if (markup == first && result.Joint is { } joint) shapes.AddRange(CreateShapes(joint));
+            return shapes;
+        }
+        return null;
+    }
+
+    /// <summary>A piece of line about to go (or come), thin and dashed in the line's colour.</summary>
+    Polyline DashedPiece(Markup markup, List<PdfPoint> piece)
+    {
+        var dashed = new Polyline
+        {
+            Stroke = BrushFromHex(markup.Color), StrokeThickness = 1 / _screenUnitsPerPoint, StrokeDashArray = [6, 4], IsHitTestVisible = false,
+        };
+        foreach (var point in piece) dashed.Points.Add(ToWpfPoint(_page!.ToView(point)));
+        return dashed;
+    }
+
+    /// <summary>
+    /// A click with the fillet tool: the first line, then the second, each on the side to keep. With both picked the corner
+    /// shows as it will be, and Enter (or Accept) makes it; the type and distance can still change till then.
+    /// </summary>
+    void PickFilletLine(ViewPoint position)
+    {
+        if (CadEdgeAt(position) is not CadLineMarkup { Closed: false } line)
+        {
+            MeasureReadout?.Invoke("Fillet: click an open CAD line, on the side to keep");
+            return;
+        }
+        var pick = _page!.ToPdf(position);
+        if (_filletFirst is not { } first || _filletSecond != null || line == first.Line)
+        {
+            (_filletFirst, _filletSecond) = ((line, pick), null);
+            MeasureReadout?.Invoke("Fillet: click the second line, on the side to keep");
+        }
+        else if (CadGeometry.Corner(first.Line, first.Pick, line, pick, FilletDistanceMm / MmPerPoint, FilletChamfer) == null)
+        {
+            MeasureReadout?.Invoke("Fillet: these lines can't meet at a corner like that (in line, picked on a middle segment, or too short for the distance)");
+            return;
+        }
+        else
+        {
+            _filletSecond = (line, pick);
+            MeasureReadout?.Invoke("Fillet: Enter or Accept makes it. Change the type or distance first if needed; Esc drops it");
+        }
+        _cornerPreview = null;
+        Redraw();
+        ShowCornerPreview();
+    }
+
+    /// <summary>Shows the fillet again after its type or distance changed.</summary>
+    public void RefreshFillet()
+    {
+        if (Tool == MarkupTool.CadFillet) ShowCornerPreview();
+    }
+
+    /// <summary>Makes the picked fillet or chamfer, as one undo step. False if the two lines aren't picked yet.</summary>
+    public bool ApplyFillet()
+    {
+        if (_filletFirst is not var (first, firstPick) || _filletSecond is not var (second, secondPick)) return false;
+        if (CadGeometry.Corner(first, firstPick, second, secondPick, FilletDistanceMm / MmPerPoint, FilletChamfer) is not { } result)
+        {
+            MeasureReadout?.Invoke("Fillet: these lines can't meet at a corner like that (in line, picked on a middle segment, or too short for the distance)");
+            return true;
+        }
+        ((CadLineMarkup)first).Points = result.First;
+        ((CadLineMarkup)second).Points = result.Second;
+        if (result.Joint is { } joint) _markups.Insert(_markups.IndexOf(first) + 1, joint);
+        (_filletFirst, _filletSecond, _cornerPreview) = (null, null, null);
+        MarkupsChanged?.Invoke();
+        MeasureReadout?.Invoke("Fillet: click the first line of the next corner, on the side to keep");
+        Redraw();
+        return true;
+    }
+
     /// <summary>Cuts the clicked piece of a CAD line or circle back to the nearest crossing lines.</summary>
     void Trim(ViewPoint position)
     {
+        _trimPreview = null;
         if (CadEdgeAt(position) is not { } target) return;
         if (TrimAt(target, _page!.ToPdf(position)) == null)
         {
@@ -2412,6 +2618,7 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>Shift with the trim tool: lengthens the clicked end of a CAD line to the next line, or to the page edge.</summary>
     void Extend(ViewPoint position)
     {
+        _trimPreview = null;
         if (CadEdgeAt(position) is not { } target) return;
         if (CadGeometry.Extend(target, CadEdges, _page!.ToPdf(position), PageBox) is not { } points)
         {
@@ -2891,12 +3098,12 @@ public sealed partial class MarkupCanvas : Canvas
             }
             return;
         }
-        bool selected = _selection.Contains(markup) || markup == _offsetSource;
+        bool selected = _selection.Contains(markup) || markup == _offsetSource || markup == _filletFirst?.Line;
         if (selected) AddSelectionOutline(markup);
-        foreach (var element in CreateShapes(markup))
+        foreach (var element in PreviewedShapes(markup) ?? CreateShapes(markup))
         {
             element.Tag = markup; // lets the Select tool find the markup that was clicked
-            if (selected && element is not (Image or Shape)) element.Effect = _selectionGlow; // shapes have the outline; a glow on a whole sheet's image is slow
+            if (selected && element is not (Image or Shape)) element.Effect = markup == _hoveredSelection ? _hoverGlow : _selectionGlow; // shapes have the outline; a glow on a whole sheet's image is slow
             Children.Insert(_overlayStart++, element);
         }
     }
@@ -2912,8 +3119,9 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     void AddSelectionOutline(Markup markup)
     {
-        AddSelectionOutline(markup, 2, SelectionHaloBrush); // under the solid pixel, so only its outer pixel shows
-        AddSelectionOutline(markup, 1, SelectionBrush);
+        double grow = markup == _hoveredSelection ? HoverGrowth : 1;
+        AddSelectionOutline(markup, 2 * grow, SelectionHaloBrush); // under the solid pixel, so only its outer pixel shows
+        AddSelectionOutline(markup, grow, SelectionBrush);
     }
 
     void AddSelectionOutline(Markup markup, double screenPixels, Brush brush)
@@ -3024,6 +3232,22 @@ public sealed partial class MarkupCanvas : Canvas
         return outline;
     }
 
+    /// <summary>A grip grows a little under the mouse, so it is clear which one a click picks.</summary>
+    static readonly Style GripStyle = CreateGripStyle();
+
+    static Style CreateGripStyle()
+    {
+        var style = new Style(typeof(Rectangle));
+        style.Setters.Add(new Setter(RenderTransformOriginProperty, new Point(0.5, 0.5)));
+        var grown = new ScaleTransform(1.4, 1.4);
+        grown.Freeze();
+        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(RenderTransformProperty, grown));
+        style.Triggers.Add(hover);
+        style.Seal();
+        return style;
+    }
+
     Rectangle CreateGrip(ViewPoint center, Grip grip)
     {
         double size = GripSize / _screenUnitsPerPoint;
@@ -3052,8 +3276,9 @@ public sealed partial class MarkupCanvas : Canvas
                 _ when onLabel && labelGrip == ResizeGrip => Cursors.SizeNWSE,
                 _ when onLabel && labelGrip == RotateGrip => Cursors.Hand,
                 { Markup: CadCircleMarkup, Index: 1 } => Cursors.SizeWE,
-                _ => Cursors.SizeAll,
+                _ => Cursors.Arrow, // a grip is picked, as a markup is: the move cross is for dragging a whole markup
             },
+            Style = GripStyle,
             Tag = grip,
             ToolTip = grip.Markup switch
             {
@@ -3451,7 +3676,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     static readonly Brush SnapBrush = CreateFrozenBrush(Color.FromRgb(0x00, 0xA8, 0x4F));
 
-    /// <summary>The usual CAD symbols: square at an end point, X at an intersection, triangle at a midpoint, hourglass on a line.</summary>
+    /// <summary>The usual CAD symbols: square at an end point, X at an intersection, circle at a centre, diamond at a quadrant, triangle at a midpoint, hourglass on a line.</summary>
     Shape CreateSnapMarker(SnapPoint snap)
     {
         double half = GripSize * 0.75 / _screenUnitsPerPoint;
@@ -3462,6 +3687,7 @@ public sealed partial class MarkupCanvas : Canvas
             SnapKind.Intersection => [new(x - half, y - half), new(x + half, y + half), new(x, y), new(x + half, y - half), new(x - half, y + half)],
             SnapKind.Midpoint => [new(x - half, y + half), new(x, y - half), new(x + half, y + half), new(x - half, y + half)],
             SnapKind.Center => [.. Enumerable.Range(0, 17).Select(i => new Point(x + half * Math.Cos(i * Math.PI / 8), y + half * Math.Sin(i * Math.PI / 8)))],
+            SnapKind.Quadrant => [new(x, y - half), new(x + half, y), new(x, y + half), new(x - half, y), new(x, y - half)],
             SnapKind.Perpendicular => [new(x - half, y - half), new(x - half, y + half), new(x + half, y + half), new(x, y + half), new(x, y), new(x - half, y)], // ⊾
             _ => [new(x - half, y - half), new(x + half, y - half), new(x - half, y + half), new(x + half, y + half), new(x - half, y - half)],
         };

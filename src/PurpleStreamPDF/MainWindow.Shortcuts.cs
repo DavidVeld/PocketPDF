@@ -117,6 +117,7 @@ public partial class MainWindow
                 ["CadCircle"] = Pick(CadCircleTool),
                 ["CadOffset"] = Pick(CadOffsetTool),
                 ["CadTrim"] = Pick(CadTrimTool),
+                ["CadFillet"] = Pick(CadFilletTool),
                 ["CadHatch"] = Pick(CadHatchTool),
                 ["CadDimension"] = Pick(CadDimensionTool),
                 ["CadJoin"] = Press(CadJoinButton),
