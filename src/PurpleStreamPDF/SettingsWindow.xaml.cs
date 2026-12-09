@@ -44,6 +44,9 @@ public partial class SettingsWindow : Window
                 assistants.Value = true; // no use registered without it
                 MessageBox.Show(this, MainWindow.RegisterWithClaude(), "Register with Claude");
             }) { Note = "Adds PurpleStreamPDF to the Claude desktop app's connectors, so you can ask Claude to work on the open drawing in a chat" },
+            new ButtonRow("AI assistants", "Claude desktop app", "Unregister from Claude",
+                () => MessageBox.Show(this, MainWindow.UnregisterFromClaude(), "Unregister from Claude"))
+                { Note = "Takes PurpleStreamPDF off the Claude desktop app's connectors again; Claude's other settings are kept" },
             new ColorRow("QA check boxes", "Colour", qa.Color, value => qa.Color = value) { Note = QaNote },
             Numbers("QA check boxes", "Line weight", LineWidths, qa.LineWidth, value => qa.LineWidth = value, QaNote),
             Numbers("QA check boxes", "Room round the text", Margins, qa.Margin, value => qa.Margin = value, QaNote),

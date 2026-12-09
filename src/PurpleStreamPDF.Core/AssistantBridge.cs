@@ -109,4 +109,15 @@ public static class AssistantBridge
         servers["purplestream"] = new JsonObject { ["command"] = exePath, ["args"] = new JsonArray("--mcp") };
         return root.ToJsonString(new() { WriteIndented = true });
     }
+
+    /// <summary>
+    /// The Claude desktop app's config without PurpleStreamPDF among its MCP servers, everything else in it kept;
+    /// null when it wasn't there, so nothing needs writing.
+    /// </summary>
+    public static string? UnregisterFromClaude(string config)
+    {
+        if (string.IsNullOrWhiteSpace(config) || JsonNode.Parse(config) is not JsonObject root) return null;
+        if ((root["mcpServers"] as JsonObject)?.Remove("purplestream") != true) return null;
+        return root.ToJsonString(new() { WriteIndented = true });
+    }
 }

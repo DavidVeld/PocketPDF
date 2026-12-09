@@ -42,4 +42,17 @@ public class AssistantBridgeTests
         Assert.Equal("--mcp", root["mcpServers"]!["purplestream"]!["args"]![0]!.GetValue<string>());
         Assert.Contains("purplestream", AssistantBridge.RegisterWithClaude(null, "p.exe"));
     }
+
+    [Fact]
+    public void Unregistering_removes_only_PurpleStream()
+    {
+        string config = AssistantBridge.RegisterWithClaude("""{"mcpServers":{"other":{"command":"x"}},"preferences":{"a":1}}""", "p.exe");
+        var root = JsonNode.Parse(AssistantBridge.UnregisterFromClaude(config)!)!;
+        Assert.Null(root["mcpServers"]!["purplestream"]);
+        Assert.Equal("x", root["mcpServers"]!["other"]!["command"]!.GetValue<string>());
+        Assert.Equal(1, root["preferences"]!["a"]!.GetValue<int>());
+        Assert.Null(AssistantBridge.UnregisterFromClaude("""{"a":1}""")); // not there: nothing to write
+        Assert.Null(AssistantBridge.UnregisterFromClaude("""{"mcpServers":{"other":{}}}"""));
+        Assert.Null(AssistantBridge.UnregisterFromClaude(""));
+    }
 }

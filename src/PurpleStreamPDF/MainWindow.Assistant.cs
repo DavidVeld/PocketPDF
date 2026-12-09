@@ -106,6 +106,40 @@ public partial class MainWindow
             + "PurpleStreamPDF is then among its connectors, in the + menu of a chat. Keep PurpleStreamPDF open while Claude works on a drawing.";
     }
 
+    /// <summary>
+    /// Takes PurpleStreamPDF off the Claude desktop app's MCP servers in every place Claude keeps its settings: each
+    /// installed package's folder and %APPDATA%\Claude. Gives what to tell the user: what changed and what failed.
+    /// </summary>
+    public static string UnregisterFromClaude()
+    {
+        string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+        var folders = (Directory.Exists(packages) ? Directory.GetDirectories(packages, "Claude_*") : [])
+            .Select(package => Path.Combine(package, "LocalCache", "Roaming", "Claude"))
+            .Append(Path.Combine(AppData, "Claude"));
+        List<string> removed = [], failed = [];
+        foreach (string path in folders.Select(folder => Path.Combine(folder, "claude_desktop_config.json")).Where(File.Exists))
+        {
+            try
+            {
+                string config = File.ReadAllText(path);
+                if (AssistantBridge.UnregisterFromClaude(config) is not { } unregistered) continue; // not in this one
+                File.WriteAllText(path + ".bak", config); // Claude's other settings, in case
+                File.WriteAllText(path, unregistered);
+                removed.Add(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                failed.Add($"{path}: {exception.Message}");
+            }
+        }
+        string message = removed.Count == 0
+            ? "PurpleStreamPDF wasn't in any of Claude's settings."
+            : "PurpleStreamPDF is taken off Claude's connectors in:\n" + string.Join("\n", removed)
+                + "\n\nQuit Claude fully (right-click its icon by the clock ▸ Quit) and open it again for Claude to drop it. "
+                + "A copy of each file before the change is beside it, ending in .bak.";
+        return failed.Count == 0 ? message : message + "\n\nCouldn't change:\n" + string.Join("\n", failed);
+    }
+
     /// <summary>Starts or stops the connection for AI assistants, to match the setting.</summary>
     async void UpdateAssistantConnection()
     {
