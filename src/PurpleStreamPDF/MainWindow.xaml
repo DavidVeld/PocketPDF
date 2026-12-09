@@ -60,6 +60,8 @@
         <Geometry x:Key="IconCadRectangleCorners">M2.5,12.5 h3 v3 h-3 Z M14.5,4.5 h3 v3 h-3 Z</Geometry>
         <!-- Two line ends, each with its grip, and the dotted gap the join closes. -->
         <Geometry x:Key="IconCadJoin">M1,10 H4 M16,10 H19</Geometry>
+        <!-- A polyline broken apart at its corners. -->
+        <Geometry x:Key="IconCadExplode">M2,15 L5,6 M7,5 H13 M15,6 L18,15</Geometry>
         <Geometry x:Key="IconCadJoinCorners">M4,8.5 h3 v3 h-3 Z M13,8.5 h3 v3 h-3 Z M8.5,9.5 h1 v1 h-1 Z M10.5,9.5 h1 v1 h-1 Z</Geometry>
         <!-- Rotate clockwise: three quarters of a turn ending in an arrow head. Mirrored, counter-clockwise. -->
         <Geometry x:Key="IconRotate">M5,14 A6,6 0 1 1 15.2,13.2</Geometry>
@@ -393,6 +395,9 @@
                 </MenuItem>
                 <MenuItem Header="_Join lines into polyline" Click="OnCadJoin" IsEnabled="{Binding IsEnabled, ElementName=CadJoinButton}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadJoin}" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadJoinCorners}" /></Grid></Viewbox></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Explode polyline into lines" Tag="CadExplodeButton" Click="OnCadExplode" IsEnabled="{Binding IsEnabled, ElementName=CadExplodeButton}">
+                    <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadExplode}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_Help" SubmenuOpened="OnHelpMenuOpened">
@@ -1122,7 +1127,7 @@
                     </Grid>
                 </RadioButton>
                 <RadioButton x:Name="CadFilletTool" Tag="CadFillet" Checked="OnToolChecked" IsEnabled="False"
-                             ToolTip="CAD fillet or chamfer: click two CAD lines, each on the side to keep. They are cut back or run on to meet, and the corner is rounded (fillet) or cut off straight (chamfer) at the radius or distance in the status bar; 0 leaves a sharp corner. The result shows first: Enter or Accept makes it">
+                             ToolTip="CAD fillet or chamfer: click two CAD lines, each on the side to keep, or two segments of one polyline (it stays one polyline). They are cut back or run on to meet, and the corner is rounded (fillet) or cut off straight (chamfer) at the radius or distance in the status bar; 0 leaves a sharp corner. The result shows first: Enter or Accept makes it">
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadFillet}" />
                     </Grid>
@@ -1144,6 +1149,12 @@
                     <Grid Style="{StaticResource DrawnIcon}">
                         <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadJoin}" />
                         <Path Style="{StaticResource IconFill}" Data="{StaticResource IconCadJoinCorners}" />
+                    </Grid>
+                </Button>
+                <Button x:Name="CadExplodeButton" Click="OnCadExplode" IsEnabled="False"
+                        ToolTip="Explode CAD polylines: select a polyline or rectangle with the Select tool, then click this. Each segment becomes a line of its own, in the same style">
+                    <Grid Style="{StaticResource DrawnIcon}">
+                        <Path Style="{StaticResource IconLine}" Data="{StaticResource IconCadExplode}" />
                     </Grid>
                 </Button>
             </ToolBar>

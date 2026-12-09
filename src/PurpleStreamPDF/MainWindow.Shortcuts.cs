@@ -121,6 +121,7 @@ public partial class MainWindow
                 ["CadHatch"] = Pick(CadHatchTool),
                 ["CadDimension"] = Pick(CadDimensionTool),
                 ["CadJoin"] = Press(CadJoinButton),
+                ["CadExplode"] = Press(CadExplodeButton),
                 ["Search"] = (ToggleSearch, null),
                 ["Layers"] = (() =>
                 {

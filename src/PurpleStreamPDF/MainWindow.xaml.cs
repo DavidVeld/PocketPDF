@@ -999,7 +999,7 @@ public partial class MainWindow : Window
 
     string FilletLabel => MarkupLayer.FilletChamfer ? "Distance" : "Radius";
 
-    string FilletHint() => $"{(MarkupLayer.FilletChamfer ? "Chamfer" : "Fillet")} {DrawingScale.FormatLength(MarkupLayer.FilletDistanceMm)}: click two CAD lines, each on the side to keep, then Enter or Accept. Type a {FilletLabel.ToLowerInvariant()} to change it (0: a sharp corner)";
+    string FilletHint() => $"{(MarkupLayer.FilletChamfer ? "Chamfer" : "Fillet")} {DrawingScale.FormatLength(MarkupLayer.FilletDistanceMm)}: click two CAD lines, each on the side to keep, or two segments of one polyline, then Enter or Accept. Type a {FilletLabel.ToLowerInvariant()} to change it (0: a sharp corner)";
 
     void OnCadFilletKindChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -1014,7 +1014,7 @@ public partial class MainWindow : Window
     {
         if (CadInputBar.IsKeyboardFocusWithin && DrawingScale.ParseLengthMm(CadInputFirst.Text) is >= 0 and var distance) MarkupLayer.FilletDistanceMm = distance;
         Focus();
-        if (!MarkupLayer.ApplyFillet()) MeasureStatus.Text = "Fillet: click two CAD lines first, each on the side to keep";
+        if (!MarkupLayer.ApplyFillet()) MeasureStatus.Text = "Fillet: click two CAD lines first, each on the side to keep, or two segments of one polyline";
     }
 
     string OffsetHint() =>
@@ -1249,12 +1249,14 @@ public partial class MainWindow : Window
     void UpdateCadTools()
     {
         bool on = _doc?.ComparePdf == null && HasScale;
-        foreach (var button in new System.Windows.Controls.Primitives.ButtonBase[] { CadLineTool, CadPolylineTool, CadRectangleTool, CadCircleTool, CadOffsetTool, CadTrimTool, CadFilletTool, CadHatchTool, CadDimensionTool, CadJoinButton })
+        foreach (var button in new System.Windows.Controls.Primitives.ButtonBase[] { CadLineTool, CadPolylineTool, CadRectangleTool, CadCircleTool, CadOffsetTool, CadTrimTool, CadFilletTool, CadHatchTool, CadDimensionTool, CadJoinButton, CadExplodeButton })
             button.IsEnabled = on;
         if (!on && MarkupCanvas.IsCadTool(MarkupLayer.Tool)) SelectTool.IsChecked = true;
     }
 
     void OnCadJoin(object sender, RoutedEventArgs e) => MarkupLayer.JoinSelectedCadLines();
+
+    void OnCadExplode(object sender, RoutedEventArgs e) => MarkupLayer.ExplodeSelectedCadLines();
 
     void OnRestack(object sender, RoutedEventArgs e) => MarkupLayer.Restack(Enum.Parse<Stacking>((string)((FrameworkElement)sender).Tag));
 

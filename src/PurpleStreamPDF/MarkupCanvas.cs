@@ -2436,6 +2436,26 @@ public sealed partial class MarkupCanvas : Canvas
         MeasureReadout?.Invoke($"Joined {lines.Count} lines into {(joined.Closed ? "a closed" : "an open")} polyline");
     }
 
+    /// <summary>Breaks the selected CAD polylines into one line per segment, in their place, as one undo step.</summary>
+    public void ExplodeSelectedCadLines()
+    {
+        var exploded = _selection.OfType<CadLineMarkup>().Select(line => (line, pieces: CadGeometry.Explode(line))).Where(item => item.pieces != null).ToList();
+        if (exploded.Count == 0)
+        {
+            MeasureReadout?.Invoke("Explode: select a CAD polyline or rectangle first (Select tool)");
+            return;
+        }
+        foreach (var (line, pieces) in exploded)
+        {
+            int index = _markups.IndexOf(line);
+            _markups.RemoveAt(index);
+            _markups.InsertRange(index, pieces!);
+        }
+        MarkupsChanged?.Invoke();
+        Select([.. exploded.SelectMany(item => item.pieces!)]);
+        MeasureReadout?.Invoke($"Exploded into {exploded.Sum(item => item.pieces!.Count)} lines");
+    }
+
     /// <summary>Adds an entity made from another one (offset, trim), keeping that one's colour and weight.</summary>
     void AddCad(CadMarkup markup)
     {
@@ -2540,20 +2560,20 @@ public sealed partial class MarkupCanvas : Canvas
     /// </summary>
     void PickFilletLine(ViewPoint position)
     {
-        if (CadEdgeAt(position) is not CadLineMarkup { Closed: false } line)
+        if (CadEdgeAt(position) is not CadLineMarkup line)
         {
-            MeasureReadout?.Invoke("Fillet: click an open CAD line, on the side to keep");
+            MeasureReadout?.Invoke("Fillet: click a CAD line, on the side to keep");
             return;
         }
         var pick = _page!.ToPdf(position);
-        if (_filletFirst is not { } first || _filletSecond != null || line == first.Line)
+        if (_filletFirst is not { } first || _filletSecond != null)
         {
             (_filletFirst, _filletSecond) = ((line, pick), null);
             MeasureReadout?.Invoke("Fillet: click the second line, on the side to keep");
         }
         else if (CadGeometry.Corner(first.Line, first.Pick, line, pick, FilletDistanceMm / MmPerPoint, FilletChamfer) == null)
         {
-            MeasureReadout?.Invoke("Fillet: these lines can't meet at a corner like that (in line, picked on a middle segment, or too short for the distance)");
+            MeasureReadout?.Invoke(CornerFailed);
             return;
         }
         else
@@ -2565,6 +2585,8 @@ public sealed partial class MarkupCanvas : Canvas
         Redraw();
         ShowCornerPreview();
     }
+
+    const string CornerFailed = "Fillet: these can't meet at a corner like that (in line, a middle segment, a closed shape with another line, segments of one polyline that don't meet, or too short for the distance)";
 
     /// <summary>Shows the fillet again after its type or distance changed.</summary>
     public void RefreshFillet()
@@ -2578,7 +2600,7 @@ public sealed partial class MarkupCanvas : Canvas
         if (_filletFirst is not var (first, firstPick) || _filletSecond is not var (second, secondPick)) return false;
         if (CadGeometry.Corner(first, firstPick, second, secondPick, FilletDistanceMm / MmPerPoint, FilletChamfer) is not { } result)
         {
-            MeasureReadout?.Invoke("Fillet: these lines can't meet at a corner like that (in line, picked on a middle segment, or too short for the distance)");
+            MeasureReadout?.Invoke(CornerFailed);
             return true;
         }
         ((CadLineMarkup)first).Points = result.First;

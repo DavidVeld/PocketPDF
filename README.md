@@ -228,10 +228,11 @@ line between the points goes in the box as its length, and the command carries o
 | Circle | The centre, then a point on it, or a typed diameter or radius. |
 | Offset | Copies a CAD line or circle, or a line of the drawing itself (a dashed gridline whole), to one side at the typed distance. |
 | Trim | Cuts away the piece of a CAD line up to the lines crossing it; a polyline or rectangle is also cut at its own corners and where it crosses itself, so a click takes out one side. Or drag a window from empty space to trim every line its edge crosses. Hold Shift to extend instead: the clicked end (or each line the window crosses) runs on to the next line, or to the page edge. Pointing at a line first shows what a click does: the piece that goes (or, extending, the piece added) thin and dashed. Trim, offset and fillet show a small square pick cursor. |
-| Fillet or chamfer | Click two CAD lines, each on the side to keep: they are cut back or run on to meet, and the corner is rounded with an arc of the radius in the status bar (Fillet) or cut off straight that far back along each line (Chamfer); 0 leaves a sharp corner. The corner shows as it will be while you point at the second line and once it is picked; change the type or distance in the status bar, then Enter or Accept makes it. On a polyline, pick its first or last segment. |
+| Fillet or chamfer | Click two CAD lines, each on the side to keep: they are cut back or run on to meet, and the corner is rounded with an arc of the radius in the status bar (Fillet) or cut off straight that far back along each line (Chamfer); 0 leaves a sharp corner. The corner shows as it will be while you point at the second line and once it is picked; change the type or distance in the status bar, then Enter or Accept makes it. To round off a corner inside a polyline or rectangle, click the two segments that meet there: the arc (kept as short straight pieces) or the cut goes into it, and it stays one polyline. Otherwise, on a polyline pick its first or last segment. |
 | Hatch | Fills a region closed off by CAD lines, as hatch, crosshatch, solid or an ANSI pattern, in the fill colour. |
 | Dimension | Two points, then where the dimension line goes: drawn as in CAD, with ticks and the length above, in the dimension style set in File ▸ Settings. Double-click it (Select tool) and type a new length: a shape both ends sit on stretches (a circle grows), a shape only the far end sits on moves, and dimensions on them follow. Changing the scale leaves dimensions at the scale they were drawn at, and new dimensions use the new scale; the refresh button beside the scale brings a page's dimensions up to it. |
 | Join | Joins the selected CAD lines into one polyline with clean corners. |
+| Explode | Breaks the selected CAD polylines and rectangles into one line per segment, each in the same colour, weight, line style and layer. |
 
 ### Style of new markups
 
@@ -267,7 +268,7 @@ round a closed one) and, for a closed one, its area.
 | Modify | Select, Select text, Create similar, Match properties; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate, Refresh to scale; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
-| CAD tools | The CAD tools and Join |
+| CAD tools | The CAD tools, Join and Explode |
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, About |
 
 The status bar has the page list switch, Snap and its settings, rotate page, page buttons, fit and zoom, the cursor position in
@@ -318,7 +319,7 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | DR | CAD rectangle | CI | CAD circle |
 | OF | CAD offset | TR | CAD trim |
 | FI | CAD fillet or chamfer | HA | CAD hatch |
-| DI | CAD dimension | | |
+| DI | CAD dimension | EX | Explode CAD polylines |
 | JN | Join CAD lines | FR | Search |
 | ZF or ZE | Fit the page in the window | PP | Properties |
 | DE | Delete | SA | Select all |

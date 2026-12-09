@@ -56,6 +56,7 @@ public sealed class ShortcutMap
         new("CadHatch", "CAD hatch", "HA"),
         new("CadDimension", "CAD dimension", "DI"),
         new("CadJoin", "Join CAD lines", "JN"),
+        new("CadExplode", "Explode CAD polylines", "EX"),
         new("Search", "Search", "FR"),
         new("Layers", "Layers", "LA"),
         new("Fit", "Fit the page in the window", "ZF, ZE"),

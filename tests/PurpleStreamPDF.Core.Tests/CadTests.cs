@@ -103,6 +103,59 @@ public class CadTests
     }
 
     [Fact]
+    public void A_corner_inside_a_polyline_is_rounded_into_its_points_and_it_stays_one_polyline()
+    {
+        // An L: (0,0) → (100,0) → (100,100). Picking either segment first rounds the corner at (100, 0).
+        var ell = Line(0, 0, 100, 0, 100, 100);
+        var round = CadGeometry.Corner(ell, new(50, 0), ell, new(100, 50), 10, chamfer: false)!;
+        Assert.Null(round.Joint);
+        Assert.Same(round.First, round.Second);
+        var points = round.First;
+        Assert.True(Near(points[0], 0, 0) && Near(points[1], 90, 0) && Near(points[^2], 100, 10) && Near(points[^1], 100, 100));
+        Assert.All(points.Skip(1).SkipLast(1), point => Assert.Equal(10, CadGeometry.Distance(point, new(90, 10)), 6));
+        Assert.Equal(points, CadGeometry.Corner(ell, new(100, 50), ell, new(50, 0), 10, chamfer: false)!.First);
+
+        var bevel = CadGeometry.Corner(ell, new(50, 0), ell, new(100, 50), 10, chamfer: true)!.First;
+        Assert.Equal(4, bevel.Count);
+        Assert.True(Near(bevel[1], 90, 0) && Near(bevel[2], 100, 10));
+
+        // A rectangle's corner at its first point: the arc takes its place, the closing segment runs into the arc.
+        var box = new CadLineMarkup { Points = [new(0, 0), new(100, 0), new(100, 50), new(0, 50)], Closed = true };
+        var boxed = CadGeometry.Corner(box, new(50, 0), box, new(0, 25), 5, chamfer: true)!.First;
+        Assert.Equal(5, boxed.Count);
+        Assert.True(Near(boxed[0], 0, 5) && Near(boxed[1], 5, 0) && Near(boxed[^1], 0, 50));
+
+        Assert.Equal(3, CadGeometry.Corner(ell, new(50, 0), ell, new(100, 50), 0, chamfer: false)!.First.Count); // 0: still sharp
+        Assert.Null(CadGeometry.Corner(ell, new(50, 0), ell, new(100, 50), 200, chamfer: false)); // too short for the radius
+        Assert.Null(CadGeometry.Corner(ell, new(50, 0), ell, new(60, 0), 10, chamfer: false)); // the same segment twice
+        var zed = Line(0, 0, 100, 0, 100, 100, 200, 100);
+        Assert.Null(CadGeometry.Corner(zed, new(50, 0), zed, new(150, 100), 10, chamfer: false)); // segments that don't meet
+    }
+
+    [Fact]
+    public void Explode_breaks_a_polyline_into_one_line_per_segment_in_its_style()
+    {
+        var box = new CadLineMarkup
+        {
+            Points = [new(0, 0), new(100, 0), new(100, 50), new(0, 50)], Closed = true, Color = "#FF0000", LineWidth = 2,
+            Style = AreaLineStyle.Dashed, Layer = "Walls", Author = "someone",
+        };
+        var lines = CadGeometry.Explode(box)!;
+        Assert.Equal(4, lines.Count);
+        Assert.All(lines, line =>
+        {
+            Assert.False(line.Closed);
+            Assert.Equal(2, line.Points.Count);
+            Assert.Equal(("#FF0000", 2.0, AreaLineStyle.Dashed, "Walls", "someone"), (line.Color, line.LineWidth, line.Style, line.Layer, line.Author));
+        });
+        Assert.True(Near(lines[3].Points[0], 0, 50) && Near(lines[3].Points[1], 0, 0)); // the closing segment too
+        Assert.Equal(4, box.Points.Count); // the polyline itself is left alone
+
+        Assert.Equal(2, CadGeometry.Explode(Line(0, 0, 10, 0, 10, 10))!.Count);
+        Assert.Null(CadGeometry.Explode(Line(0, 0, 10, 0))); // one line: nothing to break up
+    }
+
+    [Fact]
     public void Trim_cuts_a_polyline_at_its_own_corners_and_where_it_crosses_itself()
     {
         // A rectangle nothing crosses: clicking its right side takes out just that side.

@@ -181,10 +181,12 @@ public static class CadGeometry
     /// radius <paramref name="distance"/>, or with <paramref name="chamfer"/> cut off <paramref name="distance"/> along each
     /// line. A distance of 0 leaves a sharp corner. On a polyline the pick must be on its first or last segment. Null when
     /// the lines are parallel, not open lines, picked on a middle segment, or too short for the distance.
+    /// Two neighbouring segments of one polyline (open or closed) round off the corner between them instead: see <see cref="InnerCorner"/>.
     /// </summary>
     public static CornerResult? Corner(CadMarkup first, PdfPoint pickFirst, CadMarkup second, PdfPoint pickSecond, double distance, bool chamfer)
     {
-        if (first == second || first is not CadLineMarkup { Closed: false } a || second is not CadLineMarkup { Closed: false } b || distance < 0) return null;
+        if (first == second) return first is CadLineMarkup line && distance >= 0 ? InnerCorner(line, pickFirst, pickSecond, distance, chamfer) : null;
+        if (first is not CadLineMarkup { Closed: false } a || second is not CadLineMarkup { Closed: false } b || distance < 0) return null;
         var (pointsA, pointsB) = (WithoutRepeats(a.Points, closed: false), WithoutRepeats(b.Points, closed: false));
         if (pointsA.Count < 2 || pointsB.Count < 2) return null;
         int segmentA = NearestSegment(pointsA, pickFirst), segmentB = NearestSegment(pointsB, pickSecond);
@@ -244,8 +246,60 @@ public static class CadGeometry
         return points;
     }
 
-    static int NearestSegment(List<PdfPoint> points, PdfPoint pick) =>
-        Enumerable.Range(0, points.Count - 1).MinBy(i => Distance(pick, Nearest(points[i], points[i + 1], pick)));
+    /// <summary>
+    /// The corner between the two neighbouring segments of <paramref name="line"/> picked, rounded or cut off: the arc
+    /// (as short straight pieces, the way trimmed circles and fillets between lines are kept) or bevel goes into the
+    /// polyline's points in place of the corner point, so it stays one polyline. Both of the result's lists are its new
+    /// points; no joint. Null when the segments aren't neighbours, run in line, or are too short for the distance.
+    /// </summary>
+    static CornerResult? InnerCorner(CadLineMarkup line, PdfPoint pickFirst, PdfPoint pickSecond, double distance, bool chamfer)
+    {
+        var points = WithoutRepeats(line.Points, line.Closed);
+        int count = points.Count;
+        if (count < 3) return null;
+        int segmentA = NearestSegment(points, pickFirst, line.Closed), segmentB = NearestSegment(points, pickSecond, line.Closed);
+        // Segment i runs from point i to point i + 1 (on a closed polyline the last runs back to point 0).
+        int vertex = (segmentA + 1) % count == segmentB ? segmentB : (segmentB + 1) % count == segmentA ? segmentA : -1;
+        if (vertex < 0) return null;
+        var (before, corner, after) = (points[(vertex - 1 + count) % count], points[vertex], points[(vertex + 1) % count]);
+        var (lengthA, lengthB) = (Distance(corner, before), Distance(corner, after));
+        var (ax, ay, bx, by) = ((before.X - corner.X) / lengthA, (before.Y - corner.Y) / lengthA, (after.X - corner.X) / lengthB, (after.Y - corner.Y) / lengthB);
+        double angle = Math.Acos(Math.Clamp(ax * bx + ay * by, -1, 1));
+        if (angle < 1e-6 || angle > Math.PI - 1e-6) return null; // in line: no corner
+
+        double reach = distance == 0 ? 0 : chamfer ? distance : distance / Math.Tan(angle / 2);
+        if (reach + Epsilon >= Math.Min(lengthA, lengthB)) return null;
+        if (reach <= Epsilon) return new(points, points, null); // already sharp
+        var (endA, endB) = (new PdfPoint(corner.X + ax * reach, corner.Y + ay * reach), new PdfPoint(corner.X + bx * reach, corner.Y + by * reach));
+        List<PdfPoint> joint = chamfer ? [endA, endB] : Arc(corner, (ax, ay), (bx, by), angle, distance, endA, endB);
+        var result = new List<PdfPoint>(points);
+        result.RemoveAt(vertex);
+        result.InsertRange(vertex, joint);
+        return new(result, result, null);
+    }
+
+    static int NearestSegment(List<PdfPoint> points, PdfPoint pick, bool closed = false) =>
+        Enumerable.Range(0, closed ? points.Count : points.Count - 1)
+            .MinBy(i => Distance(pick, Nearest(points[i], points[(i + 1) % points.Count], pick)));
+
+    // ---- Explode ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A polyline's segments as separate lines, in order, each keeping its colour, weight, line style, layer and author
+    /// (a closed one's closing segment too). Null for a single line, which has nothing to break up.
+    /// </summary>
+    public static List<CadLineMarkup>? Explode(CadLineMarkup line)
+    {
+        var points = WithoutRepeats(line.Points, line.Closed);
+        int segments = line.Closed ? points.Count : points.Count - 1;
+        if (segments < 2) return null;
+        return Enumerable.Range(0, segments).Select(i =>
+        {
+            var piece = (CadLineMarkup)line.CopyMapped(point => point, keepAuthor: true);
+            (piece.Points, piece.Closed) = ([points[i], points[(i + 1) % points.Count]], false);
+            return piece;
+        }).ToList();
+    }
 
     // ---- Extend -------------------------------------------------------------------------------
 
