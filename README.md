@@ -361,6 +361,8 @@ the boxes in the status bar, and Enter applies it.
 ### Mouse
 
 - **Wheel**: zoom, keeping the point under the cursor in place.
+- **Ctrl+wheel**: next or previous page. A page of the same size opens at the same zoom and spot, so you can flick
+  between sheets of a set; a page of another size is fitted in the window.
 - **Middle button drag**: pan.
 - **Middle button double-click**: fit the page in the window.
 - **Select tool**: click to select; drag a window over empty space left to right (solid blue) to select what lies wholly

@@ -3235,6 +3235,11 @@ public partial class MainWindow : Window
     {
         if (_doc == null) return;
         e.Handled = true;
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            WheelToPage(CurrentPageIndex + (e.Delta > 0 ? -1 : 1));
+            return;
+        }
         // Keep the drawing point under the cursor fixed while zooming.
         var mouseInViewport = e.GetPosition(Scroller);
         var pointOnPage = e.GetPosition(MarkupLayer); // the canvas always covers the whole page, even before the first render
@@ -3243,6 +3248,20 @@ public partial class MainWindow : Window
         var pointAfterZoom = MarkupLayer.TranslatePoint(pointOnPage, Scroller);
         Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + pointAfterZoom.X - mouseInViewport.X);
         Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + pointAfterZoom.Y - mouseInViewport.Y);
+    }
+
+    /// <summary>
+    /// Ctrl+wheel: the next or previous page. Zoom and scroll stay, so a page of the same size shows the same spot;
+    /// a page of another size is fitted in the window.
+    /// </summary>
+    void WheelToPage(int pageIndex)
+    {
+        if (_doc == null || CurrentPageIndex < 0) return;
+        var pages = _doc.Loaded.Pages;
+        var from = pages[CurrentPageIndex];
+        GoToPage(pageIndex);
+        var to = pages[CurrentPageIndex];
+        if (Math.Abs(to.ViewWidth - from.ViewWidth) > 1 || Math.Abs(to.ViewHeight - from.ViewHeight) > 1) FitPage();
     }
 
     void OnMouseDown(object sender, MouseButtonEventArgs e)

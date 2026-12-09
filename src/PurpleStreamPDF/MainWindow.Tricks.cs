@@ -38,7 +38,7 @@ public partial class MainWindow
                 "Tabs for the tool palette, the layers and search; View ▸ Tool palette and View ▸ Layers show or hide them, Shift+F search. Each ✕ hides its tab, and the panel goes with the last one. "
                 + "Layers: tick to show or hide one, and add, delete or move them; the last button puts the selected markups on the picked layer. "
                 + "The tool palette has ready-made tools, one click each; right-click a markup ▸ Save to tool palette… keeps its style under My tools."),
-            (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them."),
+            (PagePanel, "Pages", "Click a page to show it. Page Up and Page Down step through them, and so does Ctrl+wheel, keeping the same spot on pages of the same size."),
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "
                 + "fit to window (Ctrl+0) and the zoom (type a percentage), and the cursor on the sheet in mm. "
