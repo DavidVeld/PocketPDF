@@ -76,6 +76,9 @@ static class Updater
             },
         };
         window.Show();
+        // Started by the local copy, this process is in its folder, which Windows then won't let anyone rename.
+        Environment.CurrentDirectory = Here;
+        string? staging = null;
         try
         {
             var progress = new Progress<(long Done, long Total)>(copied =>
@@ -83,7 +86,7 @@ static class Updater
                 bar.Value = copied.Total == 0 ? 1 : (double)copied.Done / copied.Total;
                 status.Text = $"Copying from the server: {copied.Done / 1048576} of {copied.Total / 1048576} MB";
             });
-            string staging = await Task.Run(() => AppUpdate.Stage(Here, target, ExeName, progress));
+            staging = await Task.Run(() => AppUpdate.Stage(Here, target, ExeName, progress));
             status.Text = "Waiting for PurpleStreamPDF to close…";
             bar.IsIndeterminate = true;
             for (int attempt = 1; ; attempt++)
@@ -98,14 +101,11 @@ static class Updater
                     if (attempt < 30) { await Task.Delay(500); continue; } // the copy being updated is still closing
                     if (MessageBox.Show(window, $"PurpleStreamPDF in {target} is still open. Close it, and the Claude desktop app if it's connected to it, then press Retry.",
                         "PurpleStreamPDF update", MessageBoxButton.RetryCancel, MessageBoxImage.Warning) != MessageBoxResult.Retry)
-                    {
-                        Directory.Delete(staging, recursive: true);
-                        return true;
-                    }
+                        break;
                     attempt = 0;
                 }
             }
-            Start(Path.Combine(target, ExeName), files);
+            if (!Directory.Exists(staging)) Start(Path.Combine(target, ExeName), files);
         }
         catch (Exception ex)
         {
@@ -114,6 +114,10 @@ static class Updater
         }
         finally
         {
+            // A failed or cancelled update leaves no staged copy of the whole app lying about.
+            if (staging != null && Directory.Exists(staging))
+                try { Directory.Delete(staging, recursive: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Stage clears it next time
             window.Close();
         }
         return true;
@@ -124,7 +128,8 @@ static class Updater
     {
         try
         {
-            Process.Start(exePath, args)?.Dispose();
+            // In its own folder: one started in the folder being updated would stop the update renaming it.
+            Process.Start(new ProcessStartInfo(exePath, args) { WorkingDirectory = Path.GetDirectoryName(exePath)! })?.Dispose();
             return true;
         }
         catch (Exception ex)

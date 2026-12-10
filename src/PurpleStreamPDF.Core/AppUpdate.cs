@@ -87,7 +87,12 @@ public static class AppUpdate
         string old = target + ".old";
         if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
         if (Directory.Exists(target)) Directory.Move(target, old);
-        Directory.Move(staging, target);
+        try { Directory.Move(staging, target); }
+        catch when (Directory.Exists(old) && !Directory.Exists(target))
+        {
+            Directory.Move(old, target); // put the old copy back: the next attempt would delete it as left over
+            throw;
+        }
         try { Directory.Delete(old, recursive: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // a file still let go of: removed next update
     }

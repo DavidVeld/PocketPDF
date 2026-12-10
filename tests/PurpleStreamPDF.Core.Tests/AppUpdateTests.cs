@@ -76,6 +76,21 @@ public class AppUpdateTests : IDisposable
         Assert.Equal(new Version(0, 1, 52), AppUpdate.FolderVersion(local));
     }
 
+    [Fact]
+    public void A_staged_copy_that_cant_be_moved_in_puts_the_old_one_back()
+    {
+        string central = Folder("central", "0.1.52", "App.exe");
+        string local = Folder("local", "0.1.50", "App.exe");
+        string staging = AppUpdate.Stage(central, local, "App.exe", new SyncProgress(_ => { }));
+
+        using (File.OpenRead(Path.Combine(staging, "App.exe"))) // as a virus scanner looks at a new exe
+            Assert.ThrowsAny<Exception>(() => AppUpdate.Replace(local, staging));
+
+        Assert.Equal(new Version(0, 1, 50), AppUpdate.FolderVersion(local));
+        AppUpdate.Replace(local, staging); // the retry still has a copy to fall back on
+        Assert.Equal(new Version(0, 1, 52), AppUpdate.FolderVersion(local));
+    }
+
     /// <summary>Progress&lt;T&gt; reports on the thread pool; this one straight away, so the test sees every report.</summary>
     sealed class SyncProgress(Action<(long, long)> report) : IProgress<(long Done, long Total)>
     {
