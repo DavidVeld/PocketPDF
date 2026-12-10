@@ -27,6 +27,7 @@ public partial class MainWindow
     WebApplication? _assistantServer;
 
     static readonly string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     /// <summary>The tools the window offered last time, for the bridge to list while it isn't open.</summary>
     static readonly string AssistantToolsFile = Path.Combine(AppData, "PurpleStreamPDF", "assistant-tools.json");
 
@@ -82,42 +83,42 @@ public partial class MainWindow
     /// </summary>
     public static string RegisterWithClaude()
     {
-        // Installed as a package (Microsoft Store, winget or the current installer), Claude reads its settings from its
-        // package folder only, even when %APPDATA%\Claude exists too (its own Edit Config opens that one): so the package wins.
-        string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
-        string? package = Directory.Exists(packages) ? Directory.GetDirectories(packages, "Claude_*").FirstOrDefault() : null;
-        string folder = package != null ? Path.Combine(package, "LocalCache", "Roaming", "Claude") : Path.Combine(AppData, "Claude");
-        if (package == null && !Directory.Exists(folder))
-            return "The Claude desktop app isn't installed for this Windows user. Install it from claude.ai/download, open it once, then try again.";
-        string path = Path.Combine(folder, "claude_desktop_config.json");
-        try
+        // Claude has moved its settings between versions and reads only one place, so register in every place it
+        // still uses: writing an unused one is harmless, missing the live one isn't.
+        var folders = AssistantBridge.LiveClaudeConfigFolders(LocalAppData, AppData).ToList();
+        if (folders.Count == 0)
+            return "The Claude desktop app isn't installed for this Windows user, or hasn't been opened yet. Install it from claude.ai/download, open it once, then try again.";
+        List<string> written = [], failed = [];
+        foreach (string path in folders.Select(folder => Path.Combine(folder, "claude_desktop_config.json")))
         {
-            Directory.CreateDirectory(folder); // a package that hasn't written its settings yet
-            string? config = File.Exists(path) ? File.ReadAllText(path) : null;
-            string registered = AssistantBridge.RegisterWithClaude(config, Environment.ProcessPath!);
-            if (config != null) File.WriteAllText(path + ".bak", config); // Claude's other settings, in case
-            File.WriteAllText(path, registered);
+            try
+            {
+                string? config = File.Exists(path) ? File.ReadAllText(path) : null;
+                string registered = AssistantBridge.RegisterWithClaude(config, Environment.ProcessPath!);
+                if (config != null) File.WriteAllText(path + ".bak", config); // Claude's other settings, in case
+                File.WriteAllText(path, registered);
+                written.Add(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                failed.Add($"{path}: {exception.Message}");
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        {
-            return $"Couldn't change Claude's settings ({path}): {exception.Message}";
-        }
-        return "PurpleStreamPDF is registered with Claude. Quit Claude fully (right-click its icon by the clock ▸ Quit) and open it again: "
+        if (written.Count == 0) return "Couldn't change Claude's settings:\n" + string.Join("\n", failed);
+        string message = "PurpleStreamPDF is registered with Claude in:\n" + string.Join("\n", written)
+            + "\n\nQuit Claude fully (right-click its icon by the clock ▸ Quit) and open it again: "
             + "PurpleStreamPDF is then among its connectors, in the + menu of a chat. Keep PurpleStreamPDF open while Claude works on a drawing.";
+        return failed.Count == 0 ? message : message + "\n\nCouldn't change:\n" + string.Join("\n", failed);
     }
 
     /// <summary>
     /// Takes PurpleStreamPDF off the Claude desktop app's MCP servers in every place Claude keeps its settings: each
-    /// installed package's folder and %APPDATA%\Claude. Gives what to tell the user: what changed and what failed.
+    /// version's folder, used or left behind. Gives what to tell the user: what changed and what failed.
     /// </summary>
     public static string UnregisterFromClaude()
     {
-        string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
-        var folders = (Directory.Exists(packages) ? Directory.GetDirectories(packages, "Claude_*") : [])
-            .Select(package => Path.Combine(package, "LocalCache", "Roaming", "Claude"))
-            .Append(Path.Combine(AppData, "Claude"));
         List<string> removed = [], failed = [];
-        foreach (string path in folders.Select(folder => Path.Combine(folder, "claude_desktop_config.json")).Where(File.Exists))
+        foreach (string path in AssistantBridge.ClaudeConfigFolders(LocalAppData, AppData).Select(folder => Path.Combine(folder, "claude_desktop_config.json")).Where(File.Exists))
         {
             try
             {

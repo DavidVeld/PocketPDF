@@ -44,6 +44,31 @@ public class AssistantBridgeTests
     }
 
     [Fact]
+    public void Claudes_settings_are_found_in_its_current_folder_and_left_folders_are_skipped()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string local = Path.Combine(root, "Local"), roaming = Path.Combine(root, "Roaming");
+            string current = Directory.CreateDirectory(Path.Combine(local, "Claude-Data", "claude_abc")).FullName;
+            string store = Directory.CreateDirectory(Path.Combine(local, "Packages", "Claude_xyz", "LocalCache", "Roaming", "Claude")).FullName;
+            string classic = Directory.CreateDirectory(Path.Combine(roaming, "Claude")).FullName;
+            // As on a machine where Claude moved its settings to Claude-Data: both old folders are marked as left.
+            File.WriteAllText(Path.Combine(store, ".user-data-left.claude_abc"), "");
+            File.WriteAllText(Path.Combine(classic, ".user-data-left.claude_abc"), "");
+
+            Assert.Equal([current, store, classic], AssistantBridge.ClaudeConfigFolders(local, roaming));
+            Assert.Equal([current], AssistantBridge.LiveClaudeConfigFolders(local, roaming));
+
+            Directory.Delete(Path.Combine(local, "Claude-Data"), true); // an older standard install only
+            File.Delete(Path.Combine(classic, ".user-data-left.claude_abc"));
+            Assert.Equal([classic], AssistantBridge.LiveClaudeConfigFolders(local, roaming));
+            Assert.Empty(AssistantBridge.ClaudeConfigFolders(Path.Combine(root, "none"), Path.Combine(root, "none")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Unregistering_removes_only_PurpleStream()
     {
         string config = AssistantBridge.RegisterWithClaude("""{"mcpServers":{"other":{"command":"x"}},"preferences":{"a":1}}""", "p.exe");

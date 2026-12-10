@@ -99,6 +99,28 @@ public static class AssistantBridge
     }
 
     /// <summary>
+    /// Every existing folder where some version of the Claude desktop app keeps claude_desktop_config.json: each
+    /// %LOCALAPPDATA%\Claude-Data\claude_* (current versions), each Microsoft Store package's redirected folder, and
+    /// %APPDATA%\Claude (older standard installs).
+    /// </summary>
+    public static IEnumerable<string> ClaudeConfigFolders(string localAppData, string appData)
+    {
+        static IEnumerable<string> Under(string parent, string pattern) =>
+            Directory.Exists(parent) ? Directory.GetDirectories(parent, pattern) : [];
+        return Under(Path.Combine(localAppData, "Claude-Data"), "claude_*")
+            .Concat(Under(Path.Combine(localAppData, "Packages"), "Claude_*").Select(package => Path.Combine(package, "LocalCache", "Roaming", "Claude")))
+            .Append(Path.Combine(appData, "Claude"))
+            .Where(Directory.Exists);
+    }
+
+    /// <summary>
+    /// The folders from <see cref="ClaudeConfigFolders"/> Claude still reads. When Claude moves its settings it leaves a
+    /// .user-data-left.* file in the old folder.
+    /// </summary>
+    public static IEnumerable<string> LiveClaudeConfigFolders(string localAppData, string appData) =>
+        ClaudeConfigFolders(localAppData, appData).Where(folder => Directory.GetFiles(folder, ".user-data-left.*").Length == 0);
+
+    /// <summary>
     /// The Claude desktop app's config (claude_desktop_config.json, or null for none yet) with PurpleStreamPDF listed
     /// among its MCP servers, started as <paramref name="exePath"/> --mcp. Everything else in it is kept.
     /// </summary>
