@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,6 +47,8 @@ public partial class SettingsWindow : Window
             new ButtonRow("AI assistants", "Claude desktop app", "Unregister from Claude",
                 () => MessageBox.Show(this, MainWindow.UnregisterFromClaude(), "Unregister from Claude"))
                 { Note = "Takes PurpleStreamPDF off the Claude desktop app's connectors again; Claude's other settings are kept" },
+            new ButtonRow("Updates", "Central version", "Set central folder…", () => Updater.SetCentralFolder(this))
+                { Note = $"For whoever hands out new versions: picks the release folder on the server that every copy updates from. {Updater.Status()}" },
             new ColorRow("QA check boxes", "Colour", qa.Color, value => qa.Color = value) { Note = QaNote },
             Numbers("QA check boxes", "Line weight", LineWidths, qa.LineWidth, value => qa.LineWidth = value, QaNote),
             Numbers("QA check boxes", "Room round the text", Margins, qa.Margin, value => qa.Margin = value, QaNote),

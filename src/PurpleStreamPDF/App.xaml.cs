@@ -8,7 +8,7 @@ namespace PurpleStreamPDF;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if (e.Args is ["--mcp"]) // started by the Claude desktop app: no window, only the bridge to the one that is open
@@ -42,12 +42,24 @@ public partial class App : Application
             if (VisualTreeHelper.GetChildrenCount((DependencyObject)sender) > 0 && VisualTreeHelper.GetChild((DependencyObject)sender, 0) is System.Windows.Controls.Panel { Background: null } root)
                 root.Background = Brushes.Transparent;
         }));
+        if (e.Args is ["--install-to", var target, .. var files]) // the central folder's version, installing itself over a local copy
+        {
+            await Updater.InstallAsync(target, files);
+            Shutdown();
+            return;
+        }
         if (e.Args is ["--combine", var filePath, ..])
         {
             StartCombine(filePath);
             return;
         }
-        StartViewer(e.Args.Select(Path.GetFullPath).ToList());
+        var filePaths = e.Args.Select(Path.GetFullPath).ToList();
+        if (await Updater.RunDesktopCopyInsteadAsync([.. filePaths]))
+        {
+            Shutdown();
+            return;
+        }
+        StartViewer(filePaths);
     }
 
     /// <summary>Switches every window to the dark or the light theme, title bars too.</summary>
@@ -107,6 +119,12 @@ public partial class App : Application
         if (collector == null)
         {
             Shutdown(); // handed to the window already open
+            return;
+        }
+        if (Updater.OfferUpdate([.. filePaths]))
+        {
+            collector.Dispose(); // the updated one collects the files opened next
+            Shutdown();
             return;
         }
         var window = new MainWindow(filePaths);

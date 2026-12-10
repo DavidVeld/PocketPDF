@@ -303,6 +303,24 @@ PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and ed
 The version is `0.x.y`, made at build time from the number of git commits since the versioning started: every
 commit is a new version. 0.0.98 was followed by 0.1.0, and each 0.x.999 by the next 0.x.0. Nothing needs bumping by hand. It shows in the title
 bar and under Help ▸ About. A build without git (from a downloaded zip) shows the .NET default, 1.0.0.
+Every build writes it to `version.txt` next to the program.
+
+### Updates
+
+Copies update from one **central folder** on a server that holds the latest release build.
+
+1. Copy a Release build into a fixed folder on the server, then in **File ▸ Settings ▸ General ▸ Updates** press
+   **Set central folder…** and pick it. That writes `central.txt` there, naming the folder (as a network path, not a
+   mapped drive letter). Only someone who can write to the folder can do this.
+2. Someone who opens PurpleStreamPDF straight from the central folder gets a copy on their desktop
+   (`Desktop\PurpleStreamPDF`), which then starts. A copy of the folder made by hand works the same way: its
+   `central.txt` names a folder other than its own, so it is a local copy.
+3. At every start a local copy compares its `version.txt` with the central one's. While the central one is newer it
+   asks to install it; Cancel starts the old version for now. A server out of reach is skipped after 3 seconds.
+4. OK closes PurpleStreamPDF and starts the central version, which copies itself next to the local copy with a progress
+   bar, swaps it in once the old one has closed, and starts it. A dropped connection leaves the old copy as it was.
+
+To release a new version, copy the new build over the central folder: `central.txt` stays.
 
 ## Keyboard and mouse
 

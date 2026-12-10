@@ -51,8 +51,16 @@
     </PropertyGroup>
   </Target>
 
+  <!-- version.txt next to the program: what a central folder on the server offers the copies that update from it (Updater). -->
+  <Target Name="WriteVersionFile" AfterTargets="Build">
+    <WriteLinesToFile File="$(OutDir)version.txt" Lines="$(Version)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <Target Name="WriteVersionFileToPublish" AfterTargets="Publish">
+    <WriteLinesToFile File="$(PublishDir)version.txt" Lines="$(Version)" Overwrite="true" />
+  </Target>
+
   <!-- A Release build also lands in bin\Release\PurpleStream <version>, ready to copy to a shared drive for testing. -->
-  <Target Name="CopyToVersionFolder" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+  <Target Name="CopyToVersionFolder" AfterTargets="Build" DependsOnTargets="WriteVersionFile" Condition="'$(Configuration)' == 'Release'">
     <ItemGroup>
       <BuiltFile Include="$(OutDir)**\*" />
     </ItemGroup>
