@@ -51,6 +51,37 @@ public class MarkupFileTests
     }
 
     [Fact]
+    public void A_callout_from_another_viewer_with_a_border_width_of_0_reads_without_a_box_and_with_a_leader_that_shows()
+    {
+        using var file = new TestPdf();
+        using (var document = new PdfSharp.Pdf.PdfDocument())
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 1200, 1200);
+            var callout = new PdfSharp.Pdf.PdfDictionary(document);
+            callout.Elements["/Type"] = new PdfSharp.Pdf.PdfName("/Annot");
+            callout.Elements["/Subtype"] = new PdfSharp.Pdf.PdfName("/FreeText");
+            callout.Elements["/IT"] = new PdfSharp.Pdf.PdfName("/FreeTextCallout");
+            callout.Elements["/Contents"] = new PdfSharp.Pdf.PdfString("Note");
+            callout.Elements["/DA"] = new PdfSharp.Pdf.PdfString("1 0 0 rg /Helv 9 Tf");
+            var border = new PdfSharp.Pdf.PdfDictionary(document);
+            border.Elements["/W"] = new PdfSharp.Pdf.PdfInteger(0); // the box isn't drawn; the leader still is
+            callout.Elements["/BS"] = border;
+            callout.Elements["/Rect"] = TestPdf.Box(276.202, 742.34, 451.049, 985.799);
+            callout.Elements["/RD"] = new PdfSharp.Pdf.PdfArray(document, new[] { 43.847, 5, 5, 209.109 }.Select(n => (PdfSharp.Pdf.PdfItem)new PdfSharp.Pdf.PdfReal(n)).ToArray());
+            callout.Elements["/CL"] = new PdfSharp.Pdf.PdfArray(document, new[] { 281.914, 980.299, 383.049, 795.04, 383.049, 776.69 }.Select(n => (PdfSharp.Pdf.PdfItem)new PdfSharp.Pdf.PdfReal(n)).ToArray());
+            document.Internals.AddObject(callout);
+            page.Elements["/Annots"] = new PdfSharp.Pdf.PdfArray(document, callout.Reference!);
+            document.Save(file.FilePath);
+        }
+
+        var text = Assert.IsType<TextMarkup>(Assert.Single(MarkupFile.Load(file.FilePath).MarkupsByPage[0]));
+        Assert.Single(text.Leaders);
+        Assert.False(text.HasBorder);
+        Assert.Equal(LabelGeometry.LeaderWidth, text.LineWidth); // drawn here at 0 it would vanish once edited
+    }
+
+    [Fact]
     public void A_callout_with_two_leaders_from_another_viewer_reads_both_and_saves_both_where_it_reads_them()
     {
         using var file = new TestPdf();

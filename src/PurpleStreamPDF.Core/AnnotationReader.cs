@@ -157,6 +157,10 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         // A callout another viewer wrote has a box unless marked otherwise; text without a leader has one only when marked.
         bool hasBorder = annotation.Elements.ContainsKey(AnnotationWriter.BorderKey) || (calloutLines.Count > 0 && !annotation.Elements.ContainsKey(AnnotationWriter.NoBorderKey));
         double lineWidth = LineWidthOf(annotation);
+        // Another viewer hides a callout's box with a border width of 0 and still draws its leader. Here that width is the
+        // leader's too, and 0 draws nothing on screen: such a callout reads without a box, its leader at a leader's weight.
+        if (calloutLines.Count > 0 && lineWidth == 0 && !annotation.Elements.ContainsKey(AnnotationWriter.BorderKey))
+            (hasBorder, lineWidth) = (false, LabelGeometry.LeaderWidth);
         var label = new TextMarkup
         {
             TextPosition = page.ToPdf(textBox.TopLeft), Text = WrappedToBox(annotation, text, fontSize, textBox.Width - 2 * LabelGeometry.TextInset(hasBorder, lineWidth)),
