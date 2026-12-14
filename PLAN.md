@@ -234,6 +234,16 @@ Plan and prompt: [plans/14-vector-snap-measure.md](plans/14-vector-snap-measure.
   - Units are mm and m² only.
   - Grip drags don't snap.
 
+## Phase 15 – Export a report to Word (step 1 of 2)
+Plan and next steps: [plans/15-export-to-word.md](plans/15-export-to-word.md).
+
+**Step 1 built; clicking through it in the app still to do by hand.** File ▸ Export ▸ Word document… rebuilds a report from its pages and saves it as a `.docx`.
+- **Reading (`VectorExtractor.ReadReportPage`):** each character with its font size, weight, italic flag, font family and colour, and each picture on the page rendered as it shows and saved as PNG.
+- **Rebuilding (`ReportLayout`):** headings by font size (and short bold lines at body size), paragraphs joined from lines, words split by a hyphen mended, paragraphs carried over page breaks, simple tables from lines split at wide gaps, centred lines, pictures in reading order, and repeated headers, footers and page numbers left out.
+- **Writing (`WordExport`):** the MIT-licensed DocumentFormat.OpenXml package. Headings use Word's heading styles, so the navigation pane and a table of contents work.
+- **Checked:** 13 new unit tests on a hand-built two-page report. A report made in a word processor, printed to PDF and exported back came out with its headings, paragraphs, bullets, table and picture in order.
+- **Limits (step 2):** table cells over several lines, lists as Word lists, side-by-side columns, headers and footers in the Word file, paragraph spacing and indents, and charts drawn as lines.
+
 ---
 
 ## Later, only if needed

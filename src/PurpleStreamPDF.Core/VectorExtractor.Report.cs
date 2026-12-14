@@ -1,0 +1,167 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace PurpleStreamPDF.Core;
+
+/// <summary>Reads a page's text with its font size, weight and colour, and its pictures, for <see cref="WordExport"/>.</summary>
+public static partial class VectorExtractor
+{
+    const int ImageObjectType = 3;
+    const int ItalicFlag = 1 << 6, ForceBoldFlag = 1 << 18; // PDF font descriptor flags
+    const int BitmapGray = 1, BitmapBgr = 2, BitmapBgrx = 3, BitmapBgra = 4;
+
+    /// <summary>A picture bigger than this many pixels is left out, so one huge scan can't eat all the memory.</summary>
+    const long MaxPicturePixels = 50_000_000;
+
+    /// <summary>Pictures smaller than this, in points on both sides, are left out: rules, bullets and specks.</summary>
+    const double MinPictureSize = 12;
+
+    /// <summary>
+    /// The page's characters in PDFium's reading order, with their font, boxes in view points (top-left of the page as
+    /// shown), and its pictures as PNG. PDFium's own spaces and line breaks are kept, with an empty box.
+    /// </summary>
+    internal static ReportPage ReadReportPage(byte[] pdfBytes, int pageIndex) => WithDocument(pdfBytes, document =>
+    {
+        var page = Native.FPDF_LoadPage(document, pageIndex);
+        if (page == IntPtr.Zero) throw new InvalidDataException($"Page {pageIndex + 1} couldn't be read.");
+        try
+        {
+            // PDFium maps to whole pixels: at 8x that is an eighth of a point.
+            const int Scale = 8;
+            double width = Native.FPDF_GetPageWidthF(page), height = Native.FPDF_GetPageHeightF(page);
+            int pixelWidth = (int)(width * Scale), pixelHeight = (int)(height * Scale);
+            ViewRect ToView(double left, double bottom, double right, double top)
+            {
+                Native.FPDF_PageToDevice(page, 0, 0, pixelWidth, pixelHeight, 0, left, top, out int x1, out int y1);
+                Native.FPDF_PageToDevice(page, 0, 0, pixelWidth, pixelHeight, 0, right, bottom, out int x2, out int y2);
+                return new ViewRect(Math.Min(x1, x2) / (double)Scale, Math.Min(y1, y2) / (double)Scale,
+                    Math.Max(x1, x2) / (double)Scale, Math.Max(y1, y2) / (double)Scale);
+            }
+            return new ReportPage(width, height, ReadStyledCharacters(page, ToView), ReadPictures(document, page, ToView));
+        }
+        finally
+        {
+            Native.FPDF_ClosePage(page);
+        }
+    });
+
+    static List<StyledCharacter> ReadStyledCharacters(IntPtr page, Func<double, double, double, double, ViewRect> toView)
+    {
+        var characters = new List<StyledCharacter>();
+        var textPage = Native.FPDFText_LoadPage(page);
+        if (textPage == IntPtr.Zero) return characters;
+        try
+        {
+            var fontNames = new Dictionary<string, string>(); // PDFium's name to a tidy one, read once per font
+            var nameBuffer = new byte[256];
+            for (int i = 0, count = Native.FPDFText_CountChars(textPage); i < count; i++)
+            {
+                char c = (char)Native.FPDFText_GetUnicode(textPage, i);
+                if (Native.FPDFText_IsGenerated(textPage, i) == 1 || c is ' ' or '\r' or '\n')
+                {
+                    // Spaces and line breaks carry no font worth reading; the layout uses only their place in the order.
+                    characters.Add(new StyledCharacter(c, default, 0, false, false, "", 0));
+                    continue;
+                }
+                // The loose box spans the font's full height, so every character on a line gets the same top and bottom.
+                if (!Native.FPDFText_GetLooseCharBox(textPage, i, out var loose)) continue;
+                var box = toView(loose.Left, loose.Bottom, loose.Right, loose.Top);
+                double size = Native.FPDFText_GetFontSize(textPage, i);
+                if (size <= 0) size = box.Height;
+
+                int length = (int)Native.FPDFText_GetFontInfo(textPage, i, nameBuffer, (uint)nameBuffer.Length, out int flags);
+                string rawName = length > 1 ? Encoding.UTF8.GetString(nameBuffer, 0, Math.Min(length, nameBuffer.Length) - 1) : "";
+                if (!fontNames.TryGetValue(rawName, out var fontName)) fontNames[rawName] = fontName = WordExport.FontFamily(rawName);
+                int weight = Native.FPDFText_GetFontWeight(textPage, i);
+                bool bold = weight >= 600 || (flags & ForceBoldFlag) != 0 || WordExport.NameSaysBold(rawName);
+                bool italic = (flags & ItalicFlag) != 0 || rawName.Contains("Italic", StringComparison.OrdinalIgnoreCase)
+                    || rawName.Contains("Oblique", StringComparison.OrdinalIgnoreCase);
+                uint colour = Native.FPDFText_GetFillColor(textPage, i, out uint r, out uint g, out uint b, out _) ? (r << 16) | (g << 8) | b : 0;
+
+                characters.Add(new StyledCharacter(c, box, Math.Round(size * 2) / 2, bold, italic, fontName, colour));
+            }
+            return characters;
+        }
+        finally
+        {
+            Native.FPDFText_ClosePage(textPage);
+        }
+    }
+
+    /// <summary>The pictures drawn on the page itself (not inside forms), as PNG at their own resolution.</summary>
+    static List<ReportImage> ReadPictures(IntPtr document, IntPtr page, Func<double, double, double, double, ViewRect> toView)
+    {
+        var pictures = new List<ReportImage>();
+        for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++)
+        {
+            var pageObject = Native.FPDFPage_GetObject(page, i);
+            if (Native.FPDFPageObj_GetType(pageObject) != ImageObjectType) continue;
+            if (!Native.FPDFPageObj_GetBounds(pageObject, out float left, out float bottom, out float right, out float top)) continue;
+            var box = toView(left, bottom, right, top);
+            if (box.Width < MinPictureSize || box.Height < MinPictureSize) continue;
+            if (Native.FPDFImageObj_GetImageMetadata(pageObject, page, out var metadata) && metadata.Colorspace == 0) continue; // a mask
+            if ((long)metadata.Width * metadata.Height > MaxPicturePixels) continue;
+
+            // Rendered, so the picture comes out as it shows: decoded, masked, turned and flipped as on the page.
+            var bitmap = Native.FPDFImageObj_GetRenderedBitmap(document, page, pageObject);
+            if (bitmap == IntPtr.Zero) continue;
+            try
+            {
+                if (ToRgba(bitmap) is { } rgba) pictures.Add(new ReportImage(box, PngEncoder.Encode(rgba.Pixels, rgba.Width, rgba.Height), rgba.Width, rgba.Height));
+            }
+            finally
+            {
+                Native.FPDFBitmap_Destroy(bitmap);
+            }
+        }
+        return pictures;
+    }
+
+    static (byte[] Pixels, int Width, int Height)? ToRgba(IntPtr bitmap)
+    {
+        int width = Native.FPDFBitmap_GetWidth(bitmap), height = Native.FPDFBitmap_GetHeight(bitmap);
+        int stride = Native.FPDFBitmap_GetStride(bitmap), format = Native.FPDFBitmap_GetFormat(bitmap);
+        if (width <= 0 || height <= 0 || (long)width * height > MaxPicturePixels) return null;
+        int bytesPerPixel = format switch { BitmapGray => 1, BitmapBgr => 3, BitmapBgrx or BitmapBgra => 4, _ => 0 };
+        if (bytesPerPixel == 0) return null;
+        var row = new byte[stride];
+        var rgba = new byte[width * height * 4];
+        var buffer = Native.FPDFBitmap_GetBuffer(bitmap);
+        for (int y = 0; y < height; y++)
+        {
+            Marshal.Copy(buffer + y * stride, row, 0, stride);
+            for (int x = 0; x < width; x++)
+            {
+                int from = x * bytesPerPixel, to = (y * width + x) * 4;
+                if (bytesPerPixel == 1)
+                {
+                    rgba[to] = rgba[to + 1] = rgba[to + 2] = row[from];
+                    rgba[to + 3] = 255;
+                    continue;
+                }
+                rgba[to] = row[from + 2];
+                rgba[to + 1] = row[from + 1];
+                rgba[to + 2] = row[from];
+                rgba[to + 3] = format == BitmapBgra ? row[from + 3] : (byte)255;
+            }
+        }
+        return (rgba, width, height);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FloatRect
+    {
+        public float Left, Top, Right, Bottom;
+    }
+
+    static partial class Native
+    {
+        [DllImport(Pdfium)] public static extern int FPDFText_IsGenerated(IntPtr textPage, int index);
+        [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetLooseCharBox(IntPtr textPage, int index, out FloatRect rect);
+        [DllImport(Pdfium)] public static extern double FPDFText_GetFontSize(IntPtr textPage, int index);
+        [DllImport(Pdfium)] public static extern uint FPDFText_GetFontInfo(IntPtr textPage, int index, [Out] byte[] buffer, uint bufferLength, out int flags);
+        [DllImport(Pdfium)] public static extern int FPDFText_GetFontWeight(IntPtr textPage, int index);
+        [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetFillColor(IntPtr textPage, int index, out uint r, out uint g, out uint b, out uint a);
+        [DllImport(Pdfium)] public static extern IntPtr FPDFImageObj_GetRenderedBitmap(IntPtr document, IntPtr page, IntPtr image);
+    }
+}
