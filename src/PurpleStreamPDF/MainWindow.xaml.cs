@@ -595,14 +595,32 @@ public partial class MainWindow : Window
         return area.Width >= wholePage && area.Height >= wholePage ? null : area;
     }
 
-    /// <summary>The box on the thumbnail was dragged, or the thumbnail clicked: the view centres on that point of the page.</summary>
+    /// <summary>The main view's scroll when the box on the thumbnail was grabbed.</summary>
+    Vector _viewAreaDragStart;
+
+    /// <summary>The box on the thumbnail was grabbed or dragged, or the thumbnail clicked off the box.</summary>
     void OnViewAreaMoved(object sender, ViewAreaMovedEventArgs e)
     {
         if (_doc == null || CurrentPageIndex < 0 || ((FrameworkElement)sender).DataContext != _doc.Thumbnails[CurrentPageIndex]) return;
         var page = _doc.Loaded.Pages[CurrentPageIndex];
-        var middle = MarkupLayer.TranslatePoint(new Point(e.Centre.X * page.ViewWidth, e.Centre.Y * page.ViewHeight), Scroller);
-        Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + middle.X - Scroller.ViewportWidth / 2);
-        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + middle.Y - Scroller.ViewportHeight / 2);
+        if (e.Starting)
+        {
+            if (PageList.SelectedItems.Count != 1) return; // the click picks just this page, as on any other thumbnail
+            e.Accepted = true;
+            if (e.CentreOn is { } centre)
+            {
+                var middle = MarkupLayer.TranslatePoint(new Point(centre.X * page.ViewWidth, centre.Y * page.ViewHeight), Scroller);
+                Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + middle.X - Scroller.ViewportWidth / 2);
+                Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + middle.Y - Scroller.ViewportHeight / 2);
+                Scroller.UpdateLayout(); // the scroll the drag goes on from
+            }
+            _viewAreaDragStart = new Vector(Scroller.HorizontalOffset, Scroller.VerticalOffset);
+            return;
+        }
+        // The page's size on screen at this zoom.
+        var size = MarkupLayer.TranslatePoint(new Point(page.ViewWidth, page.ViewHeight), Scroller) - MarkupLayer.TranslatePoint(new Point(), Scroller);
+        Scroller.ScrollToHorizontalOffset(_viewAreaDragStart.X + e.Moved.X * size.X);
+        Scroller.ScrollToVerticalOffset(_viewAreaDragStart.Y + e.Moved.Y * size.Y);
     }
 
     void OnDrop(object sender, DragEventArgs e)
