@@ -595,6 +595,16 @@ public partial class MainWindow : Window
         return area.Width >= wholePage && area.Height >= wholePage ? null : area;
     }
 
+    /// <summary>The box on the thumbnail was dragged, or the thumbnail clicked: the view centres on that point of the page.</summary>
+    void OnViewAreaMoved(object sender, ViewAreaMovedEventArgs e)
+    {
+        if (_doc == null || CurrentPageIndex < 0 || ((FrameworkElement)sender).DataContext != _doc.Thumbnails[CurrentPageIndex]) return;
+        var page = _doc.Loaded.Pages[CurrentPageIndex];
+        var middle = MarkupLayer.TranslatePoint(new Point(e.Centre.X * page.ViewWidth, e.Centre.Y * page.ViewHeight), Scroller);
+        Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + middle.X - Scroller.ViewportWidth / 2);
+        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + middle.Y - Scroller.ViewportHeight / 2);
+    }
+
     void OnDrop(object sender, DragEventArgs e)
     {
         if (DropSymbol(e)) return;
