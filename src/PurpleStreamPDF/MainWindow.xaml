@@ -1326,8 +1326,8 @@
                                 <Border Background="White" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Grid>
                                         <Image Source="{Binding Image}" Stretch="Uniform" Loaded="OnThumbnailShown" RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <!-- The part of the page in the main view; it takes no space, so the grid is the picture's size. -->
-                                        <local:ViewAreaMarker Area="{Binding ViewArea}" IsHitTestVisible="False" />
+                                        <!-- The part of the page in the main view, to drag; it takes no space, so the grid is the picture's size. -->
+                                        <local:ViewAreaMarker Area="{Binding ViewArea}" Moved="OnViewAreaMoved" />
                                     </Grid>
                                 </Border>
                             </Border>
