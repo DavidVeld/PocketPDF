@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Media;
 
 namespace PurpleStreamPDF;
@@ -34,6 +35,20 @@ public sealed class PageThumbnail(int number) : INotifyPropertyChanged
         }
     }
     string? _drawingNumber;
+
+    /// <summary>The part of the page in the main view, as fractions of the page's width and height (0 to 1);
+    /// null when this page isn't shown or all of it is in view.</summary>
+    public Rect? ViewArea
+    {
+        get => _viewArea;
+        set
+        {
+            if (_viewArea == value) return;
+            _viewArea = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ViewArea)));
+        }
+    }
+    Rect? _viewArea;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }
