@@ -141,6 +141,52 @@ public class PageEditorTests
         return drawing.BgraPixels[i + 3] > 128 && drawing.BgraPixels[i + 2] > 200 && drawing.BgraPixels[i] < 80;
     }
 
+    [Fact]
+    public void Deleted_sheets_leave_nothing_behind()
+    {
+        using var source = TestPdf.CreateCombinedSet(6); // about 6 MB, every sheet bookmarked, named, in the form
+        var bytes = File.ReadAllBytes(source.FilePath);
+        Assert.True(bytes.Length > 6_000_000);
+
+        var kept = PageEditor.Rearrange(bytes, [1]);
+
+        Assert.InRange(kept.Length, 1_000_000, 1_200_000); // one sheet's worth
+        using var document = PdfReader.Open(new MemoryStream(kept), PdfDocumentOpenMode.Import);
+        var page = Assert.Single(document.Pages);
+        // The bookmark for the kept sheet stays, under its folder; the others go.
+        var folder = Assert.Single(document.Outlines);
+        Assert.Equal("Drawings", folder.Title);
+        Assert.Equal("S-002", Assert.Single(folder.Outlines).Title);
+        // So do its named destination and form field.
+        var names = document.Internals.Catalog.Elements.GetDictionary("/Names")!.Elements.GetDictionary("/Dests")!.Elements.GetArray("/Names")!;
+        Assert.Equal(2, names.Elements.Count);
+        Assert.Equal("S-002", ((PdfString)names.Elements[0]).Value);
+        var fields = document.Internals.Catalog.Elements.GetDictionary("/AcroForm")!.Elements.GetArray("/Fields")!;
+        Assert.Single(fields.Elements);
+        Assert.False(document.Internals.Catalog.Elements.ContainsKey("/OpenAction")); // it showed a deleted sheet
+    }
+
+    [Fact]
+    public void Deleted_sheets_kept_alive_by_bookmarks_go_on_the_next_save()
+    {
+        // A file saved before this was fixed: its deleted sheets are still in it, held by bookmarks and the rest.
+        using var source = TestPdf.CreateCombinedSet(6);
+        using (var document = PdfReader.Open(source.FilePath, PdfDocumentOpenMode.Modify))
+        {
+            for (int i = 5; i >= 1; i--) document.Pages.RemoveAt(i);
+            document.Save(source.FilePath);
+        }
+        Assert.True(new FileInfo(source.FilePath).Length > 6_000_000);
+
+        var loaded = MarkupFile.Load(source.FilePath);
+        loaded.MarkupsByPage[0].Add(new TextMarkup { TextPosition = new(20, 80), Text = "Checked" });
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, source.FilePath);
+
+        Assert.InRange(new FileInfo(source.FilePath).Length, 1_000_000, 1_200_000);
+        var saved = MarkupFile.Load(source.FilePath);
+        Assert.Equal("Checked", Assert.IsType<TextMarkup>(Assert.Single(saved.MarkupsByPage[0], markup => markup is TextMarkup)).Text);
+    }
+
     static (double Width, double Height, int Rotation) Size(PageGeometry page) =>
         (Math.Round(page.Right - page.Left), Math.Round(page.Top - page.Bottom), page.Rotation);
 }

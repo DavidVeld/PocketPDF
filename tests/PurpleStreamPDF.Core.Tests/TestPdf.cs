@@ -49,6 +49,86 @@ sealed class TestPdf : IDisposable
     }
 
     /// <summary>
+    /// A combined drawing set: <paramref name="pageCount"/> pages, each drawing a 1 MB stream that can't be compressed
+    /// (like a large scanned or detailed sheet), with what a combined PDF usually carries that points at its pages:
+    /// a bookmark per sheet under a folder bookmark, named destinations, a link from the first sheet to the last,
+    /// a form field on each sheet, and an open action that shows the last sheet.
+    /// </summary>
+    public static TestPdf CreateCombinedSet(int pageCount)
+    {
+        var testPdf = new TestPdf();
+        using var document = new PdfDocument();
+        var random = new Random(1);
+        var names = new PdfArray(document);
+        var fields = new PdfArray(document);
+        var folder = document.Outlines.Add("Drawings", null!, true);
+        for (int i = 0; i < pageCount; i++)
+        {
+            var page = document.AddPage();
+            var heavy = new byte[1_000_000];
+            random.NextBytes(heavy);
+            var image = new PdfDictionary(document);
+            image.Elements["/Type"] = new PdfName("/XObject");
+            image.Elements["/Subtype"] = new PdfName("/Image");
+            image.Elements["/Width"] = new PdfInteger(1000);
+            image.Elements["/Height"] = new PdfInteger(1000);
+            image.Elements["/ColorSpace"] = new PdfName("/DeviceGray");
+            image.Elements["/BitsPerComponent"] = new PdfInteger(8);
+            image.CreateStream(heavy);
+            document.Internals.AddObject(image);
+            var xObjects = new PdfDictionary(document);
+            xObjects.Elements["/Im0"] = image.Reference!;
+            var resources = new PdfDictionary(document);
+            resources.Elements["/XObject"] = xObjects;
+            page.Elements["/Resources"] = resources;
+            var content = new PdfDictionary(document);
+            content.CreateStream("q 100 0 0 100 0 0 cm /Im0 Do Q"u8.ToArray());
+            document.Internals.AddObject(content);
+            page.Elements["/Contents"] = content.Reference!;
+
+            folder.Outlines.Add($"S-{i + 1:000}", page);
+            names.Elements.Add(new PdfString($"S-{i + 1:000}"));
+            names.Elements.Add(new PdfArray(document, page.Reference!, new PdfName("/Fit")));
+
+            var widget = new PdfDictionary(document);
+            widget.Elements["/Type"] = new PdfName("/Annot");
+            widget.Elements["/Subtype"] = new PdfName("/Widget");
+            widget.Elements["/FT"] = new PdfName("/Tx");
+            widget.Elements["/T"] = new PdfString($"Checked by {i + 1}");
+            widget.Elements["/Rect"] = Box(10, 10, 100, 30);
+            widget.Elements["/P"] = page.Reference!;
+            document.Internals.AddObject(widget);
+            page.Elements["/Annots"] = new PdfArray(document, widget.Reference!);
+            fields.Elements.Add(widget.Reference!);
+        }
+        var first = document.Pages[0];
+        var last = document.Pages[pageCount - 1];
+        var link = new PdfDictionary(document);
+        link.Elements["/Type"] = new PdfName("/Annot");
+        link.Elements["/Subtype"] = new PdfName("/Link");
+        link.Elements["/Rect"] = Box(200, 200, 300, 220);
+        var goTo = new PdfDictionary(document);
+        goTo.Elements["/S"] = new PdfName("/GoTo");
+        goTo.Elements["/D"] = new PdfArray(document, last.Reference!, new PdfName("/Fit"));
+        link.Elements["/A"] = goTo;
+        document.Internals.AddObject(link);
+        first.Elements.GetArray("/Annots")!.Elements.Add(link.Reference!);
+
+        var dests = new PdfDictionary(document);
+        dests.Elements["/Names"] = names;
+        var nameTree = new PdfDictionary(document);
+        nameTree.Elements["/Dests"] = dests;
+        document.Internals.Catalog.Elements["/Names"] = nameTree;
+        var form = new PdfDictionary(document);
+        form.Elements["/Fields"] = fields;
+        document.Internals.Catalog.Elements["/AcroForm"] = form;
+        document.Internals.Catalog.Elements["/OpenAction"] = new PdfArray(document, last.Reference!, new PdfName("/Fit"));
+
+        document.Save(testPdf.FilePath);
+        return testPdf;
+    }
+
+    /// <summary>
     /// One 400 x 400 page with a text box written by "another viewer" the way a desktop viewer does it: with rich text, a subject,
     /// a custom column, a pop-up and a reply. PurpleStreamPDF knows none of those keys and must not lose them.
     /// </summary>
