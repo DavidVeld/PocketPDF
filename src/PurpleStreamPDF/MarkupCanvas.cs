@@ -260,7 +260,7 @@ public sealed partial class MarkupCanvas : Canvas
     void ShowSelectionCursor()
     {
         if (Tool != MarkupTool.Select || _matchSource != null) return; // matching keeps its own cursor
-        var markup = Mouse.DirectlyOver is { } over && SelectedSheet == null ? TagOf(over) as Markup : null;
+        var markup = SelectedSheet == null ? TagNear(Mouse.DirectlyOver, ToViewPoint(Mouse.GetPosition(this))) as Markup : null;
         Cursor = markup == null ? null
             : Keyboard.Modifiers == ModifierKeys.Shift ? _selection.Contains(markup) ? RemoveFromSelectionCursor : AddToSelectionCursor
             : _selection.Contains(markup) ? Cursors.SizeAll
@@ -877,7 +877,7 @@ public sealed partial class MarkupCanvas : Canvas
         var clickPosition = ToViewPoint(e.GetPosition(this));
         if (_matchSource is { } matchSource)
         {
-            if (TagOf(e.OriginalSource) is not Markup target) EndMatchProperties();
+            if (TagNear(e.OriginalSource, clickPosition) is not Markup target) EndMatchProperties();
             else if (StyleMatch.Apply(matchSource, target))
             {
                 MarkupsChanged?.Invoke();
@@ -920,7 +920,7 @@ public sealed partial class MarkupCanvas : Canvas
         switch (Tool)
         {
             case MarkupTool.Select:
-                SelectOrEdit(TagOf(e.OriginalSource), clickPosition, e.ClickCount);
+                SelectOrEdit(TagNear(e.OriginalSource, clickPosition), clickPosition, e.ClickCount);
                 break;
 
             case MarkupTool.CadLine when _cadPoints.Count > 0 && !CadChain: // two points make the line; a polyline takes more
@@ -1791,11 +1791,38 @@ public sealed partial class MarkupCanvas : Canvas
     };
 
     /// <summary>The markup or grip an element was drawn for. Looks up from the clicked element: a label's text sits inside its border.</summary>
-    object? TagOf(object source)
+    object? TagOf(object? source)
     {
         for (var element = source as DependencyObject; element != null && element != this; element = VisualTreeHelper.GetParent(element))
             if (element is FrameworkElement { Tag: { } tag }) return tag;
         return null;
+    }
+
+    /// <summary>How far off a markup or grip, in screen units, the cursor still picks it: no need to be right on a thin line.</summary>
+    const double PickTolerance = 3;
+
+    /// <summary>
+    /// The grip or markup under the cursor, or within <see cref="PickTolerance"/> of it. A grip near the cursor wins, as it
+    /// sits on its markup's line; then the markup right under it, then the nearest one in drawing order.
+    /// </summary>
+    object? TagNear(object? source, ViewPoint position)
+    {
+        object? grip = null, near = null;
+        double radius = PickTolerance / _screenUnitsPerPoint;
+        VisualTreeHelper.HitTest(this, null, result =>
+        {
+            switch (TagOf(result.VisualHit))
+            {
+                case Grip found:
+                    grip = found;
+                    return HitTestResultBehavior.Stop;
+                case { } tag:
+                    near ??= tag;
+                    break;
+            }
+            return HitTestResultBehavior.Continue;
+        }, new GeometryHitTestParameters(new EllipseGeometry(new Point(position.X, position.Y), radius, radius)));
+        return grip ?? TagOf(source) ?? near;
     }
 
     /// <summary>Reopens the text editor on a text or callout, filled with its text; on a dimension, with its length.</summary>
@@ -2884,8 +2911,8 @@ public sealed partial class MarkupCanvas : Canvas
         }
         if (Tool == MarkupTool.Select && SelectedSheet == null)
         {
-            var source = TagOf(e.OriginalSource);
             var click = ToViewPoint(e.GetPosition(this));
+            var source = TagNear(e.OriginalSource, click);
             if (source is Markup clicked && !_selection.Contains(clicked)) Select([clicked]);
             if (SelectedMarkup == null) return;
             var properties = new MenuItem { Header = "Properties", InputGestureText = "Alt+Enter" };
