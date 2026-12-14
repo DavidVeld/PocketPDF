@@ -234,15 +234,15 @@ Plan and prompt: [plans/14-vector-snap-measure.md](plans/14-vector-snap-measure.
   - Units are mm and m² only.
   - Grip drags don't snap.
 
-## Phase 15 – Export a report to Word (step 1 of 2)
-Plan and next steps: [plans/15-export-to-word.md](plans/15-export-to-word.md).
+## Phase 15 – Export a report to Word
+Plan and details: [plans/15-export-to-word.md](plans/15-export-to-word.md).
 
-**Step 1 built; clicking through it in the app still to do by hand.** File ▸ Export ▸ Word document… rebuilds a report from its pages and saves it as a `.docx`.
-- **Reading (`VectorExtractor.ReadReportPage`):** each character with its font size, weight, italic flag, font family and colour, and each picture on the page rendered as it shows and saved as PNG.
-- **Rebuilding (`ReportLayout`):** headings by font size (and short bold lines at body size), paragraphs joined from lines, words split by a hyphen mended, paragraphs carried over page breaks, simple tables from lines split at wide gaps, centred lines, pictures in reading order, and repeated headers, footers and page numbers left out.
+**Built in two steps; clicking through it in the app still to do by hand.** File ▸ Export ▸ Word document… rebuilds a report from its pages and saves it as a `.docx`.
+- **Reading (`VectorExtractor.ReadReportPage`):** each character with its font size, weight, italic flag, font family and colour; each picture on the page rendered as it shows and saved as PNG; and every path as segments, for rules and charts.
+- **Rebuilding (`ReportLayout`):** headings by font size (and short bold lines at body size); paragraphs joined from lines with their gap above, indents and alignment; words split by a hyphen mended; paragraphs carried over page breaks; Word lists from bullets and numbers; ruled tables with merged cells and column widths, and tables without rules whose cells wrap; two-column pages read left column first; charts and sketches drawn with lines rendered as pictures with their labels; contents lines with a dotted tab; the header and footer with page number fields; a page break where a page ended short.
 - **Writing (`WordExport`):** the MIT-licensed DocumentFormat.OpenXml package. Headings use Word's heading styles, so the navigation pane and a table of contents work.
-- **Checked:** 13 new unit tests on a hand-built two-page report. A report made in a word processor, printed to PDF and exported back came out with its headings, paragraphs, bullets, table and picture in order.
-- **Limits (step 2):** table cells over several lines, lists as Word lists, side-by-side columns, headers and footers in the Word file, paragraph spacing and indents, and charts drawn as lines.
+- **Checked:** 28 unit tests (layout on hand-placed characters, export on hand-built PDFs, a schema check of the Word files). Generated reports exported and opened again came out with their headings, lists, tables, chart, columns, contents and page numbers in place.
+- **Limits:** two-column pages come out as one column (in the right order); cell shading and borders, repeated header rows and fonts embedded in the file are not carried over.
 
 ---
 

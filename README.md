@@ -156,10 +156,12 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   draws the markups into the pages, so whoever gets the file can't move, edit or hide them; the open document keeps
   them as markups. File ▸ Export ▸ PNG… saves the page in view, with its markups as shown, as a 300 dpi PNG picture
   (less on sheets bigger than A1, to keep it under 100 million pixels). File ▸ Export ▸ Word document… turns a report
-  into an editable Word file: its paragraphs, headings (as Word heading styles, so the navigation pane and a table of
-  contents work), bold, italic and coloured text, simple tables and pictures, with repeated headers, footers and page
-  numbers left out. Markups and line work are not included, and a PDF bigger than A3 is checked with you first, as it is
-  probably a drawing. *Replace with PDF…* swaps the picked pages for the first
+  into an editable Word file: its paragraphs with their spacing, indents and alignment, headings (as Word heading
+  styles, so the navigation pane and a table of contents work), bold, italic and coloured text, numbered and bulleted
+  lists as Word lists, tables (ruled ones with their merged cells and column widths), pictures, charts and sketches
+  drawn with lines (as pictures, labels included), contents pages with dotted tabs, two-column pages in reading order,
+  and the header and footer with live page numbers. Markups are not included, and a PDF bigger than A3 is checked with
+  you first, as it is probably a drawing. *Replace with PDF…* swaps the picked pages for the first
   pages of another PDF, such as a new revision of the sheet: the markups and the scale stay on the new page. Ctrl- or Shift-click picks several pages; their markups go with them.
 - **New sheet**: a blank page in A4 to A0 or a custom size, portrait or landscape.
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the

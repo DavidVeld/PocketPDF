@@ -37,7 +37,12 @@ public static partial class VectorExtractor
                 return new ViewRect(Math.Min(x1, x2) / (double)Scale, Math.Min(y1, y2) / (double)Scale,
                     Math.Max(x1, x2) / (double)Scale, Math.Max(y1, y2) / (double)Scale);
             }
-            return new ReportPage(width, height, ReadStyledCharacters(page, ToView), ReadPictures(document, page, ToView));
+            ViewPoint ToViewPoint(double x, double y)
+            {
+                Native.FPDF_PageToDevice(page, 0, 0, pixelWidth, pixelHeight, 0, x, y, out int deviceX, out int deviceY);
+                return new ViewPoint(deviceX / (double)Scale, deviceY / (double)Scale);
+            }
+            return new ReportPage(width, height, ReadStyledCharacters(page, ToView), ReadPictures(document, page, ToView), ReadPaths(page, ToViewPoint));
         }
         finally
         {
@@ -115,6 +120,46 @@ public static partial class VectorExtractor
             }
         }
         return pictures;
+    }
+
+    /// <summary>Report pages with more line work than this are drawings: the rest of their paths are not read.</summary>
+    const int MaxReportSegments = 200_000;
+
+    /// <summary>
+    /// Every path on the page, inside forms too, as straight segments in view points, for finding ruled tables and
+    /// charts. White fills with no outline are left out: they are backgrounds, not drawing.
+    /// </summary>
+    static List<ReportPath> ReadPaths(IntPtr page, Func<double, double, ViewPoint> toView)
+    {
+        var paths = new List<ReportPath>();
+        int total = 0;
+        void Visit(IntPtr pageObject, Matrix outer)
+        {
+            if (total > MaxReportSegments) return;
+            int type = Native.FPDFPageObj_GetType(pageObject);
+            if (type == FormObject)
+            {
+                var matrix = Native.FPDFPageObj_GetMatrix(pageObject, out var own) ? own.Then(outer) : outer;
+                for (int i = 0, count = Native.FPDFFormObj_CountObjects(pageObject); i < count; i++)
+                    Visit(Native.FPDFFormObj_GetObject(pageObject, (uint)i), matrix);
+                return;
+            }
+            if (type != PathObject) return;
+            Native.FPDFPath_GetDrawMode(pageObject, out int fillMode, out bool stroke);
+            bool filled = fillMode != 0;
+            if (!filled && !stroke) return;
+            if (filled && !stroke && Native.FPDFPageObj_GetFillColor(pageObject, out uint r, out uint g, out uint b, out uint alpha)
+                && (alpha == 0 || (r >= 250 && g >= 250 && b >= 250))) return;
+            var segments = new List<LineSegment>();
+            AddObject(pageObject, outer, segments, [], []);
+            if (segments.Count == 0) return;
+            var view = segments.Select(segment => new ViewSegment(toView(segment.A.X, segment.A.Y), toView(segment.B.X, segment.B.Y))).ToList();
+            var box = ViewRect.Around(view.SelectMany(segment => new[] { segment.A, segment.B }));
+            paths.Add(new ReportPath(box, view, filled, stroke));
+            total += view.Count;
+        }
+        for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++) Visit(Native.FPDFPage_GetObject(page, i), Matrix.Identity);
+        return paths;
     }
 
     static (byte[] Pixels, int Width, int Height)? ToRgba(IntPtr bitmap)
