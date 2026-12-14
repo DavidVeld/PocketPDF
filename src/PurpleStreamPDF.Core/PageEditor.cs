@@ -126,6 +126,7 @@ public static class PageEditor
 
     static byte[] Save(PdfDocument document)
     {
+        DeletedPages.Forget(document); // or bookmarks and the like keep removed pages in the file, at full size
         using var stream = new MemoryStream();
         document.Save(stream);
         return stream.ToArray();

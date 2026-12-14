@@ -195,6 +195,7 @@ public static class MarkupFile
             // Layers first: the markups find theirs by name.
             if (loaded.HasChangedLayers) PdfLayers.Write(document, loaded.Layers, loaded.LayersFromFile);
             WriteMarkups(document, loaded, markupsByPage);
+            DeletedPages.Forget(document); // slims a file whose deleted pages were kept by bookmarks and the like
             return document;
         }
         catch
