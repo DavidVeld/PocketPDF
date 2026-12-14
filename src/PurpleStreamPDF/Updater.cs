@@ -86,6 +86,7 @@ static class Updater
                 bar.Value = copied.Total == 0 ? 1 : (double)copied.Done / copied.Total;
                 status.Text = $"Copying from the server: {copied.Done / 1048576} of {copied.Total / 1048576} MB";
             });
+            bool update = File.Exists(Path.Combine(target, ExeName));
             staging = await Task.Run(() => AppUpdate.Stage(Here, target, ExeName, progress));
             status.Text = "Waiting for PurpleStreamPDF to close…";
             bar.IsIndeterminate = true;
@@ -105,7 +106,13 @@ static class Updater
                     attempt = 0;
                 }
             }
-            if (!Directory.Exists(staging)) Start(Path.Combine(target, ExeName), files);
+            if (!Directory.Exists(staging))
+            {
+                // Who has it: a line in the central folder's hidden install log (see AppUpdate.InstallLogFolder).
+                string line = AppUpdate.InstallLogLine(DateTime.Now, Environment.UserName, Environment.MachineName, AppUpdate.FolderVersion(Here), update);
+                await Task.Run(() => AppUpdate.AppendInstallLog(Here, line));
+                Start(Path.Combine(target, ExeName), files);
+            }
         }
         catch (Exception ex)
         {

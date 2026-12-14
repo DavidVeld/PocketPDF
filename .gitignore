@@ -3,6 +3,9 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
+# Install log the app writes into the central folder on the server (AppUpdate.InstallLogFolder): never part of a release
+Installs/
+
 # dotenv files
 .env
 

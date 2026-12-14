@@ -91,6 +91,33 @@ public class AppUpdateTests : IDisposable
         Assert.Equal(new Version(0, 1, 52), AppUpdate.FolderVersion(local));
     }
 
+    [Fact]
+    public void Installs_are_logged_in_the_central_folder_and_the_log_stays_there()
+    {
+        string central = Folder("central", "0.1.52", "App.exe");
+        string first = AppUpdate.InstallLogLine(new DateTime(2026, 12, 14, 9, 5, 0), "user1", "PC1", new Version(0, 1, 52), update: false);
+        string second = AppUpdate.InstallLogLine(new DateTime(2026, 12, 15, 17, 30, 0), "user2", "PC2", null, update: true);
+
+        Assert.True(AppUpdate.AppendInstallLog(central, first)); // makes the folder and the file
+        Assert.True(AppUpdate.AppendInstallLog(central, second)); // adds to them
+
+        string log = Path.Combine(central, AppUpdate.InstallLogFolder, AppUpdate.InstallLogFile);
+        Assert.Equal(["2026-12-14 09:05\tuser1\tPC1\t0.1.52\tinstalled", "2026-12-15 17:30\tuser2\tPC2\t?\tupdated"], File.ReadAllLines(log));
+
+        string local = Path.Combine(_root, "local");
+        AppUpdate.Replace(local, AppUpdate.Stage(central, local, "App.exe", new SyncProgress(_ => { })));
+        Assert.True(File.Exists(Path.Combine(local, "App.exe")));
+        Assert.False(Directory.Exists(Path.Combine(local, AppUpdate.InstallLogFolder))); // nobody's desktop gets the log
+    }
+
+    [Fact]
+    public void A_log_that_cant_be_written_doesnt_stop_an_install()
+    {
+        string notAFolder = Path.Combine(_root, "file.txt");
+        File.WriteAllText(notAFolder, "");
+        Assert.False(AppUpdate.AppendInstallLog(notAFolder, "line"));
+    }
+
     /// <summary>Progress&lt;T&gt; reports on the thread pool; this one straight away, so the test sees every report.</summary>
     sealed class SyncProgress(Action<(long, long)> report) : IProgress<(long Done, long Total)>
     {
