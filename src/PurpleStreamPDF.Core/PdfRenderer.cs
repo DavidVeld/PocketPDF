@@ -52,6 +52,12 @@ public sealed class PdfRenderer
         }
     }
 
+    /// <summary>The page's characters with their fonts, and its pictures, for <see cref="WordExport"/>. Not cached: read once per export.</summary>
+    public ReportPage ReadReportPage(int pageIndex)
+    {
+        lock (PdfiumLock) return VectorExtractor.ReadReportPage(_pdfBytes, pageIndex);
+    }
+
     /// <summary>The page's line work in PDF space, for snapping. Read once per page; empty for a scan.</summary>
     public IReadOnlyList<LineSegment> GetLineWork(int pageIndex) => LineWork(pageIndex).Segments;
 

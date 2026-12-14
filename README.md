@@ -155,7 +155,11 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   PDF, or move them up, down, to the top or to the end. In Export As, the file type *PDF files, markups flattened*
   draws the markups into the pages, so whoever gets the file can't move, edit or hide them; the open document keeps
   them as markups. File ▸ Export ▸ PNG… saves the page in view, with its markups as shown, as a 300 dpi PNG picture
-  (less on sheets bigger than A1, to keep it under 100 million pixels). *Replace with PDF…* swaps the picked pages for the first
+  (less on sheets bigger than A1, to keep it under 100 million pixels). File ▸ Export ▸ Word document… turns a report
+  into an editable Word file: its paragraphs, headings (as Word heading styles, so the navigation pane and a table of
+  contents work), bold, italic and coloured text, simple tables and pictures, with repeated headers, footers and page
+  numbers left out. Markups and line work are not included, and a PDF bigger than A3 is checked with you first, as it is
+  probably a drawing. *Replace with PDF…* swaps the picked pages for the first
   pages of another PDF, such as a new revision of the sheet: the markups and the scale stay on the new page. Ctrl- or Shift-click picks several pages; their markups go with them.
 - **New sheet**: a blank page in A4 to A0 or a custom size, portrait or landscape.
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the
@@ -264,7 +268,7 @@ round a closed one) and, for a closed one, its area.
 
 | Menu | Has |
 | --- | --- |
-| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG and DXF, Print, Settings, Exit |
+| File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG, Word document and DXF, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
 | View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
 | Modify | Select, Select text, Create similar, Match properties; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
@@ -294,7 +298,7 @@ To open a file straight away: `dotnet run --project src/PurpleStreamPDF -- path\
 | --- | --- |
 | `src/PurpleStreamPDF` | The WPF app: the window, the markup canvas, dialogs. |
 | `src/PurpleStreamPDF/Symbols` | The palette's shipped symbols, copied next to the program: one folder per kind, one per section family inside, each a script of its sizes (Steel\UB\UB.script). |
-| `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining, and DXF line work in and out. |
+| `src/PurpleStreamPDF.Core` | Everything that can be tested without a window: reading and writing markups, geometry, scales, compare, combining, DXF line work in and out, and rebuilding reports as Word files. |
 | `tests/PurpleStreamPDF.Core.Tests` | xUnit tests for the core library. |
 
 PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and edited with
