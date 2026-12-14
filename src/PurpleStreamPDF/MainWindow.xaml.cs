@@ -56,7 +56,12 @@ public partial class MainWindow : Window
         UpdateAssistantConnection();
         _rerenderTimer.Tick += (_, _) => { _rerenderTimer.Stop(); RenderPage(); };
         _sharpenTimer.Tick += (_, _) => { _sharpenTimer.Stop(); RenderSharpPatch(); };
-        Scroller.ScrollChanged += (_, _) => { _sharpenTimer.Stop(); _sharpenTimer.Start(); }; // also on zoom and window resize
+        Scroller.ScrollChanged += (_, _) =>
+        {
+            _sharpenTimer.Stop();
+            _sharpenTimer.Start();
+            ShowViewArea();
+        }; // also on zoom and window resize
         MarkupLayer.MarkupsChanged += () =>
         {
             _doc?.History.Commit(CurrentPageIndex);
@@ -562,6 +567,34 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The thumbnail that shows the box around the part of the page in view.</summary>
+    PageThumbnail? _viewAreaThumbnail;
+
+    /// <summary>Marks on the current page's thumbnail the part of the page that the main view shows, and clears the last page's mark.</summary>
+    void ShowViewArea()
+    {
+        var thumbnail = _doc is { } doc && CurrentPageIndex >= 0 && CurrentPageIndex < doc.Thumbnails.Count ? doc.Thumbnails[CurrentPageIndex] : null;
+        if (_viewAreaThumbnail != thumbnail && _viewAreaThumbnail != null) _viewAreaThumbnail.ViewArea = null;
+        _viewAreaThumbnail = thumbnail;
+        if (thumbnail == null) return;
+        thumbnail.ViewArea = ViewAreaOnPage(_doc!.Loaded.Pages[CurrentPageIndex]);
+    }
+
+    /// <summary>The part of the page in view as fractions of its width and height; null when all of it is in view or the view isn't laid out.</summary>
+    Rect? ViewAreaOnPage(PageGeometry page)
+    {
+        if (Scroller.ViewportWidth <= 0 || Scroller.ViewportHeight <= 0 || page.ViewWidth <= 0 || page.ViewHeight <= 0
+            || !MarkupLayer.IsDescendantOf(Scroller)) return null;
+        // The markup layer's units are the page's points, turned as the page is shown.
+        if (MarkupLayer.TransformToAncestor(Scroller).Inverse?.TransformBounds(new Rect(0, 0, Scroller.ViewportWidth, Scroller.ViewportHeight)) is not { } view)
+            return null;
+        view.Intersect(new Rect(0, 0, page.ViewWidth, page.ViewHeight));
+        if (view.IsEmpty) return null;
+        var area = new Rect(view.X / page.ViewWidth, view.Y / page.ViewHeight, view.Width / page.ViewWidth, view.Height / page.ViewHeight);
+        const double wholePage = 0.995; // a fraction of a pixel short of the whole page is still the whole page
+        return area.Width >= wholePage && area.Height >= wholePage ? null : area;
+    }
+
     void OnDrop(object sender, DragEventArgs e)
     {
         if (DropSymbol(e)) return;
@@ -738,6 +771,8 @@ public partial class MainWindow : Window
         ShowScale();
         MeasureStatus.Text = "";
         LoadToolData();
+        // Once laid out: the new page can be the same size as the last, and then the view doesn't scroll.
+        Dispatcher.BeginInvoke(new Action(ShowViewArea), DispatcherPriority.Loaded);
     }
 
     // ---- Page buttons (status bar) -------------------------------------------------------------

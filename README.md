@@ -148,7 +148,8 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   PDFs opened together from Explorer, or while PurpleStreamPDF is open, all go into tabs of the one window.
 - **Pages**: the page list, and first / previous / next / last buttons in the status bar, where you can also
   type a page number. Under each page number the list shows the sheet's drawing number, when one is written on it
-  (a number of four or more parts joined by hyphens, the one furthest bottom right). Rotate a page clockwise, counter-clockwise or 180° with its markups; saving keeps it turned.
+  (a number of four or more parts joined by hyphens, the one furthest bottom right). When you are zoomed in, a
+  magenta box on the current page's thumbnail marks the part of the sheet in view, and follows as you pan and zoom. Rotate a page clockwise, counter-clockwise or 180° with its markups; saving keeps it turned.
   Right-click the page list to insert a blank sheet or every page of another PDF, delete pages, export them as a new
   PDF, or move them up, down, to the top or to the end. In Export As, the file type *PDF files, markups flattened*
   draws the markups into the pages, so whoever gets the file can't move, edit or hide them; the open document keeps
