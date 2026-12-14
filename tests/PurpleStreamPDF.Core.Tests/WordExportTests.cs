@@ -162,6 +162,109 @@ public class WordExportTests
         Assert.Single(word.MainDocumentPart!.ImageParts);
     }
 
+    /// <summary>
+    /// Two A4 pages in Helvetica with a header and a "Page n of 2" footer. Page 1: a numbered list; a table ruled with
+    /// lines, its last row one cell across both columns; and a circle drawn with curves, labelled "Load" inside.
+    /// Page 2: a paragraph.
+    /// </summary>
+    static byte[] SurveyPdf()
+    {
+        using var document = new PdfDocument();
+        var fonts = new PdfDictionary(document);
+        var font = new PdfDictionary(document);
+        font.Elements["/Type"] = new PdfName("/Font");
+        font.Elements["/Subtype"] = new PdfName("/Type1");
+        font.Elements["/BaseFont"] = new PdfName("/Helvetica");
+        document.Internals.AddObject(font);
+        fonts.Elements["/F1"] = font.Reference!;
+
+        static string Line(double x, double y, string text) => $"BT /F1 10 Tf {x} {y} Td ({text}) Tj ET\n";
+        static string Furniture(int page) => Line(72, 810, "Bridge survey") + Line(280, 30, $"Page {page} of 2");
+        string first = Furniture(1)
+            + Line(72, 760, "1.") + Line(90, 760, "Inspect the deck.")
+            + Line(72, 746, "2.") + Line(90, 746, "Test the concrete.")
+            // a 2 x 3 grid from 72 to 372 across, 700 to 640 down, with no rule between the columns in the last row
+            + "0.5 w 72 700 m 372 700 l S 72 680 m 372 680 l S 72 660 m 372 660 l S 72 640 m 372 640 l S\n"
+            + "72 640 m 72 700 l S 372 640 m 372 700 l S 200 660 m 200 700 l S\n"
+            + Line(76, 686, "Element") + Line(204, 686, "Rating")
+            + Line(76, 666, "Deck") + Line(204, 666, "Fair")
+            + Line(76, 646, "Overall rating: fair")
+            // a circle of radius 50 round (300, 450), as four curves
+            + "300 500 m 327.6 500 350 477.6 350 450 c 350 422.4 327.6 400 300 400 c 272.4 400 250 422.4 250 450 c 250 477.6 272.4 500 300 500 c S\n"
+            + Line(290, 447, "Load")
+            + Line(72, 350, "Text after the circle.");
+        string second = Furniture(2) + Line(72, 760, "The second page.");
+        foreach (var content in new[] { first, second })
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 595, 842);
+            page.Resources.Elements["/Font"] = fonts;
+            page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+        }
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void Ruled_tables_keep_merged_cells_and_their_column_widths()
+    {
+        var table = Assert.Single(WordExport.Read(new PdfRenderer(SurveyPdf())).Blocks.OfType<ReportTable>());
+        Assert.Equal([128.0, 172.0], table.ColumnWidths!.Select(width => Math.Round(width)));
+        Assert.Equal(3, table.Rows.Count);
+        Assert.Equal("Rating", table.CellText(0, 1));
+        var merged = Assert.Single(table.Rows[2]);
+        Assert.Equal(2, merged.ColumnSpan);
+        Assert.Equal("Overall rating: fair", merged.Text);
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(WordExport.Read(new PdfRenderer(SurveyPdf())))), false);
+        var lastRow = word.MainDocumentPart!.Document!.Body!.Descendants<TableRow>().Last();
+        Assert.Equal(2, lastRow.Descendants<GridSpan>().Single().Val!.Value);
+    }
+
+    [Fact]
+    public void A_drawing_made_of_curves_becomes_a_picture_with_its_label()
+    {
+        var report = WordExport.Read(new PdfRenderer(SurveyPdf()));
+        var figure = Assert.Single(report.Blocks.OfType<ReportPicture>()).Image;
+        Assert.True(figure.IsFigure);
+        Assert.InRange(figure.Box.Left, 240, 252);
+        Assert.InRange(figure.Box.Width, 100, 115);
+        Assert.Equal((int)Math.Ceiling(figure.Box.Width * 150 / 72), figure.PixelWidth); // drawn at 150 dpi
+        var text = string.Join("\n", report.Blocks.OfType<ReportParagraph>().Select(p => p.Text));
+        Assert.DoesNotContain("Load", text);
+        Assert.Contains("Text after the circle.", text);
+    }
+
+    [Fact]
+    public void Writes_Word_lists_and_a_footer_with_page_fields()
+    {
+        var report = WordExport.Read(new PdfRenderer(SurveyPdf()));
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var main = word.MainDocumentPart!;
+
+        var listItems = main.Document!.Body!.Elements<Paragraph>().Where(p => p.ParagraphProperties?.NumberingProperties != null).ToList();
+        Assert.Equal(["Inspect the deck.", "Test the concrete."], listItems.Select(p => p.InnerText));
+        var numbering = main.NumberingDefinitionsPart!.Numbering!;
+        Assert.Equal("%1.", numbering.Descendants<AbstractNum>().Single().Elements<Level>().First().LevelText!.Val!.Value);
+
+        var footer = Assert.Single(main.FooterParts).Footer!;
+        Assert.Equal([" PAGE ", " NUMPAGES "], footer.Descendants<SimpleField>().Select(field => field.Instruction!.Value));
+        Assert.Equal("Bridge survey", Assert.Single(main.HeaderParts).Header!.InnerText);
+        Assert.DoesNotContain("Bridge survey", main.Document.Body.InnerText);
+    }
+
+    [Fact]
+    public void The_Word_files_are_valid_to_the_schema()
+    {
+        foreach (var pdf in new[] { ReportPdf(), SurveyPdf() })
+        {
+            using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(WordExport.Read(new PdfRenderer(pdf)))), false);
+            var errors = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(word).Select(error => $"{error.Path?.XPath}: {error.Description}").ToList();
+            Assert.True(errors.Count == 0, string.Join("\n", errors));
+        }
+    }
+
     [Theory]
     [InlineData("ABCDEF+TimesNewRomanPS-BoldMT", "Times New Roman", true)]
     [InlineData("ArialMT", "Arial", false)]

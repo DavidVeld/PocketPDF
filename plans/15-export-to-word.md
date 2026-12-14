@@ -33,35 +33,40 @@ two: a basic conversion first (built), then the parts that need more guessing.
 drawings) and a scanned report. Open both in Word: headings in the navigation pane, paragraphs flow, tables and photos in
 place, no page numbers in the text.
 
-### Step 2: the hard parts (next)
+### Step 2: the hard parts (built, app check pending)
 
-1. **Tables with wrapped cells**: a single-part line under a table row, sitting inside one column, is more text for that
-   cell, not the end of the table. Use the ruling lines of the table (`GetLineWork`) when there are any: they give the
-   rows and columns exactly, and merged cells. Fall back to the text gaps when there are none.
-2. **Lists as Word lists**: bullets and numbers at the start of a paragraph become a numbering definition with the
-   right levels (by indent), instead of the marker kept as text.
-3. **Columns**: two side-by-side columns of text read down the left first. Find columns from a vertical gap that runs
-   down most of the page, and order lines column by column.
-4. **Headers and footers**: put the removed header and footer text into the Word header and footer, with a page
-   number field in place of the number.
-5. **Fonts and spacing**: paragraph spacing before and after from the gaps, line spacing from the line pitch, first
-   line and hanging indents, right-aligned and justified text.
-6. **Line work**: charts and sketches drawn as lines are lost now. Render the area of a cluster of paths with no text
-   in it as a picture.
-7. **Contents page**: dotted leaders and page numbers ("2.1 Scope ........ 4") as a tab with a dot leader.
+1. **Ruled tables** (`ReportLayout.Tables`): thin lines and the straight edges of outlined shapes are rules; rules
+   that cross make a grid with at least two columns. A rule missing down a row merges cells across (grid span); one
+   missing between rows merges them down. Column widths come from the rules. Text in a cell becomes its paragraphs.
+   A grid with text in fewer than a quarter of its cells is a chart's grid or a frame, not a table.
+2. **Tables without rules**: a line close under a row, right of its first column (or narrower than it), carries on
+   that row's cells, so wrapped cells stay in one row.
+3. **Lists**: a bullet, or a number, letter or roman numeral with a stop or brackets (or a bare one set well apart
+   from its text), starts a list item. Its later lines line up with its text. Levels come from how far in the markers
+   sit within one list; numbering restarts for a new list, a deeper level, another style or a number not following on.
+   Written as Word numbering, with the indents from the page.
+4. **Columns** (`ReportLayout.Columns`): a gap down the middle half of the text that no part crosses, with running
+   text on both sides, makes two columns. Lines PDFium read across both are split, and the left column is read first,
+   between lines that run across both.
+5. **Header and footer** (`ReportLayout.Furniture`): the repeating lines of the second page go into the Word header and
+   footer, parts at the left, middle and right at matching tabs, the page number and page count as PAGE and NUMPAGES
+   fields. Repeating pictures there (logos) are left out of the body.
+6. **Spacing, indents, alignment**: the gap above each paragraph beyond the usual line gap; line spacing from the line
+   pitch; left, first-line and hanging indents from the frame (page, column or cell); centred, right-aligned and
+   justified from where lines start and end. A page that ends short starts the next on a new page.
+7. **Charts and sketches** (`ReportLayout.Figures`): a cluster of paths with curves or slanted lines, or several shapes,
+   with little text, plus its labels and any picture on it, is rendered at 150 dpi as a picture; the text in it is
+   left out of the body.
+8. **Contents pages**: a line with dot leaders and a page number is a paragraph with a right tab with a dot leader.
 
-**Done when:** a typical report round-trips with its tables, lists and numbered headings editable as Word ones, and no
-text in the wrong order.
+**Checked:** 11 layout tests on hand-placed characters and 3 more export tests on hand-built PDFs (ruled table with a
+merged cell, a curved figure with its label, Word numbering, header and footer fields), plus a schema check of the
+Word files. A generated four-page survey (contents, numbered and nested lists, a ruled table with wrapped and merged
+cells, a bar chart, a two-column page, header and footer) came back with all of these in place.
 
-## Prompt (step 2)
+### Later, if needed
 
-```
-Improve File ▸ Export ▸ Word document in PurpleStreamPDF (.NET 10). Read plans/15-export-to-word.md, then
-src/PurpleStreamPDF.Core/ReportLayout.cs, WordExport.cs and VectorExtractor.Report.cs, and
-tests/PurpleStreamPDF.Core.Tests/WordExportTests.cs.
-
-Do step 2 item by item, in the order listed, each with tests built from hand-written PDF content streams like
-WordExportTests.ReportPdf (standard Helvetica fonts need no font files). Keep ReportLayout pure: new facts from
-PDFium go into ReportPage via VectorExtractor.ReadReportPage, through PdfRenderer's lock. Keep using the MIT
-DocumentFormat.OpenXml package; no paid or AGPL libraries, and PDFsharp stays at 6.2.x. Run dotnet test.
-```
+- Two-column pages written as a two-column Word section (they are read in the right order, but come out as one column).
+- Shading and borders of table cells, and repeated header rows.
+- Bold or italic headings in the heading styles' own look, and fonts embedded in the Word file.
+- Scanned pages with a hidden text layer: the picture and the text both come out now.
