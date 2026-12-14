@@ -322,6 +322,12 @@ Copies update from one **central folder** on a server that holds the latest rele
 
 To release a new version, copy the new build over the central folder: `central.txt` stays.
 
+Every install and update from the central folder adds a line to `Installs\installs.txt` in it: the date and time, the
+Windows user name, the computer, the version and whether it was installed or updated. The `Installs` folder is hidden
+and made on the server the first time someone installs. It isn't part of a build, so copying a new build over the
+central folder leaves it alone, and it is never copied to anyone's desktop. If it can't be written (no write access to
+the folder), the install goes ahead without it. Copies made by hand are only logged once they update.
+
 ## Keyboard and mouse
 
 ### Shortcuts

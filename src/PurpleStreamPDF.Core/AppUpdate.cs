@@ -13,6 +13,14 @@ public static class AppUpdate
     public const string CentralFile = "central.txt";
     public const string VersionFile = "version.txt";
 
+    /// <summary>
+    /// A hidden subfolder of the central folder with <see cref="InstallLogFile"/>, a line for every install and update
+    /// made from there. Made on the server the first time someone installs, never part of a build, so copying a new
+    /// build over the central folder leaves it alone, and never copied to the desktop.
+    /// </summary>
+    public const string InstallLogFolder = "Installs";
+    public const string InstallLogFile = "installs.txt";
+
     /// <summary>The central folder named in the folder's central.txt; null if it has none (a build not handed out from a server).</summary>
     public static string? CentralFolder(string folder) =>
         ReadText(Path.Combine(folder, CentralFile)) is { Length: > 0 } central ? central : null;
@@ -65,7 +73,8 @@ public static class AppUpdate
             throw new IOException($"{target} is already there and isn't a copy of {exeName}: move it out of the way first.");
         string staging = Path.TrimEndingDirectorySeparator(target) + ".update";
         if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); // left by an update that failed
-        var files = new DirectoryInfo(from).GetFiles("*", SearchOption.AllDirectories);
+        var files = new DirectoryInfo(from).GetFiles("*", SearchOption.AllDirectories)
+            .Where(file => !InInstallLog(from, file.FullName)).ToArray();
         long total = files.Sum(file => file.Length), done = 0;
         foreach (var file in files)
         {
@@ -95,5 +104,43 @@ public static class AppUpdate
         }
         try { Directory.Delete(old, recursive: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // a file still let go of: removed next update
+    }
+
+    static bool InInstallLog(string folder, string path) =>
+        Path.GetRelativePath(folder, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0]
+            .Equals(InstallLogFolder, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A line of the install log: when (local time), who, on which computer, which version, installed or updated.</summary>
+    public static string InstallLogLine(DateTime when, string user, string computer, Version? version, bool update) =>
+        string.Join('\t', when.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), user, computer,
+            version?.ToString() ?? "?", update ? "updated" : "installed");
+
+    /// <summary>
+    /// Adds the line to the central folder's install log, making the hidden folder and the file if they aren't there.
+    /// Never throws: a log that can't be written (no write access, server gone) mustn't stop an install. Retries for a
+    /// moment while someone else installing at the same time has the file open. True if the line was written.
+    /// </summary>
+    public static bool AppendInstallLog(string centralFolder, string line)
+    {
+        try
+        {
+            var folder = new DirectoryInfo(Path.Combine(centralFolder, InstallLogFolder));
+            if (!folder.Exists)
+            {
+                folder.Create();
+                if (OperatingSystem.IsWindows()) folder.Attributes |= FileAttributes.Hidden;
+            }
+            string file = Path.Combine(folder.FullName, InstallLogFile);
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.AppendAllText(file, line + Environment.NewLine);
+                    return true;
+                }
+                catch (IOException) when (attempt < 10) { Thread.Sleep(200); }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 }
