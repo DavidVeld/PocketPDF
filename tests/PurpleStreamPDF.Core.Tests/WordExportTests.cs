@@ -287,4 +287,58 @@ public class WordExportTests
         document.Save(stream);
         Assert.True(WordExport.LooksLikeDrawing(new PdfRenderer(stream.ToArray())));
     }
+
+    /// <summary>
+    /// A one-page letter written the way some PDF writers set text: the font set at 1 pt with Tf, and scaled up to 11 pt
+    /// by the text matrix inside a page transform, each line placed on its own with the words spaced out in a TJ array.
+    /// Two paragraphs of three lines.
+    /// </summary>
+    static byte[] ScaledTextLetterPdf()
+    {
+        using var document = new PdfDocument();
+        var font = new PdfDictionary(document);
+        font.Elements["/Type"] = new PdfName("/Font");
+        font.Elements["/Subtype"] = new PdfName("/Type1");
+        font.Elements["/BaseFont"] = new PdfName("/Helvetica");
+        document.Internals.AddObject(font);
+        var fonts = new PdfDictionary(document);
+        fonts.Elements["/TT1"] = font.Reference!;
+
+        // 0.24 x 45.8333 = 11 pt; positions are in the transformed space, so divided by 0.24.
+        static string Line(double y, string text)
+        {
+            string words = string.Join(" -20 ", text.Split(' ').Select(word => $"({word} )"));
+            return FormattableString.Invariant($"q 0.24 0 0 0.24 0 0 cm BT 45.8333 0 0 45.8333 {72 / 0.24:0.###} {y / 0.24:0.###} Tm /TT1 1 Tf [ {words} ] TJ ET Q\n");
+        }
+        string content = Line(720, "Thank you for your letter about the new kitchen and the wall between")
+            + Line(706, "the kitchen and the dining room. We visited the house last week and")
+            + Line(692, "looked at the wall from both sides.")
+            + Line(664, "The wall carries the floor joists above, so a beam is needed where the")
+            + Line(650, "opening is made. We will send the calculations and a sketch of the")
+            + Line(636, "beam and its bearings by the end of the month.");
+        var page = document.AddPage();
+        page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 612, 792);
+        page.Resources.Elements["/Font"] = fonts;
+        page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void Text_scaled_up_from_a_1_pt_font_reads_at_the_size_it_shows()
+    {
+        var report = WordExport.Read(new PdfRenderer(ScaledTextLetterPdf()));
+        Assert.Equal(11, report.BodyFontSize);
+        Assert.Empty(report.HeadingSizes);
+        var paragraphs = report.Blocks.OfType<ReportParagraph>().ToList();
+        Assert.Equal(2, paragraphs.Count);
+        Assert.All(paragraphs, paragraph => Assert.Equal(0, paragraph.HeadingLevel));
+        var texts = paragraphs.Select(paragraph => string.Concat(paragraph.Runs.Select(run => run.Text))).ToList();
+        Assert.All(texts, text => Assert.DoesNotContain('\t', text));
+        Assert.StartsWith("Thank you for your letter about the new kitchen and the wall between the kitchen", texts[0]);
+        Assert.EndsWith("looked at the wall from both sides.", texts[0]);
+        Assert.EndsWith("beam and its bearings by the end of the month.", texts[1]);
+        Assert.All(paragraphs.SelectMany(paragraph => paragraph.Runs), run => Assert.Equal(11, run.FontSize));
+    }
 }
