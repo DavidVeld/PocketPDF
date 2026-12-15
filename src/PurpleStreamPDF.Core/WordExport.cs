@@ -135,16 +135,40 @@ public static class WordExport
         readonly Dictionary<(string Format, string Pattern), int> _currentNumbering = [];
         int _pictureId = 1;
 
+        string? _headerId, _footerId;
+
         public void Write()
         {
             _main.AddNewPart<StyleDefinitionsPart>().Styles = Styles();
+            if (report.Header.Count > 0 || report.HeaderPictures.Count > 0)
+            {
+                var part = _main.AddNewPart<HeaderPart>();
+                part.Header = new Header([.. report.HeaderPictures.Select(picture => Picture(picture, part, furniture: true)), .. report.Header.Select(paragraph => Paragraph(paragraph, inCell: true))]);
+                _headerId = _main.GetIdOfPart(part);
+            }
+            if (report.Footer.Count > 0 || report.FooterPictures.Count > 0)
+            {
+                var part = _main.AddNewPart<FooterPart>();
+                part.Footer = new Footer([.. report.Footer.Select(paragraph => Paragraph(paragraph, inCell: true)), .. report.FooterPictures.Select(picture => Picture(picture, part, furniture: true))]);
+                _footerId = _main.GetIdOfPart(part);
+            }
+
             var body = new Body();
             bool newPage = false;
+            var pageNumbering = report.PageNumbering;
             foreach (var block in report.Blocks)
             {
                 if (block is ReportPageBreak)
                 {
                     newPage = true;
+                    continue;
+                }
+                if (block is ReportSectionBreak sectionBreak)
+                {
+                    // The section that ends is written in the last paragraph before the break; the next starts on a new page.
+                    body.Append(new Paragraph(new ParagraphProperties(Section(pageNumbering))));
+                    pageNumbering = sectionBreak.Numbering;
+                    newPage = false;
                     continue;
                 }
                 if (newPage && block is ReportParagraph)
@@ -161,27 +185,11 @@ public static class WordExport
                 {
                     ReportParagraph paragraph => Paragraph(paragraph, inCell: false),
                     ReportTable table => Table(table),
-                    ReportPicture picture => Picture(picture.Image),
+                    ReportPicture picture => Picture(picture.Image, _main),
                     _ => throw new NotSupportedException(block.GetType().Name),
                 });
             }
-            var section = Section();
-            if (report.Header.Count > 0)
-            {
-                var part = _main.AddNewPart<HeaderPart>();
-                part.Header = new Header(report.Header.Select(paragraph => Paragraph(paragraph, inCell: true)));
-                section.PrependChild(new HeaderReference { Type = HeaderFooterValues.Default, Id = _main.GetIdOfPart(part) });
-            }
-            if (report.Footer.Count > 0)
-            {
-                var part = _main.AddNewPart<FooterPart>();
-                part.Footer = new Footer(report.Footer.Select(paragraph => Paragraph(paragraph, inCell: true)));
-                var after = section.GetFirstChild<HeaderReference>();
-                var reference = new FooterReference { Type = HeaderFooterValues.Default, Id = _main.GetIdOfPart(part) };
-                if (after != null) section.InsertAfter(reference, after);
-                else section.PrependChild(reference);
-            }
-            body.Append(section);
+            body.Append(Section(pageNumbering));
             _main.Document = new Document(body);
             if (_abstractNumbers.Count > 0)
             {
@@ -240,6 +248,7 @@ public static class WordExport
             var properties = new ParagraphProperties();
             if (paragraph.HeadingLevel > 0) properties.Append(new ParagraphStyleId { Val = $"Heading{paragraph.HeadingLevel}" });
             if (paragraph.List is { } list) properties.Append(new NumberingProperties(new NumberingLevelReference { Val = list.Level }, new NumberingId { Val = NumberingId(list) }));
+            if (paragraph.Shading is { } shading) properties.Append(Fill(shading));
             if (paragraph.TabStops.Count > 0)
                 properties.Append(new Tabs(paragraph.TabStops.Select(stop => new TabStop
                 {
@@ -281,7 +290,14 @@ public static class WordExport
                 if (run.Bold != styleBold) properties.Append(new Bold { Val = OnOffValue.FromBoolean(run.Bold) });
                 if (run.Italic) properties.Append(new Italic());
                 if (!IsNearlyBlack(run.Colour)) properties.Append(new Color { Val = run.Colour.ToString("X6") });
+                if (run.CharacterSpacing != 0) properties.Append(new Spacing { Val = (int)Math.Round(run.CharacterSpacing * TwipsPerPoint) });
                 if (Math.Abs(run.FontSize - styleSize) >= 0.5) properties.Append(new FontSize { Val = HalfPoints(run.FontSize) });
+                if (run.Shading is { } shading)
+                {
+                    // A highlight in one of Word's highlighter colours is a highlight; any other colour is shading.
+                    if (Highlighters.TryGetValue(shading, out var highlight)) properties.Append(new Highlight { Val = highlight });
+                    else properties.Append(Fill(shading));
+                }
 
                 var wordRun = new Run();
                 if (properties.HasChildren) wordRun.Append(properties);
@@ -295,6 +311,15 @@ public static class WordExport
                 paragraph.Append(run.Field is { } field ? new SimpleField(wordRun) { Instruction = $" {field} " } : wordRun);
             }
         }
+
+        static Shading Fill(uint colour) => new() { Val = ShadingPatternValues.Clear, Color = "auto", Fill = colour.ToString("X6") };
+
+        static readonly Dictionary<uint, HighlightColorValues> Highlighters = new()
+        {
+            [0xFFFF00] = HighlightColorValues.Yellow, [0x00FF00] = HighlightColorValues.Green, [0x00FFFF] = HighlightColorValues.Cyan,
+            [0xFF00FF] = HighlightColorValues.Magenta, [0xFF0000] = HighlightColorValues.Red, [0x0000FF] = HighlightColorValues.Blue,
+            [0xC0C0C0] = HighlightColorValues.LightGray, [0x808080] = HighlightColorValues.DarkGray,
+        };
 
         // ---- Lists ----------------------------------------------------------------------------------------------
 
@@ -350,12 +375,23 @@ public static class WordExport
         {
             int columns = table.ColumnCount;
             var widths = table.ColumnWidths;
+            var tableProperties = new TableProperties(
+                new TableStyle { Val = "TableGrid" },
+                widths != null
+                    ? new TableWidth { Type = TableWidthUnitValues.Dxa, Width = Twips(Math.Min(widths.Sum(), report.TextWidth)) }
+                    : new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" });
+            if (table.BorderColour != null || !table.HasRowRules)
+            {
+                // The rules in their own colour, and none across between the rows when the rows were told apart by shading.
+                string colour = table.BorderColour is { } c ? c.ToString("X6") : "auto";
+                T Border<T>(bool shown) where T : BorderType, new() => shown
+                    ? new() { Val = BorderValues.Single, Size = 4, Space = 0, Color = colour }
+                    : new() { Val = BorderValues.None, Size = 0, Space = 0, Color = "auto" };
+                tableProperties.Append(new TableBorders(Border<TopBorder>(true), Border<LeftBorder>(true), Border<BottomBorder>(true), Border<RightBorder>(true),
+                    Border<InsideHorizontalBorder>(table.HasRowRules), Border<InsideVerticalBorder>(true)));
+            }
             var result = new Table(
-                new TableProperties(
-                    new TableStyle { Val = "TableGrid" },
-                    widths != null
-                        ? new TableWidth { Type = TableWidthUnitValues.Dxa, Width = Twips(Math.Min(widths.Sum(), report.TextWidth)) }
-                        : new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" }),
+                tableProperties,
                 new TableGrid(Enumerable.Range(0, columns).Select(column => widths != null ? new GridColumn { Width = Twips(widths[column] * Shrink(widths)) } : new GridColumn())));
 
             // Where each cell starts in the grid, so a cell can see whether the one below carries it on.
@@ -368,6 +404,8 @@ public static class WordExport
             {
                 var row = table.Rows[r];
                 var tableRow = new TableRow();
+                if (table.RowHeights is { } heights && r < heights.Count)
+                    tableRow.Append(new TableRowProperties(new TableRowHeight { Val = (uint)Math.Round(heights[r] * TwipsPerPoint), HeightType = HeightRuleValues.AtLeast }));
                 for (int c = 0; c < row.Count; c++)
                 {
                     var cell = row[c];
@@ -378,6 +416,8 @@ public static class WordExport
                     bool carriedOn = r + 1 < table.Rows.Count && starts[r + 1].IndexOf(starts[r][c]) is var below && below >= 0 && table.Rows[r + 1][below].ContinuesAbove;
                     if (cell.ContinuesAbove) properties.Append(new VerticalMerge { Val = MergedCellValues.Continue });
                     else if (carriedOn) properties.Append(new VerticalMerge { Val = MergedCellValues.Restart });
+                    if (cell.Shading is { } shading) properties.Append(Fill(shading));
+                    if (cell.CentredDown) properties.Append(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
 
                     var tableCell = new TableCell();
                     if (properties.HasChildren) tableCell.Append(properties);
@@ -396,12 +436,15 @@ public static class WordExport
 
         // ---- Pictures -------------------------------------------------------------------------------------------
 
-        /// <summary>A paragraph holding the picture at its size on the page, made smaller to fit between the margins.</summary>
-        Paragraph Picture(ReportImage image)
+        /// <summary>
+        /// A paragraph holding the picture at its size on the page, made smaller to fit between the margins, in the part
+        /// it shows in (the document, or its header or footer). A picture in the header or footer keeps its side of the page.
+        /// </summary>
+        Paragraph Picture(ReportImage image, OpenXmlPart owner, bool furniture = false)
         {
-            var imagePart = _main.AddImagePart(ImagePartType.Png);
+            var imagePart = owner.AddNewPart<ImagePart>("image/png", null);
             using (var png = new MemoryStream(image.Png)) imagePart.FeedData(png);
-            string relationshipId = _main.GetIdOfPart(imagePart);
+            string relationshipId = owner.GetIdOfPart(imagePart);
 
             double textWidth = report.TextWidth, width = image.Box.Width, height = image.Box.Height;
             if (width > textWidth && textWidth > 0) (width, height) = (textWidth, height * textWidth / width);
@@ -425,18 +468,24 @@ public static class WordExport
             { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0 };
             // Pictures stand left, as most reports place them; a picture wider than half the text is centred.
             var paragraph = new Paragraph(new Run(new Drawing(inline)));
-            double offset = image.Box.Left - report.Margins.Left;
-            if (offset > 6 && Math.Abs(image.Box.Left + image.Box.Width / 2 - (report.Margins.Left + textWidth / 2)) < 12)
+            double offset = image.Box.Left - report.Margins.Left, middle = image.Box.Left + image.Box.Width / 2 - report.Margins.Left;
+            if (offset > 6 && Math.Abs(middle - textWidth / 2) < 12)
                 paragraph.PrependChild(new ParagraphProperties(new Justification { Val = JustificationValues.Center }));
+            else if (furniture && middle > textWidth * 2 / 3)
+                paragraph.PrependChild(new ParagraphProperties(new Justification { Val = JustificationValues.Right }));
             return paragraph;
         }
 
         // ---- Page setup -----------------------------------------------------------------------------------------
 
-        SectionProperties Section()
+        /// <summary>The page setup, header and footer, and page numbering of a section.</summary>
+        SectionProperties Section(ReportPageNumbering? numbering)
         {
             var margins = report.Margins;
-            return new SectionProperties(
+            var section = new SectionProperties();
+            if (_headerId != null) section.Append(new HeaderReference { Type = HeaderFooterValues.Default, Id = _headerId });
+            if (_footerId != null) section.Append(new FooterReference { Type = HeaderFooterValues.Default, Id = _footerId });
+            section.Append(
                 new PageSize
                 {
                     Width = (uint)Math.Round(report.PageWidth * TwipsPerPoint),
@@ -449,6 +498,13 @@ public static class WordExport
                     Top = (int)(margins.Top * TwipsPerPoint), Bottom = (int)(margins.Bottom * TwipsPerPoint),
                     Header = (uint)(margins.Header * TwipsPerPoint), Footer = (uint)(margins.Footer * TwipsPerPoint), Gutter = 0,
                 });
+            if (numbering != null)
+                section.Append(new PageNumberType
+                {
+                    Format = numbering.Format == "lowerRoman" ? NumberFormatValues.LowerRoman : NumberFormatValues.Decimal,
+                    Start = numbering.Start,
+                });
+            return section;
         }
     }
 

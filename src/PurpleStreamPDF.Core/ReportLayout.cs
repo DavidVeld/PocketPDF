@@ -46,7 +46,9 @@ public static partial class ReportLayout
     {
         var prepared = pages.Select(Prepare).ToList();
         var linesByPage = prepared.Select(page => page.Lines).ToList();
-        var removed = RemoveHeadersAndFooters(pages, prepared);
+        var (removed, removedPictures) = RemoveHeadersAndFooters(pages, prepared);
+        var labels = PageLabels(removed, pages.Count);
+        var sections = Sections(labels);
         var allLines = linesByPage.SelectMany(lines => lines).ToList();
 
         var (bodySize, bodyFont) = BodyStyle(allLines);
@@ -60,15 +62,17 @@ public static partial class ReportLayout
             line.Level = line.IsContents ? 0 : HeadingLevel(line, bodySize, headingSizes, bodyIsBold);
         }
 
-        var margins = Margins(linesByPage, pages);
+        var margins = Margins(linesByPage, prepared.Select(page => page.Tables.Select(table => table.Box).Concat(page.Images.Select(image => image.Box)).ToList()).ToList(), pages);
         var (width, height) = pages.Count > 0 ? (pages[0].Width, pages[0].Height) : (595.0, 842.0);
         double textWidth = width - margins.Left - margins.Right;
 
+        var flows = linesByPage.Select(Flow.Of).ToList();
+        double lineGap = TypicalLineGap(flows.Select(flow => flow.Lines));
         var items = new List<Item>();
         for (int pageIndex = 0; pageIndex < pages.Count; pageIndex++)
         {
-            var flow = Flow.Of(linesByPage[pageIndex]);
-            var pageItems = PageItems(flow.Lines);
+            var flow = flows[pageIndex];
+            var pageItems = PageItems(flow.Lines, lineGap);
             int index = pageIndex;
             var objects = prepared[pageIndex].Tables.Select(table => (Item)new TableItem(table.Table, table.Box, index) { Key = flow.Key(table.Box) })
                 .Concat(prepared[pageIndex].Images.Select(image => (Item)new PictureItem(image, index) { Key = flow.Key(image.Box) }))
@@ -79,7 +83,7 @@ public static partial class ReportLayout
                 if (at < 0) pageItems.Add(item);
                 else pageItems.Insert(at, item);
             }
-            if (items.LastOrDefault() is Paragraph last && pageItems.FirstOrDefault() is Paragraph first && RunsOnOverPage(last, first))
+            if (items.LastOrDefault() is Paragraph last && pageItems.FirstOrDefault() is Paragraph first && !sections.ContainsKey(pageIndex) && RunsOnOverPage(last, first))
             {
                 last.Lines.AddRange(first.Lines);
                 pageItems.RemoveAt(0);
@@ -99,8 +103,11 @@ public static partial class ReportLayout
             double spaceBefore = 0;
             bool canMeasure = previousBottom is { } bottom && item.PageIndex == previousPage && item.Top > bottom - 1;
             if (canMeasure) spaceBefore = Math.Clamp(Math.Round(item.Top - previousBottom!.Value - gap), 0, 72);
-            // A page that ended well short of its foot ended a section: start the next on a new page, as it was.
-            if (previousPage >= 0 && item.PageIndex != previousPage && previousBottom < pages[previousPage].Height * 0.6) blocks.Add(new ReportPageBreak());
+            // Where the page numbering starts again, a new section; and a page that ended well short of its foot ended a
+            // section of the text: start the next on a new page, as it was.
+            if (previousPage >= 0 && item.PageIndex != previousPage && sections.TryGetValue(item.PageIndex, out var numbering)) blocks.Add(new ReportSectionBreak(numbering));
+            else if (previousPage >= 0 && item.PageIndex != previousPage && previousBottom < pages[previousPage].Height * (item is Paragraph { Level: 1 } ? 0.85 : 0.6))
+                blocks.Add(new ReportPageBreak()); // a top-level heading after a page that stopped short starts a chapter
             (previousBottom, previousPage) = (item.Bottom, item.EndPageIndex);
             ReportBlock block = item switch
             {
@@ -128,7 +135,13 @@ public static partial class ReportLayout
         }
         SetListLevels(blocks, markerLefts);
 
-        var (header, footer, headerTop, footerBottom) = Furniture(removed, pages, margins);
+        var (header, footer, headerTop, footerBottom) = Furniture(removed, pages, margins, labels);
+        int furniturePage = FurniturePage(removed, removedPictures);
+        var pictures = removedPictures.Where(picture => picture.Page == furniturePage).Select(picture => picture.Image).ToList();
+        var headerPictures = pictures.Where(picture => picture.Box.Bottom < height / 2).ToList();
+        var footerPictures = pictures.Where(picture => picture.Box.Bottom >= height / 2).ToList();
+        if (headerPictures.Count > 0) headerTop = Math.Min(headerTop ?? double.MaxValue, headerPictures.Min(picture => picture.Box.Top));
+        if (footerPictures.Count > 0) footerBottom = Math.Max(footerBottom ?? 0, footerPictures.Max(picture => picture.Box.Bottom));
         if (headerTop is { } top) margins = margins with { Header = Math.Clamp(Math.Round(top), 18, Math.Max(18, margins.Top - 6)) };
         if (footerBottom is { } footerEdge) margins = margins with { Footer = Math.Clamp(Math.Round(height - footerEdge), 18, Math.Max(18, margins.Bottom - 6)) };
 
@@ -137,6 +150,9 @@ public static partial class ReportLayout
             LineSpacing = Math.Clamp(Math.Round(pitch / SingleSpacing * 20) / 20, 1, 3),
             Header = header,
             Footer = footer,
+            HeaderPictures = headerPictures,
+            FooterPictures = footerPictures,
+            PageNumbering = sections.Count > 0 ? sections.GetValueOrDefault(0, new ReportPageNumbering("decimal", 1)) : null,
         };
     }
 
@@ -150,18 +166,19 @@ public static partial class ReportLayout
         var figures = page.Images.Where(image => image.IsFigure).Select(image => image.Box).ToList();
         bool UnderFigure(ViewRect box) => figures.Any(figure => Contains(figure, box));
         var images = page.Images.Where(image => image.IsFigure || !UnderFigure(image.Box)).ToList();
-        var characters = page.Characters.Where(c => !c.HasBox || !UnderFigure(c.Box)).ToList();
+        var fills = Shadings(page).Where(fill => !UnderFigure(fill.Box)).ToList();
+        var characters = WithBackgrounds(page.Characters.Where(c => !c.HasBox || !UnderFigure(c.Box)).ToList(), fills);
 
         var tables = new List<(ReportTable, ViewRect)>();
         foreach (var grid in FindGrids(page.PathList).Where(grid => !UnderFigure(grid.Box)))
         {
             var inside = characters.Where(c => c.HasBox && Contains(grid.Box, c.Box)).ToList();
-            if (RuledTable(grid, inside, pageIndex) is not { } table) continue;
-            tables.Add((table, grid.Box));
+            if (RuledTable(grid, inside, pageIndex, fills) is not { } table) continue;
+            tables.Add((table with { BorderColour = RuleColour(page.PathList, grid.Box) }, grid.Box));
             var taken = inside.ToHashSet();
             characters.RemoveAll(taken.Contains);
         }
-        return new PreparedPage(SplitLines(characters, pageIndex), tables, images);
+        return new PreparedPage(Bands(SplitLines(characters, pageIndex), fills, page.Width), tables, images);
     }
 
     /// <summary>Whether the middle of <paramref name="inner"/> is inside <paramref name="outer"/>.</summary>
@@ -214,6 +231,9 @@ public static partial class ReportLayout
 
         public int Level { get; set; }
         public bool IsContents { get; set; }
+
+        /// <summary>The colour of a band the line sits on, across the page.</summary>
+        public uint? Shading { get; set; }
 
         /// <summary>The left and right edges of the text the line is in: the page's text, a column of it, or a table cell.</summary>
         public (double Left, double Right) Frame { get; set; }
@@ -294,12 +314,13 @@ public static partial class ReportLayout
 
     /// <summary>
     /// Takes out lines near the top or bottom of the page whose text, numbers aside, is on at least half the pages (two
-    /// or more), and pictures of the same size and place there. Returns the lines taken out.
+    /// or more), and pictures of the same size and place there. Returns the lines and pictures taken out.
     /// </summary>
-    static List<Line> RemoveHeadersAndFooters(IReadOnlyList<ReportPage> pages, List<PreparedPage> prepared)
+    static (List<Line> Lines, List<(int Page, ReportImage Image)> Pictures) RemoveHeadersAndFooters(IReadOnlyList<ReportPage> pages, List<PreparedPage> prepared)
     {
         var removed = new List<Line>();
-        if (pages.Count < 2) return removed;
+        var removedPictures = new List<(int, ReportImage)>();
+        if (pages.Count < 2) return (removed, removedPictures);
         bool InZone(ViewRect box, int pageIndex) => box.Bottom < pages[pageIndex].Height * HeaderFooterZone
             || box.Top > pages[pageIndex].Height * (1 - HeaderFooterZone);
         int needed = Math.Max(2, (pages.Count + 1) / 2);
@@ -320,15 +341,22 @@ public static partial class ReportLayout
         for (int index = 0; index < prepared.Count; index++)
         {
             int pageIndex = index;
-            prepared[index].Images.RemoveAll(image => InZone(image.Box, pageIndex) && imagePages[ImageKey(image)] >= needed);
+            bool Repeated(ReportImage image) => InZone(image.Box, pageIndex) && imagePages[ImageKey(image)] >= needed;
+            removedPictures.AddRange(prepared[index].Images.Where(Repeated).Select(image => (pageIndex, image)));
+            prepared[index].Images.RemoveAll(Repeated);
         }
-        return removed;
+        return (removed, removedPictures);
     }
 
-    static string Key(Line line) => DigitsPattern().Replace(line.Text, "#").Trim();
+    /// <summary>A header or footer line's text with its numbers, roman ones too, as #, so the lines of every page match.</summary>
+    static string Key(Line line) => PageNumberPattern().Replace(line.Text, "#").Trim();
 
     [GeneratedRegex(@"\d+")]
     private static partial Regex DigitsPattern();
+
+    /// <summary>A number, or a lower-case roman numeral standing on its own (which may have a gap in it, "ii i").</summary>
+    [GeneratedRegex(@"\d+|(?<![A-Za-z])[ivxlc]+(?: [ivxlc]+)*(?![A-Za-z])")]
+    private static partial Regex PageNumberPattern();
 
     // ---- Styles -------------------------------------------------------------------------------------------------
 
@@ -398,33 +426,36 @@ public static partial class ReportLayout
     static int Compare((int Section, int Column, double Top) a, (int Section, int Column, double Top) b) =>
         a.Section != b.Section ? a.Section.CompareTo(b.Section) : a.Column != b.Column ? a.Column.CompareTo(b.Column) : a.Top.CompareTo(b.Top);
 
-    static List<Item> PageItems(List<Line> lines)
+    static List<Item> PageItems(List<Line> lines, double lineGap)
     {
         var items = new List<Item>();
         for (int i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            if (!line.IsContents && line.Segments.Count > 1 && TextTable(lines, i) is { } found)
+            if (!line.IsContents && line.Segments.Count > 1 && TextTable(lines, i, lineGap) is { } found)
             {
                 items.Add(new TableItem(found.Table, found.Box, line.PageIndex) { Key = line.Key });
                 i += found.LineCount - 1;
                 continue;
             }
-            if (items.LastOrDefault() is Paragraph paragraph && Joins(paragraph, line)) paragraph.Lines.Add(line);
+            if (items.LastOrDefault() is Paragraph paragraph && Joins(paragraph, line, lineGap)) paragraph.Lines.Add(line);
             else items.Add(new Paragraph(line));
         }
         return items;
     }
 
-    /// <summary>Whether <paramref name="next"/> carries on <paramref name="paragraph"/>.</summary>
-    static bool Joins(Paragraph paragraph, Line next)
+    /// <summary>
+    /// Whether <paramref name="next"/> carries on <paramref name="paragraph"/>. <paramref name="lineGap"/> is the usual
+    /// gap between the lines of a paragraph in this document, so text set with open line spacing still joins up.
+    /// </summary>
+    static bool Joins(Paragraph paragraph, Line next, double lineGap)
     {
         var previous = paragraph.Lines[^1];
         if (previous.IsContents || next.IsContents || previous.Segments.Count > 1 || next.Segments.Count > 1) return false;
-        if (previous.Level != next.Level || Math.Abs(previous.Size - next.Size) > 0.6 || previous.Frame != next.Frame) return false;
+        if (previous.Level != next.Level || Math.Abs(previous.Size - next.Size) > 0.6 || previous.Frame != next.Frame || previous.Shading != next.Shading) return false;
         double size = previous.Size;
         if (next.Box.Top < previous.Box.Top + 0.3 * size) return false; // not below it: another column or a jump back
-        if (next.Box.Top - previous.Box.Bottom > 0.4 * size) return false; // a gap between paragraphs
+        if (next.Box.Top - previous.Box.Bottom > lineGap + 0.4 * size) return false; // a gap between paragraphs
         if (previous.Level > 0) return true; // a heading over two lines
         if (MarkerStart().IsMatch(next.Text)) return false;
         if (paragraph.Marker is { } marker)
@@ -446,6 +477,25 @@ public static partial class ReportLayout
         var (end, start) = (last.Lines[^1], first.Lines[0]);
         if (start.Segments.Count > 1 || end.Segments.Count > 1 || Math.Abs(end.Size - start.Size) > 0.6) return false;
         return end.Text.TrimEnd() is { Length: > 0 } text && text[^1] is not ('.' or ':' or '!' or '?' or ';');
+    }
+
+    /// <summary>
+    /// The usual gap, in points, between a line that runs to the right edge of its text and the line under it in the same
+    /// style: lines that wrap, so inside a paragraph whatever the paragraphs' spacing. The most common, to half a point.
+    /// </summary>
+    static double TypicalLineGap(IEnumerable<List<Line>> pages)
+    {
+        var gaps = new List<double>();
+        foreach (var lines in pages)
+            for (int i = 1; i < lines.Count; i++)
+            {
+                var (above, below) = (lines[i - 1], lines[i]);
+                if (above.Level != 0 || below.Level != 0 || above.Segments.Count > 1 || below.Segments.Count > 1 || above.Frame != below.Frame
+                    || Math.Abs(above.Size - below.Size) > 0.6 || above.Box.Right < above.Frame.Right - 3 * above.Size) continue;
+                double gap = below.Box.Top - above.Box.Bottom;
+                if (gap > -0.3 * above.Size && gap < 1.5 * above.Size) gaps.Add(Math.Max(0, Math.Round(gap * 2) / 2));
+            }
+        return gaps.Count < 3 ? 0 : gaps.GroupBy(gap => gap).OrderByDescending(group => group.Count()).ThenBy(group => group.Key).First().Key;
     }
 
     /// <summary>The usual gap between the lines of a paragraph, and the line pitch as a multiple of the font size.</summary>
@@ -499,6 +549,7 @@ public static partial class ReportLayout
             LeftIndent = Math.Max(0, Snap(leftIndent)),
             FirstLineIndent = Snap(firstLineIndent),
             SpaceBefore = spaceBefore,
+            Shading = first.Shading,
             List = paragraph.Marker is { } listMarker ? new ReportList(listMarker.Format, listMarker.Pattern, 0, listMarker.Number, false) : null,
         };
     }
@@ -562,7 +613,7 @@ public static partial class ReportLayout
 
     static int RomanValue(string roman)
     {
-        static int Value(char c) => c switch { 'i' => 1, 'v' => 5, _ => 10 };
+        static int Value(char c) => c switch { 'i' => 1, 'v' => 5, 'x' => 10, 'l' => 50, _ => 100 };
         int total = 0;
         for (int i = 0; i < roman.Length; i++)
         {
@@ -652,16 +703,22 @@ public static partial class ReportLayout
         return RunsOf(characters);
     }
 
-    /// <summary>Characters grouped into runs of one style. Spaces between styles go in the plainer run.</summary>
+    /// <summary>
+    /// Characters grouped into runs of one style, with the spacing between their letters. Spaces between styles go in the
+    /// plainer run, and out of a highlight.
+    /// </summary>
     internal static List<TextRun> RunsOf(List<StyledCharacter> characters)
     {
         var runs = new List<TextRun>();
         var text = new System.Text.StringBuilder();
+        var runCharacters = new List<StyledCharacter>();
         StyledCharacter? style = null;
         void EndRun()
         {
-            if (text.Length > 0 && style is { } s) runs.Add(new TextRun(text.ToString(), s.Bold, s.Italic, s.FontSize, s.Font, s.Colour));
+            if (text.Length > 0 && style is { } s)
+                runs.Add(new TextRun(text.ToString(), s.Bold, s.Italic, s.FontSize, s.Font, s.Colour, Shading: s.Background, CharacterSpacing: LetterSpacing(runCharacters)));
             text.Clear();
+            runCharacters.Clear();
         }
         foreach (var character in characters)
         {
@@ -670,18 +727,25 @@ public static partial class ReportLayout
             if (character.HasBox)
             {
                 if (style is { } s && (s.Bold != character.Bold || s.Italic != character.Italic || s.FontSize != character.FontSize
-                    || s.Font != character.Font || s.Colour != character.Colour))
+                    || s.Font != character.Font || s.Colour != character.Colour || s.Background != character.Background))
                 {
                     // Spaces before a change of style go with the plainer side, so "in good condition" has "good" italic, not "good ".
                     int spaces = text.Length - text.ToString().TrimEnd(' ').Length;
-                    bool spacesGoNext = s.Bold || s.Italic;
+                    bool spacesGoNext = s.Bold || s.Italic || s.Background != null;
                     if (spacesGoNext) text.Length -= spaces;
                     EndRun();
                     if (spacesGoNext) text.Append(' ', spaces);
                 }
                 style = character;
             }
+            else if (c == '\t' && style is { Background: not null } highlighted)
+            {
+                // A tab moves on to the next part of the line: a highlight on the text before it stops there.
+                EndRun();
+                style = highlighted with { Background = null };
+            }
             text.Append(c);
+            runCharacters.Add(character);
         }
         EndRun();
         if (runs.Count > 0) runs[^1] = runs[^1] with { Text = runs[^1].Text.TrimEnd() };
@@ -690,16 +754,17 @@ public static partial class ReportLayout
 
     // ---- Page setup ---------------------------------------------------------------------------------------------
 
-    /// <summary>Margins around the text on the pages, between half an inch and an inch and a half.</summary>
-    static ReportMargins Margins(List<List<Line>> linesByPage, IReadOnlyList<ReportPage> pages)
+    /// <summary>Margins around the text, tables and pictures on the pages, between half an inch and an inch and a half.</summary>
+    static ReportMargins Margins(List<List<Line>> linesByPage, List<List<ViewRect>> objectsByPage, IReadOnlyList<ReportPage> pages)
     {
-        var lines = linesByPage.SelectMany(lines => lines).ToList();
-        if (lines.Count == 0) return new ReportMargins(72, 72, 72, 72);
+        var boxes = linesByPage.SelectMany(lines => lines.Select(line => (Page: line.PageIndex, line.Box)))
+            .Concat(objectsByPage.SelectMany((boxes, page) => boxes.Select(box => (Page: page, Box: box)))).ToList();
+        if (boxes.Count == 0) return new ReportMargins(72, 72, 72, 72);
         static double Clamp(double value) => Math.Clamp(Math.Round(value), 36, 108);
         return new ReportMargins(
-            Clamp(lines.Min(line => line.Box.Left)),
-            Clamp(lines.Min(line => line.Box.Top)),
-            Clamp(lines.Min(line => pages[line.PageIndex].Width - line.Box.Right)),
-            Clamp(lines.Min(line => pages[line.PageIndex].Height - line.Box.Bottom)));
+            Clamp(boxes.Min(item => item.Box.Left)),
+            Clamp(boxes.Min(item => item.Box.Top)),
+            Clamp(boxes.Min(item => pages[item.Page].Width - item.Box.Right)),
+            Clamp(boxes.Min(item => pages[item.Page].Height - item.Box.Bottom)));
     }
 }

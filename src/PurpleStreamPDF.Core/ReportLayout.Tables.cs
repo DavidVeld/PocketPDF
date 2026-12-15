@@ -14,12 +14,19 @@ public static partial class ReportLayout
     /// <summary>A straight rule across (<see cref="At"/> is its y) or down (its x), from one point to another along it.</summary>
     readonly record struct Rule(double At, double From, double To);
 
-    /// <summary>Rules that cross into a grid: the column edges, the row edges, and the rules themselves for finding merged cells.</summary>
-    sealed record Grid(ViewRect Box, List<double> Xs, List<double> Ys, List<Rule> Across, List<Rule> Down);
+    /// <summary>
+    /// Rules that cross into a grid: the column edges, the row edges, and the rules themselves for finding merged cells.
+    /// Without <paramref name="HasRowRules"/> the grid is ruled only round the outside, and its rows come from shading.
+    /// </summary>
+    sealed record Grid(ViewRect Box, List<double> Xs, List<double> Ys, List<Rule> Across, List<Rule> Down, bool HasRowRules = true);
 
     // ---- Ruled tables -------------------------------------------------------------------------------------------
 
-    /// <summary>Grids of crossing rules with at least two columns, from thin lines and the straight edges of outlined shapes.</summary>
+    /// <summary>
+    /// Grids of crossing rules with at least two columns, from thin lines and the straight edges of outlined shapes. A grid
+    /// ruled only across its top and bottom gets its rows from where the rules down it stop and start (some writers draw
+    /// them a row at a time) and from the edges of the shading of its rows.
+    /// </summary>
     static List<Grid> FindGrids(IReadOnlyList<ReportPath> paths)
     {
         var across = new List<Rule>();
@@ -39,6 +46,7 @@ public static partial class ReportLayout
                 }
         }
         if (across.Count + down.Count > MaxRules) return [];
+        var pieces = down.ToList();
         across = MergeRules(across);
         down = MergeRules(down);
 
@@ -62,10 +70,37 @@ public static partial class ReportLayout
             var xs = Cluster(groupDown.Select(rule => rule.At));
             var ys = Cluster(groupAcross.Select(rule => rule.At));
             if (xs.Count < 3 || ys.Count < 2) continue; // one column: a box round some text
-            grids.Add(new Grid(new ViewRect(xs[0], ys[0], xs[^1], ys[^1]), xs, ys, groupAcross, groupDown));
+            var box = new ViewRect(xs[0], ys[0], xs[^1], ys[^1]);
+            bool hasRowRules = ys.Count > 2;
+            if (!hasRowRules)
+            {
+                var rows = RowEdges(box, xs, pieces, paths);
+                ys = Cluster(ys.Concat(rows));
+                groupAcross = [.. groupAcross, .. rows.Select(y => new Rule(y, xs[0], xs[^1]))];
+            }
+            grids.Add(new Grid(box, xs, ys, groupAcross, groupDown, hasRowRules));
         }
         return grids;
     }
+
+    /// <summary>
+    /// Row edges inside a grid with no rules across it: the ends of the pieces of its rules down, and the top and bottom
+    /// of shading that fills a cell from rule to rule (not a highlight on a word, nor a strip behind one line of a cell).
+    /// </summary>
+    static List<double> RowEdges(ViewRect box, List<double> xs, List<Rule> pieces, IReadOnlyList<ReportPath> paths)
+    {
+        var edges = pieces.Where(piece => xs.Any(x => Math.Abs(x - piece.At) <= RuleTolerance)).SelectMany(piece => new[] { piece.From, piece.To }).ToList();
+        foreach (var path in paths)
+        {
+            if (!path.Filled || path.IsThin || !Inside(box.Inflate(RuleTolerance), path.Box)) continue;
+            bool ruleToRule = xs.Any(x => Math.Abs(x - path.Box.Left) <= RuleTolerance) && xs.Any(x => Math.Abs(x - path.Box.Right) <= RuleTolerance);
+            if (ruleToRule) edges.AddRange([path.Box.Top, path.Box.Bottom]);
+        }
+        return Cluster(edges.Where(y => y > box.Top + RuleTolerance && y < box.Bottom - RuleTolerance));
+    }
+
+    static double Overlap(ViewRect a, ViewRect b) =>
+        Math.Max(0, Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left)) * Math.Max(0, Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top));
 
     /// <summary>Rules on the same line that overlap or touch, as one.</summary>
     static List<Rule> MergeRules(List<Rule> rules)
@@ -91,10 +126,10 @@ public static partial class ReportLayout
 
     /// <summary>
     /// The grid as a table, with the characters inside it in its cells. A cell spans the columns between rules missing
-    /// down its row, and carries on the cell above where the rule between them is missing. Null if too few cells have
-    /// text: then the rules are a chart's grid or a frame, not a table.
+    /// down its row, and carries on the cell above where the rule between them is missing. A cell is shaded with the
+    /// fill that covers most of it. Null if too few cells have text: then the rules are a chart's grid or a frame, not a table.
     /// </summary>
-    static ReportTable? RuledTable(Grid grid, List<StyledCharacter> characters, int pageIndex)
+    static ReportTable? RuledTable(Grid grid, List<StyledCharacter> characters, int pageIndex, List<ReportPath>? fills = null)
     {
         var (xs, ys) = (grid.Xs, grid.Ys);
         int rowCount = ys.Count - 1, columnCount = xs.Count - 1;
@@ -137,12 +172,28 @@ public static partial class ReportLayout
             foreach (var (_, column, span) in cells.Where(cell => cell.Row == row))
             {
                 bool continues = owner[(row, column)] != (row, column);
-                var paragraphs = continues ? [] : CellParagraphs(contents[(row, column)], (xs[column], xs[column + span]), pageIndex);
-                rowCells.Add(new ReportCell(paragraphs, span, continues));
+                var box = new ViewRect(xs[column], ys[row], xs[column + span], ys[row + 1]);
+                uint? shading = fills?.Where(fill => Contains(fill.Box, box) && Overlap(fill.Box, box) >= 0.5 * box.Width * box.Height)
+                    .MinBy(fill => fill.Box.Width * fill.Box.Height)?.FillColour;
+                var inside = contents[(row, column)];
+                // The cell's own shading is not a highlight on its text.
+                var text = inside.Select(c => c.Background == shading ? c with { Background = null } : c).ToList();
+                var paragraphs = continues ? [] : CellParagraphs(text, (xs[column], xs[column + span]), pageIndex);
+                bool centred = false;
+                if (!continues && text.Count > 0)
+                {
+                    double top = text.Min(c => c.Box.Top), bottom = text.Max(c => c.Box.Bottom), size = text.Max(c => c.FontSize);
+                    centred = top - box.Top > 0.5 * size && Math.Abs((top + bottom) / 2 - (box.Top + box.Bottom) / 2) < 0.15 * box.Height;
+                }
+                rowCells.Add(new ReportCell(paragraphs, span, continues) { Shading = shading, CentredDown = centred });
             }
             rows.Add(rowCells);
         }
-        return new ReportTable(rows, Enumerable.Range(0, columnCount).Select(column => xs[column + 1] - xs[column]).ToList());
+        return new ReportTable(rows, Enumerable.Range(0, columnCount).Select(column => xs[column + 1] - xs[column]).ToList())
+        {
+            RowHeights = Enumerable.Range(0, rowCount).Select(row => ys[row + 1] - ys[row]).ToList(),
+            HasRowRules = grid.HasRowRules,
+        };
     }
 
     /// <summary>A cell's characters as paragraphs, aligned in the cell.</summary>
@@ -162,12 +213,14 @@ public static partial class ReportLayout
             ordered.Add(character);
         }
         var lines = SplitLines(ordered, pageIndex);
+        // The gap between lines that wrap, as the closest two lines in the cell, so open line spacing still joins up.
+        double lineGap = Math.Max(0, Enumerable.Range(1, Math.Max(0, lines.Count - 1)).Select(i => lines[i].Box.Top - lines[i - 1].Box.Bottom).DefaultIfEmpty(0).Min());
         var paragraphs = new List<List<Line>>();
         foreach (var line in lines)
         {
             line.Frame = (cell.Left + RuleTolerance, cell.Right - RuleTolerance);
             var last = paragraphs.LastOrDefault()?.LastOrDefault();
-            bool joins = last != null && line.Box.Top - last.Box.Bottom <= 0.4 * line.Size && Math.Abs(line.Size - last.Size) <= 0.6
+            bool joins = last != null && line.Box.Top - last.Box.Bottom <= lineGap + 0.4 * line.Size && Math.Abs(line.Size - last.Size) <= 0.6
                 && !MarkerStart().IsMatch(line.Text);
             if (joins) paragraphs[^1].Add(line);
             else paragraphs.Add([line]);
@@ -186,7 +239,7 @@ public static partial class ReportLayout
     /// close under a row that sits right of its first column (or within it, when narrower) carries on that row's cells.
     /// Columns are where the parts of the rows overlap. Null with fewer than two rows or columns.
     /// </summary>
-    static (ReportTable Table, ViewRect Box, int LineCount)? TextTable(List<Line> lines, int start)
+    static (ReportTable Table, ViewRect Box, int LineCount)? TextTable(List<Line> lines, int start, double lineGap)
     {
         var first = lines[start];
         double size = first.Size;
@@ -199,13 +252,13 @@ public static partial class ReportLayout
             var line = lines[end];
             if (line.IsContents || line.Level > 0 || line.Frame != first.Frame) break;
             double gap = line.Box.Top - last.Box.Bottom;
-            if (gap < -0.3 * size || gap > 1.5 * size) break;
+            if (gap < -0.3 * size || gap > lineGap + 1.5 * size) break;
             if (line.Segments.Count > 1)
             {
                 rows.Add([line]);
                 secondColumn = Math.Min(secondColumn, Span(line.Segments[1]).Left);
             }
-            else if (gap <= 0.6 * size && (line.Box.Left >= secondColumn - RuleTolerance || line.Box.Right < secondColumn - RuleTolerance)) rows[^1].Add(line);
+            else if (gap <= lineGap + 0.6 * size && (line.Box.Left >= secondColumn - RuleTolerance || line.Box.Right < secondColumn - RuleTolerance)) rows[^1].Add(line);
             else break;
             last = line;
         }

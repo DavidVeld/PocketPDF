@@ -54,7 +54,7 @@ public static partial class ReportLayout
                 return flow;
             }
 
-            flow.Lines = lines;
+            flow.Lines = lines = TopDown(lines);
             foreach (var line in lines)
             {
                 line.Frame = (textLeft, singleRight);
@@ -121,6 +121,22 @@ public static partial class ReportLayout
             }
             return result;
         }
+    }
+
+    /// <summary>
+    /// The lines in PDFium's order, but with any line that sits wholly above lines read before it moved up before them:
+    /// PDFium follows the order the page was written in, and some writers put the footer or a heading on a bar first.
+    /// </summary>
+    static List<Line> TopDown(List<Line> lines)
+    {
+        var result = new List<Line>(lines.Count);
+        foreach (var line in lines)
+        {
+            int at = result.Count;
+            while (at > 0 && result[at - 1].Box.Top >= line.Box.Bottom - 0.5) at--;
+            result.Insert(at, line);
+        }
+        return result;
     }
 
     static (double Left, double Right) Span(List<StyledCharacter> segment) =>

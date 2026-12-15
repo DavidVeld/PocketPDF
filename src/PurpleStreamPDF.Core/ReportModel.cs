@@ -2,9 +2,10 @@ namespace PurpleStreamPDF.Core;
 
 /// <summary>
 /// A character on a report page with its font, its box in view points. PDFium's own spaces and line breaks have an
-/// empty box and no font.
+/// empty box and no font. <paramref name="Background"/> is the colour of a shape filled behind it (a highlight, a
+/// shaded cell or band), 0xRRGGBB.
 /// </summary>
-public readonly record struct StyledCharacter(char Char, ViewRect Box, double FontSize, bool Bold, bool Italic, string Font, uint Colour)
+public readonly record struct StyledCharacter(char Char, ViewRect Box, double FontSize, bool Bold, bool Italic, string Font, uint Colour, uint? Background = null)
 {
     public bool HasBox => Box.Width > 0 && Box.Height > 0;
 }
@@ -17,8 +18,11 @@ public readonly record struct ViewSegment(ViewPoint A, ViewPoint B)
     public double Length => Math.Sqrt((A.X - B.X) * (A.X - B.X) + (A.Y - B.Y) * (A.Y - B.Y));
 }
 
-/// <summary>One path drawn on a report page: table rules, chart lines and bars, boxes. Curves come as short segments.</summary>
-public sealed record ReportPath(ViewRect Box, IReadOnlyList<ViewSegment> Segments, bool Filled, bool Stroked)
+/// <summary>
+/// One path drawn on a report page: table rules, chart lines and bars, boxes, shading. Curves come as short segments.
+/// Colours are 0xRRGGBB, where PDFium could tell them.
+/// </summary>
+public sealed record ReportPath(ViewRect Box, IReadOnlyList<ViewSegment> Segments, bool Filled, bool Stroked, uint? FillColour = null, uint? StrokeColour = null)
 {
     /// <summary>Thinner than this, in points, on one side: a rule, not a shape.</summary>
     public const double ThinSize = 2.5;
@@ -40,8 +44,13 @@ public sealed record ReportPage(double Width, double Height, IReadOnlyList<Style
     public IReadOnlyList<ReportPath> PathList => Paths ?? [];
 }
 
-/// <summary>Text in one style. Colour is 0xRRGGBB. A field (PAGE, NUMPAGES) is filled in by Word; its text is what shows until then.</summary>
-public sealed record TextRun(string Text, bool Bold, bool Italic, double FontSize, string Font, uint Colour, string? Field = null);
+/// <summary>
+/// Text in one style. Colours are 0xRRGGBB; <paramref name="Shading"/> is a highlight behind the text. A field (PAGE,
+/// NUMPAGES) is filled in by Word; its text is what shows until then. <paramref name="CharacterSpacing"/> is the extra
+/// space between letters, in points.
+/// </summary>
+public sealed record TextRun(string Text, bool Bold, bool Italic, double FontSize, string Font, uint Colour, string? Field = null,
+    uint? Shading = null, double CharacterSpacing = 0);
 
 /// <summary>A paragraph, table or picture of the rebuilt report, in reading order.</summary>
 public abstract record ReportBlock;
@@ -81,20 +90,38 @@ public sealed record ReportParagraph(int HeadingLevel, IReadOnlyList<TextRun> Ru
 
     public IReadOnlyList<ReportTabStop> TabStops { get; init; } = [];
 
+    /// <summary>The colour of a band filled behind the paragraph, across the text, 0xRRGGBB.</summary>
+    public uint? Shading { get; init; }
+
     public bool Centred => Alignment == ReportAlignment.Centre;
 
     public string Text => string.Concat(Runs.Select(run => run.Text));
 }
 
-/// <summary>A table cell: its paragraphs, how many grid columns it spans, and whether it carries on the cell above (merged down).</summary>
+/// <summary>
+/// A table cell: its paragraphs, how many grid columns it spans, whether it carries on the cell above (merged down), its
+/// shading (0xRRGGBB) and whether its text sits in the middle of its height.
+/// </summary>
 public sealed record ReportCell(IReadOnlyList<ReportParagraph> Paragraphs, int ColumnSpan = 1, bool ContinuesAbove = false)
 {
+    public uint? Shading { get; init; }
+    public bool CentredDown { get; init; }
+
     public string Text => string.Join("\n", Paragraphs.Select(paragraph => paragraph.Text));
 }
 
 /// <summary>A table: rows of cells. Column widths, in points, when the table's rules give them.</summary>
 public sealed record ReportTable(IReadOnlyList<IReadOnlyList<ReportCell>> Rows, IReadOnlyList<double>? ColumnWidths = null) : ReportBlock
 {
+    /// <summary>The least height of each row, in points, when the table's rules or shading give them.</summary>
+    public IReadOnlyList<double>? RowHeights { get; init; }
+
+    /// <summary>The colour of the table's rules, 0xRRGGBB; null for black.</summary>
+    public uint? BorderColour { get; init; }
+
+    /// <summary>Whether rules run across between the rows. Without them, rows are told apart by shading alone.</summary>
+    public bool HasRowRules { get; init; } = true;
+
     public int ColumnCount => ColumnWidths?.Count ?? (Rows.Count == 0 ? 0 : Rows.Max(row => row.Sum(cell => cell.ColumnSpan)));
 
     public string CellText(int row, int cell) => Rows[row][cell].Text;
@@ -104,6 +131,12 @@ public sealed record ReportPicture(ReportImage Image) : ReportBlock;
 
 /// <summary>A page break: the page before ended short, so what follows started a new page.</summary>
 public sealed record ReportPageBreak : ReportBlock;
+
+/// <summary>How a run of pages is numbered: decimal or lowerRoman, from <paramref name="Start"/>.</summary>
+public sealed record ReportPageNumbering(string Format, int Start);
+
+/// <summary>A new section on a new page, where the page numbering starts again (after roman-numbered front pages, say).</summary>
+public sealed record ReportSectionBreak(ReportPageNumbering Numbering) : ReportBlock;
 
 /// <summary>Page margins in points, and the distance of the header and footer from the page edge.</summary>
 public readonly record struct ReportMargins(double Left, double Top, double Right, double Bottom, double Header = 36, double Footer = 36);
@@ -127,4 +160,11 @@ public sealed record ReportDocument(
 
     public IReadOnlyList<ReportParagraph> Header { get; init; } = [];
     public IReadOnlyList<ReportParagraph> Footer { get; init; } = [];
+
+    /// <summary>Pictures that repeat in the header or footer of the pages, such as a logo.</summary>
+    public IReadOnlyList<ReportImage> HeaderPictures { get; init; } = [];
+    public IReadOnlyList<ReportImage> FooterPictures { get; init; } = [];
+
+    /// <summary>The numbering of the first section's pages, when it isn't 1, 2, 3 from the first page.</summary>
+    public ReportPageNumbering? PageNumbering { get; init; }
 }
