@@ -53,13 +53,20 @@ public partial class App : Application
             StartCombine(filePath);
             return;
         }
-        var filePaths = e.Args.Select(Path.GetFullPath).ToList();
+        string[] startArgs = e.Args;
+        string? whatsNew = null;
+        if (startArgs is ["--whats-new", var notesPath, .. var rest]) // just updated: what's new since the old version (Updater)
+        {
+            whatsNew = WhatsNewWindow.TakeNotes(notesPath);
+            startArgs = rest;
+        }
+        var filePaths = startArgs.Select(Path.GetFullPath).ToList();
         if (await Updater.RunDesktopCopyInsteadAsync([.. filePaths]))
         {
             Shutdown();
             return;
         }
-        StartViewer(filePaths);
+        StartViewer(filePaths, whatsNew);
     }
 
     /// <summary>Switches every window to the dark or the light theme, title bars too.</summary>
@@ -113,7 +120,7 @@ public partial class App : Application
     /// Opening PDFs: one window, a tab per file. Explorer starts one process per selected file, and a file opened
     /// while PurpleStreamPDF is open starts one too; they hand their files to the window already open and exit.
     /// </summary>
-    void StartViewer(List<string> filePaths)
+    void StartViewer(List<string> filePaths, string? whatsNew = null)
     {
         var collector = FileCollector.StartOrHandOver("Open", filePaths);
         if (collector == null)
@@ -131,6 +138,9 @@ public partial class App : Application
         window.Closed += (_, _) => collector.Dispose();
         _ = collector.ListenAsync(filePath => window.Dispatcher.BeginInvoke(() => window.OpenHandedOverFile(filePath)));
         window.Show();
+        if (whatsNew != null)
+            window.Dispatcher.BeginInvoke(() => WhatsNewWindow.Show(window, whatsNew, "PurpleStreamPDF is up to date"),
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     /// <summary>Explorer's "Combine PDFs": collect the files from all the processes Explorer started, then show one Combine window.</summary>

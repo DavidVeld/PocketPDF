@@ -78,6 +78,8 @@
   <ItemGroup>
     <!-- The tool palette's starter symbols, next to the program: one .script per steel family (SymbolScript). -->
     <None Update="Symbols\**\*.dxf;Symbols\**\*.script" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The release notes, next to the program: after an update the new copy shows what the old one's didn't have (WhatsNew). -->
+    <None Update="WhatsNew.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -336,6 +336,18 @@ and made on the server the first time someone installs. It isn't part of a build
 central folder leaves it alone, and it is never copied to anyone's desktop. If it can't be written (no write access to
 the folder), the install goes ahead without it. Copies made by hand are only logged once they update.
 
+#### What's new
+
+The release notes are `src/PurpleStreamPDF/WhatsNew.md`, copied next to the program by every build: a `## ` heading
+per version, newest first, and a `- ` line per change. Write new lines under `## Next`, which a build shows as its own
+version number; once that build is on the server, rename `Next` to the number and start a new `Next` above it.
+
+When an update finishes, the updated copy opens with a short **What's new** window listing the lines its notes have
+that the old copy's didn't, under their versions: every version skipped is covered, and nothing already seen is shown
+again (even if it was left under `Next` past a release). An old copy from before the notes existed gets only the
+newest section. A fresh install, or an update with nothing new written, shows nothing. The window isn't modal: Got it
+or Esc closes it. **Help ▸ What's new** shows the latest three versions' notes at any time.
+
 ## Keyboard and mouse
 
 ### Shortcuts

@@ -153,6 +153,14 @@ public partial class MainWindow : Window
         _doc.Tab.ToolTip = _doc.FilePath;
     }
 
+    /// <summary>Help ▸ What's new: the latest few versions' notes, from WhatsNew.md next to the program.</summary>
+    void OnWhatsNew(object sender, RoutedEventArgs e)
+    {
+        var sections = WhatsNew.Latest(WhatsNew.Read(AppContext.BaseDirectory), Version.TryParse(AppVersion, out var version) ? version : null, 3);
+        if (sections.Count == 0) MessageBox.Show(this, "This copy has no notes on what's new.", "What's new");
+        else WhatsNewWindow.Show(this, sections, $"PurpleStreamPDF {AppVersion}");
+    }
+
     void OnAbout(object sender, RoutedEventArgs e)
     {
         var ok = new Button { Content = "OK", IsDefault = true, IsCancel = true, Padding = new Thickness(18, 4, 18, 4), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
