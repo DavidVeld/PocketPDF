@@ -90,7 +90,10 @@ public sealed record ReportParagraph(int HeadingLevel, IReadOnlyList<TextRun> Ru
 
     public IReadOnlyList<ReportTabStop> TabStops { get; init; } = [];
 
-    /// <summary>The colour of a band filled behind the paragraph, across the text, 0xRRGGBB.</summary>
+    /// <summary>The distance from one line's top to the next, in points, where it differs from the document's.</summary>
+    public double? LinePitch { get; init; }
+
+        /// <summary>The colour of a band filled behind the paragraph, across the text, 0xRRGGBB.</summary>
     public uint? Shading { get; init; }
 
     public bool Centred => Alignment == ReportAlignment.Centre;
@@ -157,6 +160,9 @@ public sealed record ReportDocument(
 
     /// <summary>Line spacing as a multiple of the font's single spacing.</summary>
     public double LineSpacing { get; init; } = 1.0;
+
+    /// <summary>The distance from one line's top to the next in the body text, in points; 0 when not known.</summary>
+    public double LinePitch { get; init; }
 
     public IReadOnlyList<ReportParagraph> Header { get; init; } = [];
     public IReadOnlyList<ReportParagraph> Footer { get; init; } = [];
