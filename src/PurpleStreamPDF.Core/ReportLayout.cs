@@ -20,6 +20,8 @@ namespace PurpleStreamPDF.Core;
 /// a row that sit in its later columns added to that row's cells.</item>
 /// <item>A cluster of paths (curves, or several shapes) with little text in it is a chart or sketch: it is drawn as a
 /// picture, labels and all (<see cref="FigureAreas"/>).</item>
+/// <item>A page whose text is short pieces scattered over it, not lined up at a margin, such as an organisation chart,
+/// is kept as it is: its text in boxes where it sits, with its lines, shapes and pictures (<see cref="ReportFreePage"/>).</item>
 /// <item>A line with dot leaders and a page number at its end is a contents entry.</item>
 /// <item>Lines and pictures that repeat at the top or bottom of most pages are the header and footer, with the page
 /// number as a field.</item>
@@ -42,9 +44,19 @@ public static partial class ReportLayout
     /// <summary>Word's single line spacing as a multiple of the font size, near enough for the common fonts.</summary>
     const double SingleSpacing = 1.17;
 
-    public static ReportDocument Build(IReadOnlyList<ReportPage> pages)
+    public static ReportDocument Build(IReadOnlyList<ReportPage> allPages)
     {
-        var prepared = pages.Select(Prepare).ToList();
+        var prepared = allPages.Select(Prepare).ToList();
+        // Freely laid out pages (charts, diagrams) are written as they are; the rest of the work sees them as blank pages.
+        var freePages = new Dictionary<int, ReportFreePage>();
+        for (int index = 0; index < allPages.Count; index++)
+            if (IsFreePage(prepared[index].Lines, allPages[index].Width))
+            {
+                freePages[index] = FreePage(allPages[index], index);
+                prepared[index] = new PreparedPage([], [], []);
+            }
+        IReadOnlyList<ReportPage> pages = freePages.Count == 0 ? allPages
+            : [.. allPages.Select((page, index) => freePages.ContainsKey(index) ? page with { Characters = [], Images = [], Paths = null } : page)];
         var linesByPage = prepared.Select(page => page.Lines).ToList();
         var (removed, removedPictures) = RemoveHeadersAndFooters(pages, prepared);
         var labels = PageLabels(removed, pages.Count);
@@ -63,7 +75,8 @@ public static partial class ReportLayout
         }
 
         var margins = Margins(linesByPage, prepared.Select(page => page.Tables.Select(table => table.Box).Concat(page.Images.Select(image => image.Box)).ToList()).ToList(), pages);
-        var (width, height) = pages.Count > 0 ? (pages[0].Width, pages[0].Height) : (595.0, 842.0);
+        var firstFlowed = pages.Where((page, index) => !freePages.ContainsKey(index)).DefaultIfEmpty(pages.FirstOrDefault()).First();
+        var (width, height) = firstFlowed != null ? (firstFlowed.Width, firstFlowed.Height) : (595.0, 842.0);
         double textWidth = width - margins.Left - margins.Right;
 
         var flows = linesByPage.Select(Flow.Of).ToList();
@@ -71,6 +84,11 @@ public static partial class ReportLayout
         var items = new List<Item>();
         for (int pageIndex = 0; pageIndex < pages.Count; pageIndex++)
         {
+            if (freePages.TryGetValue(pageIndex, out var freePage))
+            {
+                items.Add(new FreePageItem(freePage, pageIndex));
+                continue;
+            }
             var flow = flows[pageIndex];
             var pageItems = PageItems(flow.Lines, lineGap);
             int index = pageIndex;
@@ -116,6 +134,7 @@ public static partial class ReportLayout
                 Paragraph paragraph => ToParagraph(paragraph, textWidth, spaceBefore, pitch),
                 TableItem table => table.Table,
                 PictureItem picture => new ReportPicture(picture.Image),
+                FreePageItem free => free.Page,
                 _ => throw new InvalidOperationException(),
             };
             if (block is ReportParagraph { Runs.Count: 0 }) continue;

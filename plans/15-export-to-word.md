@@ -111,6 +111,22 @@ Found on a styled specification exported from a word processor, and on a letter:
    its indent.
 5. **Right margin from the text**: the right margin is where the text lines end, not where a figure's labels reach.
 
+### Step 6: chart and diagram pages (built, app check pending)
+
+1. **Telling them apart**: a page with six or more pieces of text, few of them long (no more than 15% over 40% of the
+   text width) and few lined up at a common left edge (the two commonest edges hold under 40% of the pieces), is laid
+   out freely, like an organisation chart. Running text, letters, lists and tables line up and stay in the flow.
+2. **Text boxes**: on such a page, pieces of text that sit under each other and line up at the left, the right or the
+   middle go in one text box with no border or padding, a paragraph per line at the page's line pitch (exact), aligned
+   as they were. Each box sits where its text was, from the page's top left, with room to the side the text grows
+   into so Word's font never wraps it.
+3. **Lines, shapes and pictures**: the page's paths become shapes behind the text, in their colours and line widths
+   (one shape per path; on a page of more than 200, one per style). Pictures are placed where they were.
+4. **A section of its own**: the page is a section with its own page size and orientation (an A3 chart in an A4
+   letter stays A3), no margins, and an empty header and footer where the document has them. Page numbering carries on.
+5. **Reading the PDF**: pictures inside forms are read, placed by the forms' matrices (a logo in a stamped title block),
+   and text filled and outlined (a regular font made to look bold) reads as bold.
+
 ### Later, if needed
 
 - Two-column pages written as a two-column Word section (they are read in the right order, but come out as one column).

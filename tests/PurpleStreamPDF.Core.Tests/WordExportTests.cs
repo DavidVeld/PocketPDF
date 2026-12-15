@@ -257,7 +257,7 @@ public class WordExportTests
     [Fact]
     public void The_Word_files_are_valid_to_the_schema()
     {
-        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf(), LetterWithAddressBlocksPdf() })
+        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf(), LetterWithAddressBlocksPdf(), OrganisationChartPdf() })
         {
             using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(WordExport.Read(new PdfRenderer(pdf)))), false);
             var errors = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(word).Select(error => $"{error.Path?.XPath}: {error.Description}").ToList();
@@ -664,5 +664,147 @@ public class WordExportTests
         using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
         var logo = word.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().First(paragraph => paragraph.Descendants<Drawing>().Any());
         Assert.Equal(JustificationValues.Right, logo.ParagraphProperties!.Justification!.Val!.Value);
+    }
+
+    /// <summary>
+    /// A letter page and then an organisation chart. Page 1, A4: a paragraph of running text. Page 2, A3 across, in
+    /// Courier so centred text is easy to place: a title; three blocks of centred lines (a name, filled and outlined to
+    /// look bold, over a role or two) joined by four lines; a caption at the bottom left; and a logo picture drawn from
+    /// inside a form, at 1000, 40 from the bottom left, 120 by 30.
+    /// </summary>
+    static byte[] OrganisationChartPdf()
+    {
+        using var document = new PdfDocument();
+        var fonts = new PdfDictionary(document);
+        foreach (var (key, baseFont) in new[] { ("/F1", "/Helvetica"), ("/F2", "/Courier") })
+        {
+            var font = new PdfDictionary(document);
+            font.Elements["/Type"] = new PdfName("/Font");
+            font.Elements["/Subtype"] = new PdfName("/Type1");
+            font.Elements["/BaseFont"] = new PdfName(baseFont);
+            document.Internals.AddObject(font);
+            fonts.Elements[key] = font.Reference!;
+        }
+        var logo = new PdfDictionary(document);
+        logo.Elements["/Type"] = new PdfName("/XObject");
+        logo.Elements["/Subtype"] = new PdfName("/Image");
+        logo.Elements["/Width"] = new PdfInteger(2);
+        logo.Elements["/Height"] = new PdfInteger(1);
+        logo.Elements["/ColorSpace"] = new PdfName("/DeviceRGB");
+        logo.Elements["/BitsPerComponent"] = new PdfInteger(8);
+        logo.CreateStream([240, 90, 34, 240, 90, 34]);
+        document.Internals.AddObject(logo);
+        var form = new PdfDictionary(document);
+        form.Elements["/Type"] = new PdfName("/XObject");
+        form.Elements["/Subtype"] = new PdfName("/Form");
+        form.Elements["/BBox"] = TestPdf.Box(0, 0, 120, 30);
+        var formImages = new PdfDictionary(document);
+        formImages.Elements["/Im1"] = logo.Reference!;
+        var formResources = new PdfDictionary(document);
+        formResources.Elements["/XObject"] = formImages;
+        form.Elements["/Resources"] = formResources;
+        form.CreateStream(System.Text.Encoding.ASCII.GetBytes("q 120 0 0 30 0 0 cm /Im1 Do Q"));
+        document.Internals.AddObject(form);
+
+        string letter = "";
+        string[] lines =
+        [
+            "Thank you for your letter about the new team for the project. We are pleased to set out",
+            "below the people who will work on it, with their roles, and how they report to each other",
+            "through the design stages. The chart on the next page shows the same in one view, so that",
+            "it can be shared with the rest of the design team and kept with the project records.",
+            "Please let us know if you would like anyone else to be named or if a role should change.",
+            "We will send an updated chart whenever the team changes during the course of the work.",
+        ];
+        for (int i = 0; i < lines.Length; i++) letter += FormattableString.Invariant($"BT /F1 10 Tf 72 {760 - 13 * i} Td ({lines[i]}) Tj ET\n");
+
+        // Courier is 0.6 em a letter: a line centred on x starts half its width to the left.
+        static string Centred(double x, double y, string text, bool bold = false) =>
+            FormattableString.Invariant($"BT /F2 12 Tf {(bold ? "2 Tr 0.3 w " : "0 Tr ")}{x - 0.6 * 12 * text.Length / 2} {y} Td ({text}) Tj ET\n");
+        string chart = Centred(595, 800, "Team chart", bold: true)
+            + Centred(595, 720, "Sam Lee", bold: true) + Centred(595, 706, "Director") + Centred(595, 692, "Project Lead")
+            + Centred(300, 500, "Ann Cole", bold: true) + Centred(300, 486, "Senior Engineer")
+            + Centred(890, 500, "Raj Patel", bold: true) + Centred(890, 486, "Graduate Engineer")
+            + Centred(300, 380, "Tom Reed", bold: true) + Centred(300, 366, "Site Technician")
+            + "BT /F2 14 Tf 40 60 Td (Sketch 1 - Team) Tj ET\n"
+            + "0.75 w 595 680 m 595 600 l S 300 600 m 890 600 l S 300 600 m 300 520 l S 890 600 m 890 520 l S\n"
+            + "q 1 0 0 1 1000 40 cm /Fm1 Do Q\n";
+
+        foreach (var (content, width, height) in new[] { (letter, 595.0, 842.0), (chart, 1190.0, 842.0) })
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, width, height);
+            page.Resources.Elements["/Font"] = fonts;
+            var xObjects = new PdfDictionary(document);
+            xObjects.Elements["/Fm1"] = form.Reference!;
+            page.Resources.Elements["/XObject"] = xObjects;
+            page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+        }
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void A_chart_page_keeps_its_text_where_it_sits_in_boxes_with_its_lines_and_pictures()
+    {
+        var report = WordExport.Read(new PdfRenderer(OrganisationChartPdf()));
+        // The letter page flows as text, at its own size.
+        Assert.Equal((595, 842), (report.PageWidth, report.PageHeight));
+        Assert.StartsWith("Thank you for your letter", TextOf(report.Blocks.OfType<ReportParagraph>().First()).Trim());
+        Assert.DoesNotContain(report.Blocks.OfType<ReportParagraph>(), paragraph => paragraph.Text.Contains("Director"));
+
+        var chart = Assert.Single(report.Blocks.OfType<ReportFreePage>());
+        Assert.Equal((1190, 842), (chart.Width, chart.Height));
+        Assert.Equal(6, chart.TextBoxes.Count);
+        var lead = Assert.Single(chart.TextBoxes, box => TextOf(box.Paragraphs[0]) == "Sam Lee");
+        Assert.Equal(["Sam Lee", "Director", "Project Lead"], lead.Paragraphs.Select(TextOf));
+        Assert.All(lead.Paragraphs, paragraph => Assert.Equal(ReportAlignment.Centre, paragraph.Alignment));
+        Assert.Equal(14, lead.LinePitch, 0.5);
+        Assert.Equal(595, (lead.Box.Left + lead.Box.Right) / 2, 1);
+        // The name, filled and outlined, reads bold; the role doesn't.
+        Assert.True(lead.Paragraphs[0].Runs[0].Bold);
+        Assert.False(lead.Paragraphs[1].Runs[0].Bold);
+        Assert.Contains(chart.TextBoxes, box => box.Paragraphs.Select(TextOf).SequenceEqual(["Raj Patel", "Graduate Engineer"]));
+
+        Assert.Equal(4, chart.Shapes.Count);
+        Assert.All(chart.Shapes, shape => Assert.Equal(0.75, shape.StrokeWidth, 2));
+        var picture = Assert.Single(chart.Pictures);
+        Assert.Equal((1000, 772, 1120, 802), (Math.Round(picture.Box.Left), Math.Round(picture.Box.Top), Math.Round(picture.Box.Right), Math.Round(picture.Box.Bottom)));
+    }
+
+    [Fact]
+    public void A_chart_page_is_a_section_of_its_own_size_holding_text_boxes_shapes_and_pictures()
+    {
+        var report = WordExport.Read(new PdfRenderer(OrganisationChartPdf()));
+        var chart = report.Blocks.OfType<ReportFreePage>().Single();
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+
+        // Two pages, two sections: the letter on A4, then the chart on A3 across, with no empty page after it.
+        var sections = body.Descendants<SectionProperties>().ToList();
+        Assert.Equal(2, sections.Count);
+        Assert.Same(body.LastChild, sections[1]);
+        var size = sections[1].GetFirstChild<PageSize>()!;
+        Assert.Equal((23800u, 16840u, PageOrientationValues.Landscape), (size.Width!.Value, size.Height!.Value, size.Orient!.Value));
+        Assert.Equal(11900u, sections[0].GetFirstChild<PageSize>()!.Width!.Value);
+
+        var anchors = body.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>().ToList();
+        Assert.Equal(chart.TextBoxes.Count + chart.Shapes.Count + chart.Pictures.Count, anchors.Count);
+        Assert.Equal(chart.Shapes.Count, anchors.Count(anchor => anchor.BehindDoc!.Value));
+        Assert.Equal(chart.TextBoxes.Count, body.Descendants<DocumentFormat.OpenXml.Office2010.Word.DrawingShape.TextBoxInfo2>().Count());
+        // Each sits where it was on the page, from the page's top left.
+        var lead = chart.TextBoxes.Single(box => TextOf(box.Paragraphs[0]) == "Sam Lee");
+        var leadAnchor = anchors.Single(anchor => anchor.Descendants<W.Text>().Any(text => text.Text == "Sam Lee"));
+        Assert.Equal(((long)Math.Round(lead.Box.Left * 12700)).ToString(), leadAnchor.HorizontalPosition!.PositionOffset!.Text);
+        Assert.Equal(((long)Math.Round(lead.Box.Top * 12700)).ToString(), leadAnchor.VerticalPosition!.PositionOffset!.Text);
+        Assert.Equal(DocumentFormat.OpenXml.Drawing.Wordprocessing.HorizontalRelativePositionValues.Page, leadAnchor.HorizontalPosition.RelativeFrom!.Value);
+    }
+
+    [Fact]
+    public void Running_text_letters_and_tables_are_not_taken_for_charts()
+    {
+        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf(), LetterWithAddressBlocksPdf(), ScaledTextLetterPdf() })
+            Assert.Empty(WordExport.Read(new PdfRenderer(pdf)).Blocks.OfType<ReportFreePage>());
     }
 }
