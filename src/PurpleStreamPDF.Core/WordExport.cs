@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
+using WPS = DocumentFormat.OpenXml.Office2010.Word.DrawingShape;
 
 namespace PurpleStreamPDF.Core;
 
@@ -154,10 +155,38 @@ public static class WordExport
             }
 
             var body = new Body();
-            bool newPage = false;
+            bool newPage = false, afterFreePage = false;
             var pageNumbering = report.PageNumbering;
-            foreach (var block in report.Blocks)
+            SectionProperties? lastSection = null;
+            for (int index = 0; index < report.Blocks.Count; index++)
             {
+                var block = report.Blocks[index];
+                if (block is ReportFreePage freePage)
+                {
+                    // A page of its own size in a section of its own: the section before it ends in a paragraph of its own.
+                    bool sectionEnded = !body.HasChildren || afterFreePage || body.LastChild is Paragraph { ParagraphProperties.SectionProperties: not null };
+                    if (!sectionEnded)
+                    {
+                        body.Append(new Paragraph(new ParagraphProperties(TinySpacing(), new ParagraphMarkRunProperties(new FontSize { Val = "2" }), Section(pageNumbering))));
+                        pageNumbering = null; // later sections carry on the numbering
+                    }
+                    var section = FreeSection(freePage, pageNumbering);
+                    pageNumbering = null;
+                    var paragraph = FreePage(freePage);
+                    // The last section's setup goes at the end of the body, not in a paragraph, or Word adds an empty page.
+                    if (index == report.Blocks.Count - 1) lastSection = section;
+                    else paragraph.ParagraphProperties!.Append(section);
+                    body.Append(paragraph);
+                    (newPage, afterFreePage) = (false, true);
+                    continue;
+                }
+                if (afterFreePage && block is ReportPageBreak or ReportSectionBreak)
+                {
+                    // The section after a free page starts on a new page anyway.
+                    if (block is ReportSectionBreak restart) pageNumbering = restart.Numbering;
+                    continue;
+                }
+                afterFreePage = false;
                 if (block is ReportPageBreak)
                 {
                     newPage = true;
@@ -191,7 +220,7 @@ public static class WordExport
                     _ => throw new NotSupportedException(block.GetType().Name),
                 });
             }
-            body.Append(Section(pageNumbering));
+            body.Append(lastSection ?? Section(pageNumbering));
             _main.Document = new Document(body);
             if (_abstractNumbers.Count > 0)
             {
@@ -479,29 +508,17 @@ public static class WordExport
         /// </summary>
         Paragraph Picture(ReportImage image, OpenXmlPart owner, bool furniture = false)
         {
-            var imagePart = owner.AddNewPart<ImagePart>("image/png", null);
-            using (var png = new MemoryStream(image.Png)) imagePart.FeedData(png);
-            string relationshipId = owner.GetIdOfPart(imagePart);
-
             double textWidth = report.TextWidth, width = image.Box.Width, height = image.Box.Height;
             if (width > textWidth && textWidth > 0) (width, height) = (textWidth, height * textWidth / width);
             long cx = (long)(width * EmusPerPoint), cy = (long)(height * EmusPerPoint);
             int id = _pictureId++;
-            string name = $"Picture {id}";
 
             var inline = new DW.Inline(
                 new DW.Extent { Cx = cx, Cy = cy },
                 new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 },
-                new DW.DocProperties { Id = (uint)id, Name = name },
+                new DW.DocProperties { Id = (uint)id, Name = $"Picture {id}" },
                 new DW.NonVisualGraphicFrameDrawingProperties(new A.GraphicFrameLocks { NoChangeAspect = true }),
-                new A.Graphic(new A.GraphicData(
-                    new PIC.Picture(
-                        new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = 0, Name = $"{name}.png" }, new PIC.NonVisualPictureDrawingProperties()),
-                        new PIC.BlipFill(new A.Blip { Embed = relationshipId }, new A.Stretch(new A.FillRectangle())),
-                        new PIC.ShapeProperties(
-                            new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }),
-                            new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
-                { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
+                PictureGraphic(image, owner, cx, cy, id))
             { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0 };
             var paragraph = new Paragraph(new Run(new Drawing(inline)));
             // Where it sat across the page: centred, against the right margin, or in from the left by as much as it was.
@@ -514,6 +531,187 @@ public static class WordExport
             else if (!furniture && offset > 6 && offset + width <= textWidth)
                 paragraph.PrependChild(new ParagraphProperties(new Indentation { Left = Twips(offset) }));
             return paragraph;
+        }
+
+        /// <summary>The picture itself, <paramref name="cx"/> by <paramref name="cy"/> EMUs, its PNG added to <paramref name="owner"/>.</summary>
+        static A.Graphic PictureGraphic(ReportImage image, OpenXmlPart owner, long cx, long cy, int id)
+        {
+            var imagePart = owner.AddNewPart<ImagePart>("image/png", null);
+            using (var png = new MemoryStream(image.Png)) imagePart.FeedData(png);
+            string relationshipId = owner.GetIdOfPart(imagePart);
+            return new A.Graphic(new A.GraphicData(
+                new PIC.Picture(
+                    new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = 0, Name = $"Picture {id}.png" }, new PIC.NonVisualPictureDrawingProperties()),
+                    new PIC.BlipFill(new A.Blip { Embed = relationshipId }, new A.Stretch(new A.FillRectangle())),
+                    new PIC.ShapeProperties(
+                        new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }),
+                        new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
+            { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" });
+        }
+
+        // ---- Free pages -----------------------------------------------------------------------------------------
+
+        string? _blankHeaderId, _blankFooterId;
+
+        /// <summary>
+        /// The setup of a free page's section: its own page size, no margins, and an empty header and footer where the
+        /// rest of the document has them, so they don't print over the page.
+        /// </summary>
+        SectionProperties FreeSection(ReportFreePage page, ReportPageNumbering? numbering)
+        {
+            var section = new SectionProperties();
+            if (_headerId != null)
+            {
+                if (_blankHeaderId == null)
+                {
+                    var part = _main.AddNewPart<HeaderPart>();
+                    part.Header = new Header(new Paragraph());
+                    _blankHeaderId = _main.GetIdOfPart(part);
+                }
+                section.Append(new HeaderReference { Type = HeaderFooterValues.Default, Id = _blankHeaderId });
+            }
+            if (_footerId != null)
+            {
+                if (_blankFooterId == null)
+                {
+                    var part = _main.AddNewPart<FooterPart>();
+                    part.Footer = new Footer(new Paragraph());
+                    _blankFooterId = _main.GetIdOfPart(part);
+                }
+                section.Append(new FooterReference { Type = HeaderFooterValues.Default, Id = _blankFooterId });
+            }
+            section.Append(
+                new PageSize
+                {
+                    Width = (uint)Math.Round(page.Width * TwipsPerPoint),
+                    Height = (uint)Math.Round(page.Height * TwipsPerPoint),
+                    Orient = page.Width > page.Height ? PageOrientationValues.Landscape : PageOrientationValues.Portrait,
+                },
+                new PageMargin { Left = 0, Right = 0, Top = 0, Bottom = 0, Header = 0, Footer = 0, Gutter = 0 });
+            if (numbering != null) section.Append(PageNumbers(numbering));
+            return section;
+        }
+
+        /// <summary>
+        /// A free page as one small paragraph holding everything on the page, each placed from the page's top left: its
+        /// lines and shapes behind the text, then its pictures, then a text box for each block of text.
+        /// </summary>
+        Paragraph FreePage(ReportFreePage page)
+        {
+            var paragraph = new Paragraph(new ParagraphProperties(TinySpacing(), new ParagraphMarkRunProperties(new FontSize { Val = "2" })));
+            uint layer = 1;
+            foreach (var shape in Shapes(page.Shapes))
+                paragraph.Append(new Run(new Drawing(Anchored(shape.Box, layer++, behind: true, $"Shape {_pictureId}", ShapeGraphic(shape)))));
+            foreach (var image in page.Pictures)
+            {
+                int id = _pictureId;
+                long cx = Emus(image.Box.Width), cy = Emus(image.Box.Height);
+                paragraph.Append(new Run(new Drawing(Anchored(image.Box, layer++, behind: false, $"Picture {id}", PictureGraphic(image, _main, cx, cy, id)))));
+            }
+            foreach (var box in page.TextBoxes)
+                paragraph.Append(new Run(new Drawing(Anchored(box.Box, layer++, behind: false, $"Text Box {_pictureId}", TextBoxGraphic(box)))));
+            return paragraph;
+        }
+
+        static long Emus(double points) => Math.Max(1, (long)Math.Round(points * EmusPerPoint));
+
+        /// <summary>A drawing placed at <paramref name="box"/> from the page's top left, in front of the text or behind it.</summary>
+        DW.Anchor Anchored(ViewRect box, uint layer, bool behind, string name, A.Graphic graphic) =>
+            new(
+                new DW.SimplePosition { X = 0, Y = 0 },
+                new DW.HorizontalPosition(new DW.PositionOffset(Emus(box.Left).ToString())) { RelativeFrom = DW.HorizontalRelativePositionValues.Page },
+                new DW.VerticalPosition(new DW.PositionOffset(Emus(box.Top).ToString())) { RelativeFrom = DW.VerticalRelativePositionValues.Page },
+                new DW.Extent { Cx = Emus(box.Width), Cy = Emus(box.Height) },
+                new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 },
+                new DW.WrapNone(),
+                new DW.DocProperties { Id = (uint)_pictureId++, Name = name },
+                new DW.NonVisualGraphicFrameDrawingProperties(),
+                graphic)
+            {
+                DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0, SimplePos = false,
+                RelativeHeight = layer, BehindDoc = behind, Locked = false, LayoutInCell = true, AllowOverlap = true,
+            };
+
+        const string ShapeUri = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+
+        /// <summary>A text box with no border, fill or padding, a paragraph for each line at the line pitch of the page.</summary>
+        A.Graphic TextBoxGraphic(ReportTextBox box)
+        {
+            var content = new TextBoxContent();
+            foreach (var line in box.Paragraphs)
+            {
+                var paragraph = Paragraph(line, inCell: true);
+                var properties = paragraph.ParagraphProperties ?? paragraph.PrependChild(new ParagraphProperties());
+                properties.SpacingBetweenLines = new SpacingBetweenLines { Before = "0", After = "0", Line = Twips(box.LinePitch), LineRule = LineSpacingRuleValues.Exact };
+                content.Append(paragraph);
+            }
+            return new A.Graphic(new A.GraphicData(
+                new WPS.WordprocessingShape(
+                    new WPS.NonVisualDrawingShapeProperties { TextBox = true },
+                    new WPS.ShapeProperties(
+                        new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = Emus(box.Box.Width), Cy = Emus(box.Box.Height) }),
+                        new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle },
+                        new A.NoFill(),
+                        new A.Outline(new A.NoFill())),
+                    new WPS.TextBoxInfo2(content),
+                    new WPS.TextBodyProperties(new A.NoAutoFit())
+                    {
+                        LeftInset = 0, TopInset = 0, RightInset = 0, BottomInset = 0, Wrap = A.TextWrappingValues.Square,
+                        Anchor = A.TextAnchoringTypeValues.Top, UpRight = true,
+                    }))
+            { Uri = ShapeUri });
+        }
+
+        /// <summary>The page's paths as shapes: one each, or, on a busy page, one for all the paths drawn alike.</summary>
+        static IEnumerable<ReportPath> Shapes(IReadOnlyList<ReportPath> paths)
+        {
+            const int MostShapes = 200;
+            if (paths.Count <= MostShapes) return paths;
+            return paths.GroupBy(path => (path.Filled, path.Stroked, path.FillColour, path.StrokeColour, Width: Math.Round(path.StrokeWidth, 1)))
+                .Select(group => group.First() with
+                {
+                    Box = ViewRect.Around(group.SelectMany(path => path.Box.Corners())),
+                    Segments = [.. group.SelectMany(path => path.Segments)],
+                });
+        }
+
+        /// <summary>A path drawn as a shape: its pieces as lines, filled where the path was, in its colours and line width.</summary>
+        static A.Graphic ShapeGraphic(ReportPath path)
+        {
+            long width = Emus(path.Box.Width), height = Emus(path.Box.Height);
+            var drawn = new A.Path { Width = width, Height = height, Fill = path.Filled ? A.PathFillModeValues.Norm : A.PathFillModeValues.None, Stroke = path.Stroked };
+            A.Point At(ViewPoint point) => new()
+            {
+                X = Math.Clamp((long)Math.Round((point.X - path.Box.Left) * EmusPerPoint), 0, width).ToString(),
+                Y = Math.Clamp((long)Math.Round((point.Y - path.Box.Top) * EmusPerPoint), 0, height).ToString(),
+            };
+            ViewPoint? end = null;
+            foreach (var segment in path.Segments)
+            {
+                bool joined = end is { } last && Math.Abs(last.X - segment.A.X) < 0.01 && Math.Abs(last.Y - segment.A.Y) < 0.01;
+                if (!joined) drawn.Append(new A.MoveTo(At(segment.A)));
+                drawn.Append(new A.LineTo(At(segment.B)));
+                end = segment.B;
+            }
+            var properties = new WPS.ShapeProperties(
+                new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = width, Cy = height }),
+                new A.CustomGeometry(
+                    new A.AdjustValueList(), new A.ShapeGuideList(), new A.AdjustHandleList(), new A.ConnectionSiteList(),
+                    new A.Rectangle { Left = "l", Top = "t", Right = "r", Bottom = "b" },
+                    new A.PathList(drawn)));
+            properties.Append(path.Filled
+                ? new A.SolidFill(new A.RgbColorModelHex { Val = (path.FillColour ?? 0).ToString("X6") })
+                : new A.NoFill());
+            properties.Append(path.Stroked
+                ? new A.Outline(new A.SolidFill(new A.RgbColorModelHex { Val = (path.StrokeColour ?? 0).ToString("X6") }))
+                { Width = (int)Math.Max(1, Math.Round(Math.Max(path.StrokeWidth, 0.25) * EmusPerPoint)) }
+                : new A.Outline(new A.NoFill()));
+            return new A.Graphic(new A.GraphicData(
+                new WPS.WordprocessingShape(
+                    new WPS.NonVisualDrawingShapeProperties(),
+                    properties,
+                    new WPS.TextBodyProperties()))
+            { Uri = ShapeUri });
         }
 
         // ---- Page setup -----------------------------------------------------------------------------------------
@@ -538,14 +736,15 @@ public static class WordExport
                     Top = (int)(margins.Top * TwipsPerPoint), Bottom = (int)(margins.Bottom * TwipsPerPoint),
                     Header = (uint)(margins.Header * TwipsPerPoint), Footer = (uint)(margins.Footer * TwipsPerPoint), Gutter = 0,
                 });
-            if (numbering != null)
-                section.Append(new PageNumberType
-                {
-                    Format = numbering.Format == "lowerRoman" ? NumberFormatValues.LowerRoman : NumberFormatValues.Decimal,
-                    Start = numbering.Start,
-                });
+            if (numbering != null) section.Append(PageNumbers(numbering));
             return section;
         }
+
+        static PageNumberType PageNumbers(ReportPageNumbering numbering) => new()
+        {
+            Format = numbering.Format == "lowerRoman" ? NumberFormatValues.LowerRoman : NumberFormatValues.Decimal,
+            Start = numbering.Start,
+        };
     }
 
     static bool IsNearlyBlack(uint colour) => ((colour >> 16) & 0xFF) < 40 && ((colour >> 8) & 0xFF) < 40 && (colour & 0xFF) < 40;

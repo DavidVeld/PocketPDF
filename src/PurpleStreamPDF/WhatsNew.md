@@ -8,6 +8,7 @@
 ## Next
 - What's new: after an update, PurpleStreamPDF lists what changed since the version you had. Help ▸ What's new shows it again.
 - File ▸ Export ▸ Word document: turns a report PDF into an editable Word file, with its headings, lists, tables, columns, pictures, charts, header and footer.
+- Export to Word keeps chart and diagram pages, such as an organisation chart, as they are: the text sits in text boxes where it was, with the lines and pictures, on a page of the same size.
 - Export to Word lays letters out as in the PDF: addresses side by side stay side by side, a logo stays on the right, signature lines stay on their own lines, and a figure keeps its whole caption on its page.
 - Export to Word keeps the pages of the PDF: each page starts a new page in Word, with the same line spacing and margins, so the page count matches.
 - Export to Word keeps more of a styled document: shaded tables and headings, highlights, letter spacing, open line spacing, a logo in the header and roman page numbers on the front pages. Letters made on a Mac no longer come out one line per paragraph.

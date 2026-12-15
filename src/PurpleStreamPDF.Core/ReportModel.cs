@@ -20,9 +20,9 @@ public readonly record struct ViewSegment(ViewPoint A, ViewPoint B)
 
 /// <summary>
 /// One path drawn on a report page: table rules, chart lines and bars, boxes, shading. Curves come as short segments.
-/// Colours are 0xRRGGBB, where PDFium could tell them.
+/// Colours are 0xRRGGBB, where PDFium could tell them. <paramref name="StrokeWidth"/> is in points, as drawn on the page.
 /// </summary>
-public sealed record ReportPath(ViewRect Box, IReadOnlyList<ViewSegment> Segments, bool Filled, bool Stroked, uint? FillColour = null, uint? StrokeColour = null)
+public sealed record ReportPath(ViewRect Box, IReadOnlyList<ViewSegment> Segments, bool Filled, bool Stroked, uint? FillColour = null, uint? StrokeColour = null, double StrokeWidth = 1)
 {
     /// <summary>Thinner than this, in points, on one side: a rule, not a shape.</summary>
     public const double ThinSize = 2.5;
@@ -134,6 +134,19 @@ public sealed record ReportTable(IReadOnlyList<IReadOnlyList<ReportCell>> Rows, 
 }
 
 public sealed record ReportPicture(ReportImage Image) : ReportBlock;
+
+/// <summary>
+/// Text placed at a spot on a page, as a text box: <paramref name="Box"/> is where the box sits, in points from the
+/// page's top left. Each paragraph is a line, <paramref name="LinePitch"/> points high.
+/// </summary>
+public sealed record ReportTextBox(ViewRect Box, IReadOnlyList<ReportParagraph> Paragraphs, double LinePitch);
+
+/// <summary>
+/// A page laid out freely, such as an organisation chart or a diagram: its text in boxes where it sits on the page, its
+/// lines and shapes, and its pictures, all placed on a page of its own size rather than in the flow of the text.
+/// </summary>
+public sealed record ReportFreePage(double Width, double Height, IReadOnlyList<ReportTextBox> TextBoxes,
+    IReadOnlyList<ReportImage> Pictures, IReadOnlyList<ReportPath> Shapes) : ReportBlock;
 
 /// <summary>A page break: the page before ended short, so what follows started a new page.</summary>
 public sealed record ReportPageBreak : ReportBlock;

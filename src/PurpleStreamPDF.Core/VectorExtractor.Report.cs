@@ -50,6 +50,9 @@ public static partial class VectorExtractor
         }
     });
 
+    /// <summary>PDFium's text render mode for text filled and stroked.</summary>
+    const int FillStrokeMode = 2;
+
     static List<StyledCharacter> ReadStyledCharacters(IntPtr page, Func<double, double, double, double, ViewRect> toView)
     {
         var characters = new List<StyledCharacter>();
@@ -78,7 +81,8 @@ public static partial class VectorExtractor
                 string rawName = length > 1 ? Encoding.UTF8.GetString(nameBuffer, 0, Math.Min(length, nameBuffer.Length) - 1) : "";
                 if (!fontNames.TryGetValue(rawName, out var fontName)) fontNames[rawName] = fontName = WordExport.FontFamily(rawName);
                 int weight = Native.FPDFText_GetFontWeight(textPage, i);
-                bool bold = weight >= 600 || (flags & ForceBoldFlag) != 0 || WordExport.NameSaysBold(rawName);
+                // Text both filled and outlined is a regular font made bold on the page.
+                bool bold = weight >= 600 || (flags & ForceBoldFlag) != 0 || WordExport.NameSaysBold(rawName) || Native.FPDFText_GetTextRenderMode(textPage, i) == FillStrokeMode;
                 bool italic = (flags & ItalicFlag) != 0 || rawName.Contains("Italic", StringComparison.OrdinalIgnoreCase)
                     || rawName.Contains("Oblique", StringComparison.OrdinalIgnoreCase);
                 uint colour = Native.FPDFText_GetFillColor(textPage, i, out uint r, out uint g, out uint b, out _) ? (r << 16) | (g << 8) | b : 0;
@@ -109,19 +113,28 @@ public static partial class VectorExtractor
     static List<ReportImage> ReadPictures(IntPtr document, IntPtr page, Func<double, double, double, double, ViewRect> toView)
     {
         var pictures = new List<ReportImage>();
-        for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++)
+        // Pictures inside forms too (a logo in a stamped title block, say), placed by the forms' matrices.
+        void Visit(IntPtr pageObject, Matrix outer)
         {
-            var pageObject = Native.FPDFPage_GetObject(page, i);
-            if (Native.FPDFPageObj_GetType(pageObject) != ImageObjectType) continue;
-            if (!Native.FPDFPageObj_GetBounds(pageObject, out float left, out float bottom, out float right, out float top)) continue;
-            var box = toView(left, bottom, right, top);
-            if (box.Width < MinPictureSize || box.Height < MinPictureSize) continue;
-            if (Native.FPDFImageObj_GetImageMetadata(pageObject, page, out var metadata) && metadata.Colorspace == 0) continue; // a mask
-            if ((long)metadata.Width * metadata.Height > MaxPicturePixels) continue;
+            int type = Native.FPDFPageObj_GetType(pageObject);
+            if (type == FormObject)
+            {
+                var matrix = Native.FPDFPageObj_GetMatrix(pageObject, out var own) ? own.Then(outer) : outer;
+                for (int i = 0, count = Native.FPDFFormObj_CountObjects(pageObject); i < count; i++)
+                    Visit(Native.FPDFFormObj_GetObject(pageObject, (uint)i), matrix);
+                return;
+            }
+            if (type != ImageObjectType) return;
+            if (!Native.FPDFPageObj_GetBounds(pageObject, out float left, out float bottom, out float right, out float top)) return;
+            var corners = new[] { outer.Apply(left, bottom), outer.Apply(right, top), outer.Apply(left, top), outer.Apply(right, bottom) };
+            var box = toView(corners.Min(p => p.X), corners.Min(p => p.Y), corners.Max(p => p.X), corners.Max(p => p.Y));
+            if (box.Width < MinPictureSize || box.Height < MinPictureSize) return;
+            if (Native.FPDFImageObj_GetImageMetadata(pageObject, page, out var metadata) && metadata.Colorspace == 0) return; // a mask
+            if ((long)metadata.Width * metadata.Height > MaxPicturePixels) return;
 
             // Rendered, so the picture comes out as it shows: decoded, masked, turned and flipped as on the page.
             var bitmap = Native.FPDFImageObj_GetRenderedBitmap(document, page, pageObject);
-            if (bitmap == IntPtr.Zero) continue;
+            if (bitmap == IntPtr.Zero) return;
             try
             {
                 if (ToRgba(bitmap) is { } rgba) pictures.Add(new ReportImage(box, PngEncoder.Encode(rgba.Pixels, rgba.Width, rgba.Height), rgba.Width, rgba.Height));
@@ -131,6 +144,7 @@ public static partial class VectorExtractor
                 Native.FPDFBitmap_Destroy(bitmap);
             }
         }
+        for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++) Visit(Native.FPDFPage_GetObject(page, i), Matrix.Identity);
         return pictures;
     }
 
@@ -172,7 +186,14 @@ public static partial class VectorExtractor
             if (segments.Count == 0) return;
             var view = segments.Select(segment => new ViewSegment(toView(segment.A.X, segment.A.Y), toView(segment.B.X, segment.B.Y))).ToList();
             var box = ViewRect.Around(view.SelectMany(segment => new[] { segment.A, segment.B }));
-            paths.Add(new ReportPath(box, view, filled, stroke, fillColour, strokeColour));
+            double strokeWidth = 1;
+            if (stroke && Native.FPDFPageObj_GetStrokeWidth(pageObject, out float lineWidth))
+            {
+                // The width is in the path's own space: scale it as the path is scaled onto the page.
+                var matrix = Native.FPDFPageObj_GetMatrix(pageObject, out var own) ? own.Then(outer) : outer;
+                strokeWidth = Math.Max(lineWidth, 0) * Math.Sqrt(Math.Abs(matrix.A * (double)matrix.D - matrix.B * (double)matrix.C));
+            }
+            paths.Add(new ReportPath(box, view, filled, stroke, fillColour, strokeColour, strokeWidth));
             total += view.Count;
         }
         for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++) Visit(Native.FPDFPage_GetObject(page, i), Matrix.Identity);
@@ -224,6 +245,7 @@ public static partial class VectorExtractor
         [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetMatrix(IntPtr textPage, int index, out Matrix matrix);
         [DllImport(Pdfium)] public static extern uint FPDFText_GetFontInfo(IntPtr textPage, int index, [Out] byte[] buffer, uint bufferLength, out int flags);
         [DllImport(Pdfium)] public static extern int FPDFText_GetFontWeight(IntPtr textPage, int index);
+        [DllImport(Pdfium)] public static extern int FPDFText_GetTextRenderMode(IntPtr textPage, int index);
         [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetFillColor(IntPtr textPage, int index, out uint r, out uint g, out uint b, out uint a);
         [DllImport(Pdfium)] public static extern IntPtr FPDFImageObj_GetRenderedBitmap(IntPtr document, IntPtr page, IntPtr image);
     }
