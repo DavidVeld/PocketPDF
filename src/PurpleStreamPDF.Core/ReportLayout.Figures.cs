@@ -48,6 +48,7 @@ public static partial class ReportLayout
             }
             foreach (var image in page.Images.Where(image => Overlaps(image.Box, box)))
                 box = ViewRect.Around(box.Corners().Concat(image.Box.Corners()));
+            box = WholeWords(box, boxed);
             areas.Add(Clamp(box.Inflate(2), page));
         }
 
@@ -65,6 +66,29 @@ public static partial class ReportLayout
                     }
         }
         return areas;
+    }
+
+    /// <summary>
+    /// The box grown to take in the rest of any word it cuts through: letters on the same line as one inside it, and
+    /// close enough to be the same word, so a caption isn't left behind without its first letter.
+    /// </summary>
+    static ViewRect WholeWords(ViewRect box, List<StyledCharacter> characters)
+    {
+        for (bool grew = true; grew;)
+        {
+            grew = false;
+            var inside = characters.Where(c => Contains(box, c.Box)).ToList();
+            foreach (var c in characters)
+            {
+                if (Contains(box, c.Box)) continue;
+                bool sameWord = inside.Any(other => Math.Abs(other.Box.Top - c.Box.Top) < 1
+                    && Math.Max(other.Box.Left - c.Box.Right, c.Box.Left - other.Box.Right) < 0.15 * c.FontSize);
+                if (!sameWord) continue;
+                box = ViewRect.Around(box.Corners().Concat(c.Box.Corners()));
+                grew = true;
+            }
+        }
+        return box;
     }
 
     /// <summary>Paths in groups that touch, within <see cref="FigureReach"/>, through a grid of cells so a busy chart stays quick.</summary>

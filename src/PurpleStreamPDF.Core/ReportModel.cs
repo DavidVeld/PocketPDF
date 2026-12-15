@@ -122,6 +122,9 @@ public sealed record ReportTable(IReadOnlyList<IReadOnlyList<ReportCell>> Rows, 
     /// <summary>The colour of the table's rules, 0xRRGGBB; null for black.</summary>
     public uint? BorderColour { get; init; }
 
+    /// <summary>A table with no rules at all, only placing blocks of text side by side.</summary>
+    public bool Borderless { get; init; }
+
     /// <summary>Whether rules run across between the rows. Without them, rows are told apart by shading alone.</summary>
     public bool HasRowRules { get; init; } = true;
 

@@ -402,7 +402,16 @@ public static class WordExport
                 widths != null
                     ? new TableWidth { Type = TableWidthUnitValues.Dxa, Width = Twips(Math.Min(widths.Sum(), report.TextWidth)) }
                     : new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" });
-            if (table.BorderColour != null || !table.HasRowRules)
+            if (table.Borderless)
+            {
+                // Blocks of text side by side: no rules, and no room at the cell edges, so the text sits where it did.
+                static T None<T>() where T : BorderType, new() => new() { Val = BorderValues.None, Size = 0, Space = 0, Color = "auto" };
+                tableProperties.Append(new TableBorders(None<TopBorder>(), None<LeftBorder>(), None<BottomBorder>(), None<RightBorder>(), None<InsideHorizontalBorder>(), None<InsideVerticalBorder>()));
+                tableProperties.Append(new TableCellMarginDefault(
+                    new TopMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellLeftMargin { Width = 0, Type = TableWidthValues.Dxa },
+                    new BottomMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellRightMargin { Width = 0, Type = TableWidthValues.Dxa }));
+            }
+            else if (table.BorderColour != null || !table.HasRowRules)
             {
                 // The rules in their own colour, and none across between the rows when the rows were told apart by shading.
                 string colour = table.BorderColour is { } c ? c.ToString("X6") : "auto";
@@ -414,7 +423,7 @@ public static class WordExport
             }
             // With the rows' heights from the page, the room above and below the text is in them already: no cell margin
             // on top of it, which would make every row taller and the table run onto another page.
-            if (table.RowHeights != null)
+            if (table.RowHeights != null && !table.Borderless)
                 tableProperties.Append(new TableCellMarginDefault(
                     new TopMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellLeftMargin { Width = 86, Type = TableWidthValues.Dxa },
                     new BottomMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellRightMargin { Width = 86, Type = TableWidthValues.Dxa }));
@@ -494,13 +503,16 @@ public static class WordExport
                             new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
                 { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
             { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0 };
-            // Pictures stand left, as most reports place them; a picture wider than half the text is centred.
             var paragraph = new Paragraph(new Run(new Drawing(inline)));
+            // Where it sat across the page: centred, against the right margin, or in from the left by as much as it was.
             double offset = image.Box.Left - report.Margins.Left, middle = image.Box.Left + image.Box.Width / 2 - report.Margins.Left;
+            double fromRight = report.Margins.Left + textWidth - image.Box.Right;
             if (offset > 6 && Math.Abs(middle - textWidth / 2) < 12)
                 paragraph.PrependChild(new ParagraphProperties(new Justification { Val = JustificationValues.Center }));
-            else if (furniture && middle > textWidth * 2 / 3)
+            else if (middle > textWidth * 2 / 3 && (furniture || fromRight < 24))
                 paragraph.PrependChild(new ParagraphProperties(new Justification { Val = JustificationValues.Right }));
+            else if (!furniture && offset > 6 && offset + width <= textWidth)
+                paragraph.PrependChild(new ParagraphProperties(new Indentation { Left = Twips(offset) }));
             return paragraph;
         }
 

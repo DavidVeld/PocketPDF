@@ -98,6 +98,19 @@ Found on a styled specification exported from a word processor, and on a letter:
    so rows don't grow; header and footer paragraphs use single spacing, not the body's.
 5. **Weight in the font name**: a font named for its weight ("... Demi") is not made bold again.
 
+### Step 5: letters (built, app check pending)
+
+1. **Address blocks side by side**: short lines in two blocks, one left and one right of the middle of the text, that
+   run alongside each other (two lines or more each) become a table of one row with no rules and no cell padding.
+   Each line is its own paragraph, so the blocks keep their lines and sit level.
+2. **Lines ended by hand**: two short lines (each under half the text width) stay apart when the first word of the
+   second would have fitted on the first with room to spare, as in a signature block. A line ending in a hyphen joins.
+3. **Whole captions**: a figure's area takes in the rest of any word it cuts through, so a caption that starts just
+   outside the picture keeps its first letter, and the letter is not left to join the next page's first paragraph.
+4. **Picture placement**: a picture against the right margin (a logo) is set right; one set in from the left keeps
+   its indent.
+5. **Right margin from the text**: the right margin is where the text lines end, not where a figure's labels reach.
+
 ### Later, if needed
 
 - Two-column pages written as a two-column Word section (they are read in the right order, but come out as one column).
