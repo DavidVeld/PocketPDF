@@ -64,9 +64,29 @@ merged cell, a curved figure with its label, Word numbering, header and footer f
 Word files. A generated four-page survey (contents, numbered and nested lists, a ruled table with wrapped and merged
 cells, a bar chart, a two-column page, header and footer) came back with all of these in place.
 
+### Step 3: styled documents (built, app check pending)
+
+Found on a styled specification exported from a word processor, and on a letter:
+
+1. **Text scaled from a 1 pt font**: some writers set the font to 1 pt and scale it up with the text matrix; the size
+   is now read from the character's matrix, so word gaps no longer look like column gaps.
+2. **Tables told apart by shading**: a grid ruled only across its top and bottom gets its rows from where the rules
+   down it stop and start, and from shading that fills a cell from rule to rule. Strips behind single lines of a cell
+   don't split the row. Written with no rules across between the rows.
+3. **Shading and colour**: cells keep their shading, tables the colour of their rules, rows their height, and text in
+   the middle of a cell stays there. A line on a coloured band across the page (a heading bar) gets paragraph shading;
+   a fill behind some words is a highlight (Word's highlighter where the colour is one of its own, shading otherwise).
+4. **Letter spacing**: a steady gap between letters is written as expanded character spacing.
+5. **Open line spacing**: the usual gap between wrapped lines is measured over the document, so paragraphs set with
+   wide line spacing still join up instead of breaking at every line.
+6. **Reading order**: a line that sits above lines read before it is moved up, for pages written footer or band first.
+7. **Header and footer**: roman page numbers count as page numbers when matching lines across pages; repeating
+   pictures (a logo) go into the header or footer; where the numbering starts again (roman front pages, then 1) a new
+   section starts with its own numbering. A top-level heading after a page that stopped short starts a new page.
+
 ### Later, if needed
 
 - Two-column pages written as a two-column Word section (they are read in the right order, but come out as one column).
-- Shading and borders of table cells, and repeated header rows.
+- Borders of single cells, and repeated header rows.
 - Bold or italic headings in the heading styles' own look, and fonts embedded in the Word file.
 - Scanned pages with a hidden text layer: the picture and the text both come out now.

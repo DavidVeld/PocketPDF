@@ -257,7 +257,7 @@ public class WordExportTests
     [Fact]
     public void The_Word_files_are_valid_to_the_schema()
     {
-        foreach (var pdf in new[] { ReportPdf(), SurveyPdf() })
+        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf() })
         {
             using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(WordExport.Read(new PdfRenderer(pdf)))), false);
             var errors = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(word).Select(error => $"{error.Path?.XPath}: {error.Description}").ToList();
@@ -340,5 +340,162 @@ public class WordExportTests
         Assert.EndsWith("looked at the wall from both sides.", texts[0]);
         Assert.EndsWith("beam and its bearings by the end of the month.", texts[1]);
         Assert.All(paragraphs.SelectMany(paragraph => paragraph.Runs), run => Assert.Equal(11, run.FontSize));
+    }
+
+    /// <summary>
+    /// Three A4 pages styled like a specification. Each page has a logo picture at the top right and a footer of
+    /// "Draft ref", highlighted yellow, with the page number: ii and iii on the first two pages, 1 on the third. The page
+    /// is written footer first. Page 1: a table ruled only across its top and bottom and down its columns a row at a time,
+    /// its rows told apart by shading (an orange header row, grey rows, one row with a strip behind each line of a two-line
+    /// cell); and, written after the table, a white heading on an orange band above it. Page 2: two paragraphs in
+    /// Courier, spaced a point apart letter by letter, with open line spacing and a highlighted word. Page 3: a line.
+    /// </summary>
+    static byte[] StyledSpecificationPdf()
+    {
+        using var document = new PdfDocument();
+        var fonts = new PdfDictionary(document);
+        foreach (var (key, baseFont) in new[] { ("/F1", "/Helvetica"), ("/F2", "/Helvetica-Bold"), ("/F3", "/Courier") })
+        {
+            var font = new PdfDictionary(document);
+            font.Elements["/Type"] = new PdfName("/Font");
+            font.Elements["/Subtype"] = new PdfName("/Type1");
+            font.Elements["/BaseFont"] = new PdfName(baseFont);
+            document.Internals.AddObject(font);
+            fonts.Elements[key] = font.Reference!;
+        }
+        var logo = new PdfDictionary(document);
+        logo.Elements["/Type"] = new PdfName("/XObject");
+        logo.Elements["/Subtype"] = new PdfName("/Image");
+        logo.Elements["/Width"] = new PdfInteger(2);
+        logo.Elements["/Height"] = new PdfInteger(1);
+        logo.Elements["/ColorSpace"] = new PdfName("/DeviceRGB");
+        logo.Elements["/BitsPerComponent"] = new PdfInteger(8);
+        logo.CreateStream([240, 90, 34, 240, 90, 34]);
+        document.Internals.AddObject(logo);
+
+        static string Text(string font, double size, double x, double y, string text, string colour = "0 g") =>
+            FormattableString.Invariant($"{colour} BT {font} {size} Tf {x} {y} Td ({text}) Tj ET\n");
+        static string Fill(string colour, double x, double y, double width, double height) =>
+            FormattableString.Invariant($"{colour} rg {x} {y} {width} {height} re f\n");
+        static string Furniture(string number) => Fill("1 1 0", 70, 28, 36, 11) + Text("/F1", 8, 72, 31, "Draft ref") + Text("/F1", 8, 510, 31, number)
+            + "q 80 0 0 14 440 790 cm /Im1 Do Q\n";
+
+        const string Grey = "0.87 0.86 0.84", Rule = "0.7 0.7 0.7";
+        string table = Fill(Rule, 72, 700, 450, 0.5) + Fill(Rule, 72, 610, 450, 0.5)
+            + Fill("0.98 0.75 0.55", 72.5, 680, 449, 20)
+            + Fill(Grey, 72.5, 645, 127, 35) + Fill(Grey, 200.5, 645, 321, 35) + Fill(Grey, 205, 666, 300, 13) + Fill(Grey, 205, 651, 300, 13)
+            + Fill(Grey, 72.5, 610, 127, 15) + Fill(Grey, 200.5, 610, 321, 15);
+        foreach (var (top, bottom) in new[] { (700.0, 680.0), (680.0, 645.0), (645.0, 625.0), (625.0, 610.0) })
+            foreach (double x in new[] { 72.0, 200.0, 522.0 })
+                table += Fill(Rule, x, bottom, 0.5, top - bottom);
+        table += Text("/F1", 10, 76, 686, "Term") + Text("/F1", 10, 204, 686, "Meaning")
+            + Text("/F1", 10, 76, 669, "Model") + Text("/F1", 10, 204, 669, "A description long enough that it") + Text("/F1", 10, 204, 654, "wraps onto a second line.")
+            + Text("/F1", 10, 76, 631, "Plan") + Text("/F1", 10, 204, 631, "Short.")
+            + Text("/F1", 10, 76, 614, "Task") + Text("/F1", 10, 204, 614, "Another.");
+        string first = Furniture("ii") + table
+            + Fill("0.95 0.35 0.13", 70, 720, 455, 24) + Text("/F2", 18, 72, 726, "Abbreviations", "1 g");
+
+        // Courier with a point between letters: every line of 40 characters is 279 points across.
+        static string Body(double y, string text) => FormattableString.Invariant($"0 g BT /F3 10 Tf 1 Tc 72 {y} Td ({text}) Tj ET\n");
+        string second = Furniture("iii")
+            + Fill("1 1 0", 72 + 7 * 9 - 1, 741, 7 * 6, 12)
+            + Body(760, "The first paragraph is set with open line")
+            + Body(743, "spacing: marked lines sit well apart from")
+            + Body(726, "each other, as some report styles have it")
+            + Body(709, "here.")
+            + Body(670, "The second paragraph follows a wider gap,")
+            + Body(653, "with its own lines at the same open pitch")
+            + Body(636, "to the end.");
+        string third = Furniture("1") + Text("/F1", 10, 72, 760, "The main text starts on this page.");
+        foreach (var content in new[] { first, second, third })
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 595, 842);
+            page.Resources.Elements["/Font"] = fonts;
+            var xObjects = new PdfDictionary(document);
+            xObjects.Elements["/Im1"] = logo.Reference!;
+            page.Resources.Elements["/XObject"] = xObjects;
+            page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+        }
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    static ReportDocument ReadSpecification() => WordExport.Read(new PdfRenderer(StyledSpecificationPdf()));
+
+    [Fact]
+    public void A_table_told_apart_by_shading_keeps_its_rows_shading_and_rule_colour()
+    {
+        var table = Assert.Single(ReadSpecification().Blocks.OfType<ReportTable>());
+        Assert.Equal(4, table.Rows.Count);
+        Assert.Equal("Meaning", table.CellText(0, 1));
+        Assert.Equal("A description long enough that it wraps onto a second line.", table.CellText(1, 1));
+        Assert.Equal("Another.", table.CellText(3, 1));
+        Assert.False(table.HasRowRules);
+        Assert.Equal(0xB3B3B3u, table.BorderColour);
+        Assert.Equal([0xFABF8Cu, 0xDEDBD6u, null, 0xDEDBD6u], table.Rows.Select(row => row[1].Shading));
+        Assert.Equal([20.0, 35.0, 20.0, 15.0], table.RowHeights!.Select(height => Math.Round(height)));
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(ReadSpecification())), false);
+        var wordTable = word.MainDocumentPart!.Document!.Body!.Descendants<Table>().Single();
+        var borders = wordTable.GetFirstChild<TableProperties>()!.GetFirstChild<TableBorders>()!;
+        Assert.Equal(BorderValues.None, borders.InsideHorizontalBorder!.Val!.Value);
+        Assert.Equal("B3B3B3", borders.TopBorder!.Color!.Value);
+        Assert.Equal("FABF8C", wordTable.Descendants<TableCell>().First().TableCellProperties!.Shading!.Fill!.Value);
+    }
+
+    [Fact]
+    public void Headings_on_a_band_are_shaded_highlights_stay_and_the_page_is_read_top_down()
+    {
+        var report = ReadSpecification();
+        var heading = Assert.IsType<ReportParagraph>(report.Blocks[0]);
+        Assert.Equal("Abbreviations", heading.Text);
+        Assert.Equal(0xF25921u, heading.Shading);
+        Assert.Equal(0xFFFFFFu, heading.Runs[0].Colour);
+        Assert.Null(heading.Runs[0].Shading);
+        Assert.IsType<ReportTable>(report.Blocks[1]);
+
+        var marked = report.Blocks.OfType<ReportParagraph>().SelectMany(paragraph => paragraph.Runs).Single(run => run.Shading != null);
+        Assert.Equal("marked", marked.Text);
+        Assert.Equal(0xFFFF00u, marked.Shading);
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        Assert.Equal("F25921", body.Elements<Paragraph>().First().ParagraphProperties!.Shading!.Fill!.Value);
+        Assert.Equal(HighlightColorValues.Yellow, body.Descendants<Highlight>().Single().Val!.Value);
+    }
+
+    [Fact]
+    public void Open_line_spacing_and_letter_spacing_keep_paragraphs_whole()
+    {
+        var paragraphs = ReadSpecification().Blocks.OfType<ReportParagraph>().Where(paragraph => paragraph.Runs.Any(run => run.Font == "Courier")).ToList();
+        Assert.Equal(2, paragraphs.Count);
+        Assert.StartsWith("The first paragraph is set with open line spacing: marked", paragraphs[0].Text);
+        Assert.EndsWith("as some report styles have it here.", paragraphs[0].Text);
+        Assert.EndsWith("at the same open pitch to the end.", paragraphs[1].Text);
+        Assert.All(paragraphs.SelectMany(paragraph => paragraph.Runs), run => Assert.True(run.CharacterSpacing == 1, $"{run.Text}: {run.CharacterSpacing}"));
+    }
+
+    [Fact]
+    public void Roman_numbered_front_pages_get_their_own_section_and_the_logo_goes_in_the_header()
+    {
+        var report = ReadSpecification();
+        Assert.Equal(new ReportPageNumbering("lowerRoman", 2), report.PageNumbering);
+        Assert.Equal(new ReportPageNumbering("decimal", 1), Assert.Single(report.Blocks.OfType<ReportSectionBreak>()).Numbering);
+        var logo = Assert.Single(report.HeaderPictures);
+        Assert.InRange(logo.Box.Left, 439, 441);
+        var footer = Assert.Single(report.Footer);
+        Assert.Equal(0xFFFF00u, footer.Runs[0].Shading);
+        Assert.Equal("Draft ref", footer.Runs[0].Text);
+        Assert.Equal("PAGE", footer.Runs.Single(run => run.Field != null).Field);
+        Assert.DoesNotContain(report.Blocks.OfType<ReportParagraph>(), paragraph => paragraph.Text.Contains("Draft ref"));
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var main = word.MainDocumentPart!;
+        var numbering = main.Document!.Body!.Descendants<PageNumberType>().ToList();
+        Assert.Equal([NumberFormatValues.LowerRoman, NumberFormatValues.Decimal], numbering.Select(type => type.Format!.Value));
+        Assert.Equal([2, 1], numbering.Select(type => type.Start!.Value));
+        Assert.Single(Assert.Single(main.HeaderParts).ImageParts);
     }
 }

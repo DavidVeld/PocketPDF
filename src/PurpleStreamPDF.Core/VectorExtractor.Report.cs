@@ -160,14 +160,19 @@ public static partial class VectorExtractor
             Native.FPDFPath_GetDrawMode(pageObject, out int fillMode, out bool stroke);
             bool filled = fillMode != 0;
             if (!filled && !stroke) return;
-            if (filled && !stroke && Native.FPDFPageObj_GetFillColor(pageObject, out uint r, out uint g, out uint b, out uint alpha)
-                && (alpha == 0 || (r >= 250 && g >= 250 && b >= 250))) return;
+            uint? fillColour = null, strokeColour = null;
+            if (filled && Native.FPDFPageObj_GetFillColor(pageObject, out uint r, out uint g, out uint b, out uint alpha))
+            {
+                if (!stroke && (alpha == 0 || (r >= 250 && g >= 250 && b >= 250))) return;
+                fillColour = (r << 16) | (g << 8) | b;
+            }
+            if (stroke && Native.FPDFPageObj_GetStrokeColor(pageObject, out uint sr, out uint sg, out uint sb, out _)) strokeColour = (sr << 16) | (sg << 8) | sb;
             var segments = new List<LineSegment>();
             AddObject(pageObject, outer, segments, [], []);
             if (segments.Count == 0) return;
             var view = segments.Select(segment => new ViewSegment(toView(segment.A.X, segment.A.Y), toView(segment.B.X, segment.B.Y))).ToList();
             var box = ViewRect.Around(view.SelectMany(segment => new[] { segment.A, segment.B }));
-            paths.Add(new ReportPath(box, view, filled, stroke));
+            paths.Add(new ReportPath(box, view, filled, stroke, fillColour, strokeColour));
             total += view.Count;
         }
         for (int i = 0, count = Native.FPDFPage_CountObjects(page); i < count; i++) Visit(Native.FPDFPage_GetObject(page, i), Matrix.Identity);
