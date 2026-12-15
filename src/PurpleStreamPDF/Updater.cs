@@ -87,6 +87,8 @@ static class Updater
                 status.Text = $"Copying from the server: {copied.Done / 1048576} of {copied.Total / 1048576} MB";
             });
             bool update = File.Exists(Path.Combine(target, ExeName));
+            // Read before the old copy goes: what it already had is left out of the summary of what's new.
+            string? oldNotes = update ? WhatsNew.Read(target) : null;
             staging = await Task.Run(() => AppUpdate.Stage(Here, target, ExeName, progress));
             status.Text = "Waiting for PurpleStreamPDF to close…";
             bar.IsIndeterminate = true;
@@ -111,7 +113,7 @@ static class Updater
                 // Who has it: a line in the central folder's hidden install log (see AppUpdate.InstallLogFolder).
                 string line = AppUpdate.InstallLogLine(DateTime.Now, Environment.UserName, Environment.MachineName, AppUpdate.FolderVersion(Here), update);
                 await Task.Run(() => AppUpdate.AppendInstallLog(Here, line));
-                Start(Path.Combine(target, ExeName), files);
+                Start(Path.Combine(target, ExeName), update ? [.. WhatsNewArgs(oldNotes), .. files] : files);
             }
         }
         catch (Exception ex)
@@ -128,6 +130,23 @@ static class Updater
             window.Close();
         }
         return true;
+    }
+
+    /// <summary>
+    /// After an update: the changes since the old copy's version, in a file for the updated copy to show as it opens
+    /// (--whats-new). None when there's nothing new to tell, or the file can't be written: the update matters more.
+    /// </summary>
+    static string[] WhatsNewArgs(string? oldNotes)
+    {
+        var sections = WhatsNew.Since(oldNotes, WhatsNew.Read(Here), AppUpdate.FolderVersion(Here));
+        if (sections.Count == 0) return [];
+        try
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"PurpleStreamPDF-whats-new-{Guid.NewGuid():N}.md");
+            File.WriteAllText(path, WhatsNew.Write(sections));
+            return ["--whats-new", path];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
     /// <summary>Starts the exe with the files; true if it started, otherwise says why.</summary>

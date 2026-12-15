@@ -1,0 +1,14 @@
+# What's new in PurpleStreamPDF
+
+<!-- Shown after an update, and in Help ▸ What's new. Newest first. Put each change on a "- " line under "## Next":
+     a build shows Next as its own version number. Once a build is on the server, rename Next to that number (the
+     build output says it) and start a new Next above it. A line is shown once: users who already saw it under an
+     older version don't see it again. Write for the people using the app, a line or two each. -->
+
+## Next
+- What's new: after an update, PurpleStreamPDF lists what changed since the version you had. Help ▸ What's new shows it again.
+- File ▸ Export ▸ Word document: turns a report PDF into an editable Word file, with its headings, lists, tables, columns, pictures, charts, header and footer.
+- The page thumbnail marks the part of the page in view: drag the box to move around the page.
+- Deleted sheets are gone from the file once it's saved, with their bookmarks and links.
+- Markups and their grips are easier to pick: a click a few pixels off still gets them.
+- Callouts brought in from other files keep their leader when edited.
