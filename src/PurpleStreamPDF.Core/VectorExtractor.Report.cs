@@ -71,7 +71,7 @@ public static partial class VectorExtractor
                 // The loose box spans the font's full height, so every character on a line gets the same top and bottom.
                 if (!Native.FPDFText_GetLooseCharBox(textPage, i, out var loose)) continue;
                 var box = toView(loose.Left, loose.Bottom, loose.Right, loose.Top);
-                double size = Native.FPDFText_GetFontSize(textPage, i);
+                double size = Native.FPDFText_GetFontSize(textPage, i) * TextScale(textPage, i);
                 if (size <= 0) size = box.Height;
 
                 int length = (int)Native.FPDFText_GetFontInfo(textPage, i, nameBuffer, (uint)nameBuffer.Length, out int flags);
@@ -91,6 +91,18 @@ public static partial class VectorExtractor
         {
             Native.FPDFText_ClosePage(textPage);
         }
+    }
+
+    /// <summary>
+    /// How much the character's text matrix (with the page's transforms) scales its font size. PDFium gives the size set
+    /// with Tf, but many writers set Tf to 1 and scale the text with its matrix instead, so a 11 pt letter reads as 1 pt.
+    /// The height of the character's em, as it lands on the page, is the size it shows at.
+    /// </summary>
+    static double TextScale(IntPtr textPage, int index)
+    {
+        if (!Native.FPDFText_GetMatrix(textPage, index, out var m)) return 1;
+        double scale = Math.Sqrt(m.C * (double)m.C + m.D * (double)m.D);
+        return scale > 1e-6 && double.IsFinite(scale) ? scale : 1;
     }
 
     /// <summary>The pictures drawn on the page itself (not inside forms), as PNG at their own resolution.</summary>
@@ -204,6 +216,7 @@ public static partial class VectorExtractor
         [DllImport(Pdfium)] public static extern int FPDFText_IsGenerated(IntPtr textPage, int index);
         [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetLooseCharBox(IntPtr textPage, int index, out FloatRect rect);
         [DllImport(Pdfium)] public static extern double FPDFText_GetFontSize(IntPtr textPage, int index);
+        [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetMatrix(IntPtr textPage, int index, out Matrix matrix);
         [DllImport(Pdfium)] public static extern uint FPDFText_GetFontInfo(IntPtr textPage, int index, [Out] byte[] buffer, uint bufferLength, out int flags);
         [DllImport(Pdfium)] public static extern int FPDFText_GetFontWeight(IntPtr textPage, int index);
         [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFText_GetFillColor(IntPtr textPage, int index, out uint r, out uint g, out uint b, out uint a);
