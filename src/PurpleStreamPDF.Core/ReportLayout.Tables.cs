@@ -228,7 +228,7 @@ public static partial class ReportLayout
         return paragraphs.Select(group =>
         {
             var alignment = Alignment(group);
-            return new ReportParagraph(0, Runs(group)) { Alignment = alignment == ReportAlignment.Justify ? ReportAlignment.Left : alignment };
+            return new ReportParagraph(0, Runs(group)) { Alignment = alignment == ReportAlignment.Justify ? ReportAlignment.Left : alignment, LinePitch = LinePitch(group) };
         }).ToList();
     }
 

@@ -166,7 +166,7 @@ public static class WordExport
                 if (block is ReportSectionBreak sectionBreak)
                 {
                     // The section that ends is written in the last paragraph before the break; the next starts on a new page.
-                    body.Append(new Paragraph(new ParagraphProperties(Section(pageNumbering))));
+                    body.Append(new Paragraph(new ParagraphProperties(TinySpacing(), new ParagraphMarkRunProperties(new FontSize { Val = "2" }), Section(pageNumbering))));
                     pageNumbering = sectionBreak.Numbering;
                     newPage = false;
                     continue;
@@ -179,7 +179,9 @@ public static class WordExport
                     newPage = false;
                     continue;
                 }
-                if (newPage) body.Append(new Paragraph(new Run(new Break { Type = BreakValues.Page })));
+                if (newPage)
+                    body.Append(new Paragraph(new ParagraphProperties(TinySpacing(), new ParagraphMarkRunProperties(new FontSize { Val = "2" })),
+                        new Run(new RunProperties(new FontSize { Val = "2" }), new Break { Type = BreakValues.Page })));
                 newPage = false;
                 body.Append(block switch
                 {
@@ -212,7 +214,11 @@ public static class WordExport
                     new RunPropertiesDefault(new RunPropertiesBaseStyle(fonts,
                         new FontSize { Val = HalfPoints(report.BodyFontSize) }, new FontSizeComplexScript { Val = HalfPoints(report.BodyFontSize) })),
                     new ParagraphPropertiesDefault(new ParagraphPropertiesBaseStyle(
-                        new SpacingBetweenLines { Before = "0", After = "0", Line = ((int)Math.Round(240 * report.LineSpacing)).ToString(), LineRule = LineSpacingRuleValues.Auto }))),
+                        // The line pitch of the PDF as Word's least line height, so lines sit as far apart whatever the font's own
+                        // spacing, and the pages fill as they did.
+                        report.LinePitch > 0
+                            ? new SpacingBetweenLines { Before = "0", After = "0", Line = Twips(report.LinePitch), LineRule = LineSpacingRuleValues.AtLeast }
+                            : new SpacingBetweenLines { Before = "0", After = "0", Line = ((int)Math.Round(240 * report.LineSpacing)).ToString(), LineRule = LineSpacingRuleValues.Auto }))),
                 new Style(new StyleName { Val = "Normal" }, new PrimaryStyle()) { Type = StyleValues.Paragraph, StyleId = "Normal", Default = true });
 
             for (int level = 1; level <= report.HeadingLevelCount; level++)
@@ -256,7 +262,13 @@ public static class WordExport
                     Position = (int)Math.Round(stop.Position * TwipsPerPoint),
                     Leader = stop.DotLeader ? TabStopLeaderCharValues.Dot : TabStopLeaderCharValues.None,
                 })));
-            if (!inCell && paragraph.SpaceBefore > 0) properties.Append(new SpacingBetweenLines { Before = Twips(paragraph.SpaceBefore) });
+            if ((!inCell && paragraph.SpaceBefore > 0) || paragraph.LinePitch != null)
+            {
+                var spacing = new SpacingBetweenLines();
+                if (!inCell && paragraph.SpaceBefore > 0) spacing.Before = Twips(paragraph.SpaceBefore);
+                if (paragraph.LinePitch is { } pitch) (spacing.Line, spacing.LineRule) = (Twips(pitch), LineSpacingRuleValues.AtLeast);
+                properties.Append(spacing);
+            }
             if (paragraph.LeftIndent != 0 || paragraph.FirstLineIndent != 0 || paragraph.List != null)
             {
                 var indentation = new Indentation { Left = Twips(paragraph.LeftIndent) };
@@ -287,7 +299,9 @@ public static class WordExport
                 var properties = new RunProperties();
                 if (run.Font.Length > 0 && run.Font != report.BodyFont)
                     properties.Append(new RunFonts { Ascii = run.Font, HighAnsi = run.Font, ComplexScript = run.Font });
-                if (run.Bold != styleBold) properties.Append(new Bold { Val = OnOffValue.FromBoolean(run.Bold) });
+                // A font whose name is its weight ("Franklin Gothic Demi") is bold already: made bold again it comes out heavier.
+                bool bold = run.Bold && !NameSaysBold(run.Font.Length > 0 ? run.Font : report.BodyFont);
+                if (bold != styleBold) properties.Append(new Bold { Val = OnOffValue.FromBoolean(bold) });
                 if (run.Italic) properties.Append(new Italic());
                 if (!IsNearlyBlack(run.Colour)) properties.Append(new Color { Val = run.Colour.ToString("X6") });
                 if (run.CharacterSpacing != 0) properties.Append(new Spacing { Val = (int)Math.Round(run.CharacterSpacing * TwipsPerPoint) });
@@ -311,6 +325,9 @@ public static class WordExport
                 paragraph.Append(run.Field is { } field ? new SimpleField(wordRun) { Instruction = $" {field} " } : wordRun);
             }
         }
+
+        /// <summary>A line a tenth of a point high, for the paragraphs that only carry a page or section break.</summary>
+        static SpacingBetweenLines TinySpacing() => new() { Before = "0", After = "0", Line = "20", LineRule = LineSpacingRuleValues.Exact };
 
         static Shading Fill(uint colour) => new() { Val = ShadingPatternValues.Clear, Color = "auto", Fill = colour.ToString("X6") };
 

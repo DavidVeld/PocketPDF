@@ -498,4 +498,35 @@ public class WordExportTests
         Assert.Equal([2, 1], numbering.Select(type => type.Start!.Value));
         Assert.Single(Assert.Single(main.HeaderParts).ImageParts);
     }
+
+    [Fact]
+    public void Lines_keep_the_pitch_of_the_PDF_in_the_text_and_in_table_cells()
+    {
+        var report = ReadSpecification();
+        Assert.Equal(17, report.LinePitch);
+        var table = Assert.Single(report.Blocks.OfType<ReportTable>());
+        Assert.Equal(15, Assert.Single(table.Rows[1][1].Paragraphs).LinePitch);
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var main = word.MainDocumentPart!;
+        var defaults = main.StyleDefinitionsPart!.Styles!.DocDefaults!.Descendants<SpacingBetweenLines>().Single();
+        Assert.Equal(("340", LineSpacingRuleValues.AtLeast), (defaults.Line!.Value, defaults.LineRule!.Value));
+        var cellSpacing = main.Document!.Body!.Descendants<TableCell>().ElementAt(3).Descendants<SpacingBetweenLines>().Single();
+        Assert.Equal("300", cellSpacing.Line!.Value);
+        // Each PDF page starts a Word page: a page break before the second, a section break before the third.
+        Assert.Single(report.Blocks.OfType<ReportPageBreak>());
+        Assert.Single(report.Blocks.OfType<ReportSectionBreak>());
+    }
+
+    [Fact]
+    public void A_font_named_for_its_weight_is_not_made_bold_again()
+    {
+        var bold = new TextRun("Heading", Bold: true, Italic: false, FontSize: 14, Font: "Franklin Gothic Demi", Colour: 0);
+        var plain = new TextRun("Body", Bold: true, Italic: false, FontSize: 10, Font: "Arial", Colour: 0);
+        var report = new ReportDocument([new ReportParagraph(1, [bold]), new ReportParagraph(0, [plain])], 595, 842, new ReportMargins(72, 72, 72, 72), 10, "Arial", [14]);
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var runs = word.MainDocumentPart!.Document!.Body!.Descendants<Run>().ToList();
+        Assert.False(runs[0].RunProperties!.Bold!.Val!.Value); // the heading style is bold: turned off for the Demi weight
+        Assert.True(runs[1].RunProperties!.Bold!.Val!.Value);
+    }
 }

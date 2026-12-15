@@ -166,6 +166,20 @@ public class ReportLayoutTests
     }
 
     [Fact]
+    public void Every_page_starts_a_new_page_set_as_far_down_as_it_was_and_the_line_pitch_is_kept()
+    {
+        // Two pages of body text 14 pt apart, the first full to its foot, the second starting 40 pt below the text's top.
+        var full = Enumerable.Range(0, 47).Select(_ => FullLine).Append("and the page ends here.").ToArray();
+        var report = ReportLayout.Build([Page(Lines(72, 72, full)), Page(Lines(72, 112, "The second page starts lower down."))]);
+        Assert.Equal(3, report.Blocks.Count);
+        Assert.IsType<ReportPageBreak>(report.Blocks[1]);
+        Assert.Equal(40, ((ReportParagraph)report.Blocks[2]).SpaceBefore);
+        Assert.Equal(14, report.LinePitch);
+        // The lowest line ends 98 pt above the foot, but the bottom margin is only room to spare: half an inch at most.
+        Assert.Equal(36, report.Margins.Bottom);
+    }
+
+    [Fact]
     public void Text_under_a_figure_goes_with_its_picture()
     {
         var figure = new ReportImage(new ViewRect(100, 200, 300, 400), [], 1, 1, IsFigure: true);

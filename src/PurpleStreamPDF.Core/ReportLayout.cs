@@ -101,17 +101,19 @@ public static partial class ReportLayout
         foreach (var item in items)
         {
             double spaceBefore = 0;
-            bool canMeasure = previousBottom is { } bottom && item.PageIndex == previousPage && item.Top > bottom - 1;
+            bool newPage = item.PageIndex != previousPage;
+            bool canMeasure = previousBottom is { } bottom && !newPage && item.Top > bottom - 1;
             if (canMeasure) spaceBefore = Math.Clamp(Math.Round(item.Top - previousBottom!.Value - gap), 0, 72);
-            // Where the page numbering starts again, a new section; and a page that ended well short of its foot ended a
-            // section of the text: start the next on a new page, as it was.
-            if (previousPage >= 0 && item.PageIndex != previousPage && sections.TryGetValue(item.PageIndex, out var numbering)) blocks.Add(new ReportSectionBreak(numbering));
-            else if (previousPage >= 0 && item.PageIndex != previousPage && previousBottom < pages[previousPage].Height * (item is Paragraph { Level: 1 } ? 0.85 : 0.6))
-                blocks.Add(new ReportPageBreak()); // a top-level heading after a page that stopped short starts a chapter
+            // The first thing on a page sits as far down from the top margin as it did on the page.
+            else if (newPage) spaceBefore = Math.Clamp(Math.Round(item.Top - margins.Top), 0, pages[item.PageIndex].Height / 2);
+            // Each page of the PDF starts a page in Word, so the pages and their count match; where the page numbering
+            // starts again, that is a new section.
+            if (previousPage >= 0 && newPage && sections.TryGetValue(item.PageIndex, out var numbering)) blocks.Add(new ReportSectionBreak(numbering));
+            else if (previousPage >= 0 && newPage) blocks.Add(new ReportPageBreak());
             (previousBottom, previousPage) = (item.Bottom, item.EndPageIndex);
             ReportBlock block = item switch
             {
-                Paragraph paragraph => ToParagraph(paragraph, textWidth, spaceBefore),
+                Paragraph paragraph => ToParagraph(paragraph, textWidth, spaceBefore, pitch),
                 TableItem table => table.Table,
                 PictureItem picture => new ReportPicture(picture.Image),
                 _ => throw new InvalidOperationException(),
@@ -121,7 +123,7 @@ public static partial class ReportLayout
             if (block is ReportParagraph measuredParagraph)
             {
                 if (canMeasure) (measured.TryGetValue(measuredParagraph.HeadingLevel, out var list) ? list : measured[measuredParagraph.HeadingLevel] = []).Add(spaceBefore);
-                else unmeasured.Add(blocks.Count);
+                else if (!newPage) unmeasured.Add(blocks.Count);
             }
             blocks.Add(block);
         }
@@ -148,6 +150,7 @@ public static partial class ReportLayout
         return new ReportDocument(blocks, width, height, margins, bodySize, bodyFont, headingSizes)
         {
             LineSpacing = Math.Clamp(Math.Round(pitch / SingleSpacing * 20) / 20, 1, 3),
+            LinePitch = Math.Round(pitch * bodySize * 20) / 20,
             Header = header,
             Footer = footer,
             HeaderPictures = headerPictures,
@@ -498,6 +501,14 @@ public static partial class ReportLayout
         return gaps.Count < 3 ? 0 : gaps.GroupBy(gap => gap).OrderByDescending(group => group.Count()).ThenBy(group => group.Key).First().Key;
     }
 
+    /// <summary>The distance from the top of one line to the next in these lines, in points, when they are two or more on one page.</summary>
+    static double? LinePitch(List<Line> lines)
+    {
+        var pitches = Enumerable.Range(1, Math.Max(0, lines.Count - 1)).Where(i => lines[i].PageIndex == lines[i - 1].PageIndex)
+            .Select(i => lines[i].Box.Top - lines[i - 1].Box.Top).Where(pitch => pitch > 0).Order().ToList();
+        return pitches.Count == 0 ? null : Math.Round(pitches[pitches.Count / 2] * 20) / 20;
+    }
+
     /// <summary>The usual gap between the lines of a paragraph, and the line pitch as a multiple of the font size.</summary>
     static (double Gap, double Pitch) LineGaps(List<Item> items)
     {
@@ -517,9 +528,11 @@ public static partial class ReportLayout
 
     // ---- Paragraph properties -----------------------------------------------------------------------------------
 
-    static ReportParagraph ToParagraph(Paragraph paragraph, double textWidth, double spaceBefore)
+    /// <summary>The paragraph's text and look. <paramref name="pitch"/> is the document's line pitch as a multiple of the font size.</summary>
+    static ReportParagraph ToParagraph(Paragraph paragraph, double textWidth, double spaceBefore, double pitch)
     {
         var first = paragraph.Lines[0];
+        double? linePitch = LinePitch(paragraph.Lines) is { } own && Math.Abs(own - pitch * paragraph.Lines.Max(line => line.Size)) > 0.5 ? own : null;
         double left = first.Frame.Left;
         if (paragraph.IsContents)
             return new ReportParagraph(0, ContentsRuns(first))
@@ -550,6 +563,7 @@ public static partial class ReportLayout
             FirstLineIndent = Snap(firstLineIndent),
             SpaceBefore = spaceBefore,
             Shading = first.Shading,
+            LinePitch = linePitch,
             List = paragraph.Marker is { } listMarker ? new ReportList(listMarker.Format, listMarker.Pattern, 0, listMarker.Number, false) : null,
         };
     }
@@ -754,17 +768,24 @@ public static partial class ReportLayout
 
     // ---- Page setup ---------------------------------------------------------------------------------------------
 
-    /// <summary>Margins around the text, tables and pictures on the pages, between half an inch and an inch and a half.</summary>
+    /// <summary>
+    /// Margins around the text, tables and pictures on the pages, between a quarter of an inch and an inch and a half,
+    /// the bottom one less a line's worth so the lowest line fits, and at most half an inch.
+    /// </summary>
     static ReportMargins Margins(List<List<Line>> linesByPage, List<List<ViewRect>> objectsByPage, IReadOnlyList<ReportPage> pages)
     {
         var boxes = linesByPage.SelectMany(lines => lines.Select(line => (Page: line.PageIndex, line.Box)))
             .Concat(objectsByPage.SelectMany((boxes, page) => boxes.Select(box => (Page: page, Box: box)))).ToList();
         if (boxes.Count == 0) return new ReportMargins(72, 72, 72, 72);
-        static double Clamp(double value) => Math.Clamp(Math.Round(value), 36, 108);
+        static double Clamp(double value) => Math.Clamp(Math.Round(value), 18, 108);
+        // Room below the lowest text for the space Word gives a line below its letters, so the last line still fits.
+        double slack = linesByPage.SelectMany(lines => lines).GroupBy(line => line.Size).MaxBy(group => group.Count())?.Key ?? 0;
         return new ReportMargins(
             Clamp(boxes.Min(item => item.Box.Left)),
             Clamp(boxes.Min(item => item.Box.Top)),
             Clamp(boxes.Min(item => pages[item.Page].Width - item.Box.Right)),
-            Clamp(boxes.Min(item => pages[item.Page].Height - item.Box.Bottom)));
+            // Each PDF page starts a Word page, so the bottom margin is only room to spare: no more than half an inch, so a
+            // line that wraps once more in Word than in the PDF still fits on its page. Word keeps the text above a footer.
+            Clamp(Math.Min(36, boxes.Min(item => pages[item.Page].Height - item.Box.Bottom) - slack)));
     }
 }

@@ -84,6 +84,17 @@ Found on a styled specification exported from a word processor, and on a letter:
    pictures (a logo) go into the header or footer; where the numbering starts again (roman front pages, then 1) a new
    section starts with its own numbering. A top-level heading after a page that stopped short starts a new page.
 
+### Step 4: pages that match (built, app check pending)
+
+1. **Each PDF page starts a Word page**: a page break (or a section break where the numbering starts again) at every
+   page of the PDF, except inside a paragraph that runs on over the page. The first thing on each page keeps its
+   distance below the top margin. The paragraphs that only carry a break are a tenth of a point high.
+2. **Line pitch**: the body's line pitch is Word's least line height, so lines sit as far apart as in the PDF whatever
+   the font's own spacing; a paragraph or cell whose lines are closer or further apart keeps its own.
+3. **Bottom margin**: the room below the lowest text less a line, and at most half an inch, so a paragraph that wraps
+   once more in Word still fits its page. Word keeps the text clear of the footer.
+4. **Weight in the font name**: a font named for its weight ("... Demi") is not made bold again.
+
 ### Later, if needed
 
 - Two-column pages written as a two-column Word section (they are read in the right order, but come out as one column).
