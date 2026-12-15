@@ -441,6 +441,12 @@ public static partial class ReportLayout
                 i += found.LineCount - 1;
                 continue;
             }
+            if (SideBySide(lines, i) is { } blocks)
+            {
+                items.Add(new TableItem(blocks.Table, blocks.Box, line.PageIndex) { Key = line.Key });
+                i += blocks.LineCount - 1;
+                continue;
+            }
             if (items.LastOrDefault() is Paragraph paragraph && Joins(paragraph, line, lineGap)) paragraph.Lines.Add(line);
             else items.Add(new Paragraph(line));
         }
@@ -470,7 +476,65 @@ public static partial class ReportLayout
         }
         else if (next.Box.Left - previous.Box.Left > size) return false; // the first line of a new, indented paragraph
         bool endsSentence = previous.Text.TrimEnd() is { Length: > 0 } text && text[^1] is '.' or ':' or '!' or '?';
-        return !(endsSentence && previous.Box.Right < next.Frame.Right - 3 * size); // a short last line
+        if (endsSentence && previous.Box.Right < next.Frame.Right - 3 * size) return false; // a short last line
+        return !BrokenByHand(previous, next, next.Frame.Right);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="previous"/> was ended by hand, as the lines of an address or a signature are: both lines
+    /// are short, and the first word of <paramref name="next"/> would have fitted on the first with room to spare.
+    /// </summary>
+    static bool BrokenByHand(Line previous, Line next, double right)
+    {
+        if (previous.Text.TrimEnd() is { Length: > 0 } text && text[^1] is '-' or '\u00AD' or '\u0002' or '\uFFFE') return false; // a word split over the lines
+        double half = (right - next.Frame.Left) / 2;
+        if (previous.Box.Width > half || next.Box.Width > half) return false;
+        var first = next.Chars.TakeWhile(c => c.HasBox && c.Char != ' ').ToList();
+        if (first.Count == 0) return false;
+        double word = first[^1].Box.Right - first[0].Box.Left, space = 0.3 * previous.Size;
+        return previous.Box.Right + space + word < right - previous.Size;
+    }
+
+    /// <summary>
+    /// Two blocks of short lines side by side, like the recipient's address on the left of a letter and the sender's on
+    /// the right, starting at <paramref name="start"/>: a table of one row with no rules, a cell for each block, so each
+    /// keeps its lines and they sit level. Null unless both blocks have two lines or more and run alongside each other.
+    /// </summary>
+    static (ReportTable Table, ViewRect Box, int LineCount)? SideBySide(List<Line> lines, int start)
+    {
+        var first = lines[start];
+        var (frameLeft, frameRight) = first.Frame;
+        double width = frameRight - frameLeft, middle = (frameLeft + frameRight) / 2;
+        bool Short(Line line) => !line.IsContents && line.Level == 0 && line.Segments.Count == 1 && line.Box.Width < 0.45 * width
+            && line.Frame == first.Frame && (line.Box.Right < middle || line.Box.Left > middle);
+        if (!Short(first)) return null;
+        var left = new List<Line>();
+        var right = new List<Line>();
+        double bottom = first.Box.Top;
+        int end = start;
+        for (; end < lines.Count && Short(lines[end]); end++)
+        {
+            var line = lines[end];
+            var side = line.Box.Right < middle ? left : right;
+            double gap = line.Box.Top - (side.Count > 0 ? side[^1].Box.Bottom : bottom);
+            if (line.Box.Top - bottom > 1.5 * line.Size || gap > 1.5 * line.Size) break;
+            side.Add(line);
+            bottom = Math.Max(bottom, line.Box.Bottom);
+        }
+        if (left.Count < 2 || right.Count < 2) return null;
+        double Top(List<Line> side) => side[0].Box.Top;
+        double Bottom(List<Line> side) => side.Max(line => line.Box.Bottom);
+        double overlap = Math.Min(Bottom(left), Bottom(right)) - Math.Max(Top(left), Top(right));
+        if (overlap < 0.5 * Math.Min(Bottom(left) - Top(left), Bottom(right) - Top(right))) return null;
+
+        // The right block's cell ends at the right edge of its text, so right-aligned lines stay right-aligned.
+        double rightEdge = right.Max(line => line.Box.Right) + RuleTolerance;
+        // Each line of an address block is a line of its own, so it becomes a paragraph of its own.
+        List<ReportParagraph> Cell(List<Line> side, double from, double to) =>
+            [.. side.SelectMany(line => CellParagraphs([.. line.Characters.Where(c => c.HasBox)], (from - RuleTolerance, to), first.PageIndex))];
+        var cells = new List<ReportCell> { new(Cell(left, frameLeft, middle)), new(Cell(right, middle, rightEdge)) };
+        var box = new ViewRect(frameLeft, Math.Min(Top(left), Top(right)), rightEdge, Math.Max(Bottom(left), Bottom(right)));
+        return (new ReportTable([cells], [middle - frameLeft, rightEdge - middle]) { Borderless = true }, box, end - start);
     }
 
     /// <summary>Whether the last paragraph of a page carries on as the first of the next: same style, and no sentence end.</summary>
@@ -783,7 +847,8 @@ public static partial class ReportLayout
         return new ReportMargins(
             Clamp(boxes.Min(item => item.Box.Left)),
             Clamp(boxes.Min(item => item.Box.Top)),
-            Clamp(boxes.Min(item => pages[item.Page].Width - item.Box.Right)),
+            // The right margin from the text alone: a picture or table wider than the text is made to fit.
+            Clamp(linesByPage.SelectMany(lines => lines).Select(line => pages[line.PageIndex].Width - line.Box.Right).DefaultIfEmpty(72).Min()),
             // Each PDF page starts a Word page, so the bottom margin is only room to spare: no more than half an inch, so a
             // line that wraps once more in Word than in the PDF still fits on its page. Word keeps the text above a footer.
             Clamp(Math.Min(36, boxes.Min(item => pages[item.Page].Height - item.Box.Bottom) - slack)));

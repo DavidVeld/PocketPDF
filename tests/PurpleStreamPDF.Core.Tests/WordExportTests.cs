@@ -257,7 +257,7 @@ public class WordExportTests
     [Fact]
     public void The_Word_files_are_valid_to_the_schema()
     {
-        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf() })
+        foreach (var pdf in new[] { ReportPdf(), SurveyPdf(), StyledSpecificationPdf(), LetterWithAddressBlocksPdf() })
         {
             using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(WordExport.Read(new PdfRenderer(pdf)))), false);
             var errors = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(word).Select(error => $"{error.Path?.XPath}: {error.Description}").ToList();
@@ -544,5 +544,125 @@ public class WordExportTests
         Assert.Equal(("0", "0"), (margins.TopMargin!.Width!.Value, margins.BottomMargin!.Width!.Value));
         var footerSpacing = Assert.Single(main.FooterParts).Footer!.Descendants<SpacingBetweenLines>().Single();
         Assert.Equal(("240", LineSpacingRuleValues.Auto), (footerSpacing.Line!.Value, footerSpacing.LineRule!.Value));
+    }
+
+    /// <summary>
+    /// Two A4 pages laid out like a letter. Page 1: a logo picture against the right margin at the top; the recipient's
+    /// address on the left and the sender's on the right, their lines level with neither; a greeting and a paragraph;
+    /// then a figure, a drawing over a picture, with its caption at its bottom left and the caption's "F" just outside
+    /// the picture. Page 2: a paragraph whose first line has no capital (so it could be read as carrying on from page 1),
+    /// and a signature block, lines ended by hand.
+    /// </summary>
+    static byte[] LetterWithAddressBlocksPdf()
+    {
+        using var document = new PdfDocument();
+        var font = new PdfDictionary(document);
+        font.Elements["/Type"] = new PdfName("/Font");
+        font.Elements["/Subtype"] = new PdfName("/Type1");
+        font.Elements["/BaseFont"] = new PdfName("/Helvetica");
+        document.Internals.AddObject(font);
+        var fonts = new PdfDictionary(document);
+        fonts.Elements["/F1"] = font.Reference!;
+        var image = new PdfDictionary(document);
+        image.Elements["/Type"] = new PdfName("/XObject");
+        image.Elements["/Subtype"] = new PdfName("/Image");
+        image.Elements["/Width"] = new PdfInteger(2);
+        image.Elements["/Height"] = new PdfInteger(1);
+        image.Elements["/ColorSpace"] = new PdfName("/DeviceRGB");
+        image.Elements["/BitsPerComponent"] = new PdfInteger(8);
+        image.CreateStream([240, 170, 20, 200, 200, 200]);
+        document.Internals.AddObject(image);
+
+        static string Text(double x, double y, string text) => FormattableString.Invariant($"0 g BT /F1 10 Tf {x} {y} Td ({text}) Tj ET\n");
+        static string Lines(double x, double y, double pitch, params string[] lines) =>
+            string.Concat(lines.Select((line, i) => Text(x, y - i * pitch, line)));
+        static string Picture(double x, double y, double width, double height) =>
+            FormattableString.Invariant($"q {width} 0 0 {height} {x} {y} cm /Im1 Do Q\n");
+
+        string first = Picture(442, 770, 80, 30)
+            + Lines(72, 740, 14, "Sam Lee", "12 Oak Lane,", "Townsville,", "AB1 2CD")
+            + Lines(380, 746, 14, "Example Engineers ltd", "1 High Street, Townsville", "Tel: 01234 567890", "1 December 2026")
+            + Text(72, 670, "Dear Sam,")
+            + Lines(72, 645, 13, "Further to our visit to the house last week, we write to confirm that we have finished the",
+                "calculations for the new opening in the wall between the kitchen and the dining room, as",
+                "shown on the plan below:")
+            + Picture(76, 300, 446, 290)
+            + "0.2 0.4 0.9 rg 200 450 20 120 re f 300 450 20 120 re f 400 450 20 120 re f 0.9 0.2 0.2 rg 200 560 220 10 re f\n"
+            + Text(72, 310, "Figure 1- Ground floor layout");
+        string second = Lines(72, 760, 13, "the beams are to bear on padstones at each end, and the wall above is to be propped while",
+                "the opening is made. Please call us if anything here is not clear.")
+            + Text(72, 720, "Yours sincerely,")
+            + Lines(72, 690, 13, "Alex Smith", "07000 000000", "alex@example.com", "Structural Engineer");
+        foreach (var content in new[] { first, second })
+        {
+            var page = document.AddPage();
+            page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 595, 842);
+            page.Resources.Elements["/Font"] = fonts;
+            var xObjects = new PdfDictionary(document);
+            xObjects.Elements["/Im1"] = image.Reference!;
+            page.Resources.Elements["/XObject"] = xObjects;
+            page.Contents.AppendContent().CreateStream(System.Text.Encoding.ASCII.GetBytes(content));
+        }
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
+    }
+
+    static string TextOf(ReportParagraph paragraph) => string.Concat(paragraph.Runs.Select(run => run.Text));
+
+    [Fact]
+    public void Address_blocks_side_by_side_become_a_borderless_table_keeping_their_lines()
+    {
+        var report = WordExport.Read(new PdfRenderer(LetterWithAddressBlocksPdf()));
+        var table = Assert.Single(report.Blocks.OfType<ReportTable>());
+        Assert.True(table.Borderless);
+        var cells = Assert.Single(table.Rows);
+        Assert.Equal(["Sam Lee", "12 Oak Lane,", "Townsville,", "AB1 2CD"], cells[0].Paragraphs.Select(TextOf).Select(text => text.Trim()));
+        Assert.Equal(["Example Engineers ltd", "1 High Street, Townsville", "Tel: 01234 567890", "1 December 2026"],
+            cells[1].Paragraphs.Select(TextOf).Select(text => text.Trim()));
+        // The table comes before the greeting, after the logo.
+        int at = report.Blocks.ToList().IndexOf(table);
+        Assert.IsType<ReportPicture>(report.Blocks[at - 1]);
+        Assert.Equal("Dear Sam,", TextOf(Assert.IsType<ReportParagraph>(report.Blocks[at + 1])).Trim());
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var borders = word.MainDocumentPart!.Document!.Body!.Descendants<Table>().Single().Descendants<TableBorders>().Single();
+        Assert.All(borders.ChildElements.OfType<BorderType>(), border => Assert.Equal(BorderValues.None, border.Val!.Value));
+    }
+
+    [Fact]
+    public void Lines_ended_by_hand_stay_apart_and_wrapped_lines_join()
+    {
+        var report = WordExport.Read(new PdfRenderer(LetterWithAddressBlocksPdf()));
+        var texts = report.Blocks.OfType<ReportParagraph>().Select(TextOf).Select(text => text.Trim()).ToList();
+        Assert.Contains(texts, text => text.StartsWith("Further to our visit") && text.EndsWith("shown on the plan below:"));
+        int signature = texts.IndexOf("Alex Smith");
+        Assert.True(signature > 0, string.Join(" | ", texts));
+        Assert.Equal(["07000 000000", "alex@example.com", "Structural Engineer"], texts.Skip(signature + 1).Take(3));
+    }
+
+    [Fact]
+    public void A_figure_takes_its_whole_caption_and_keeps_its_page()
+    {
+        var report = WordExport.Read(new PdfRenderer(LetterWithAddressBlocksPdf()));
+        var texts = report.Blocks.OfType<ReportParagraph>().Select(TextOf).ToList();
+        Assert.DoesNotContain(texts, text => text.Contains("Figure") || text.Trim() == "F" || text.StartsWith("F the beams"));
+        // Page 1 ends with the figure, and page 2 starts on a page of its own.
+        int pageBreak = report.Blocks.ToList().FindIndex(block => block is ReportPageBreak);
+        Assert.IsType<ReportPicture>(report.Blocks[pageBreak - 1]);
+        Assert.StartsWith("the beams", TextOf(Assert.IsType<ReportParagraph>(report.Blocks[pageBreak + 1])).Trim());
+        Assert.Equal(2, report.Blocks.OfType<ReportPicture>().Count());
+    }
+
+    [Fact]
+    public void A_logo_against_the_right_margin_stays_right_and_the_margin_comes_from_the_text()
+    {
+        var report = WordExport.Read(new PdfRenderer(LetterWithAddressBlocksPdf()));
+        Assert.InRange(report.Margins.Left, 68, 72);
+        // The right margin is where the longest line of text ends, about 100 pt in, not the figure's edge 73 pt in.
+        Assert.InRange(report.Margins.Right, 90, 120);
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var logo = word.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().First(paragraph => paragraph.Descendants<Drawing>().Any());
+        Assert.Equal(JustificationValues.Right, logo.ParagraphProperties!.Justification!.Val!.Value);
     }
 }
