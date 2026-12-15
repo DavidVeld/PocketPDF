@@ -529,4 +529,20 @@ public class WordExportTests
         Assert.False(runs[0].RunProperties!.Bold!.Val!.Value); // the heading style is bold: turned off for the Demi weight
         Assert.True(runs[1].RunProperties!.Bold!.Val!.Value);
     }
+
+    [Fact]
+    public void Table_rows_and_the_footer_take_no_more_room_in_Word_than_on_the_page()
+    {
+        var report = ReadSpecification();
+        var table = Assert.Single(report.Blocks.OfType<ReportTable>());
+        // Single-line cells get the pitch of the table's wrapped lines, not the body's open spacing.
+        Assert.All(table.Rows.SelectMany(row => row).SelectMany(cell => cell.Paragraphs), paragraph => Assert.Equal(15, paragraph.LinePitch));
+
+        using var word = WordprocessingDocument.Open(new MemoryStream(WordExport.ToDocx(report)), false);
+        var main = word.MainDocumentPart!;
+        var margins = main.Document!.Body!.Descendants<Table>().Single().GetFirstChild<TableProperties>()!.GetFirstChild<TableCellMarginDefault>()!;
+        Assert.Equal(("0", "0"), (margins.TopMargin!.Width!.Value, margins.BottomMargin!.Width!.Value));
+        var footerSpacing = Assert.Single(main.FooterParts).Footer!.Descendants<SpacingBetweenLines>().Single();
+        Assert.Equal(("240", LineSpacingRuleValues.Auto), (footerSpacing.Line!.Value, footerSpacing.LineRule!.Value));
+    }
 }
