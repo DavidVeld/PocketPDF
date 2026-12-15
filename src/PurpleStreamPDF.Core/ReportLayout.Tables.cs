@@ -189,6 +189,15 @@ public static partial class ReportLayout
             }
             rows.Add(rowCells);
         }
+        // Every line in the cells at the pitch of the table's wrapped lines (or a little over its font size), so no row
+        // grows in Word past its height on the page.
+        var pitches = rows.SelectMany(row => row).SelectMany(cell => cell.Paragraphs).Select(paragraph => paragraph.LinePitch).OfType<double>().Order().ToList();
+        double? tablePitch = pitches.Count > 0 ? pitches[pitches.Count / 2] : null;
+        rows = rows.Select(row => (IReadOnlyList<ReportCell>)row.Select(cell => cell with
+        {
+            Paragraphs = cell.Paragraphs.Select(paragraph => paragraph.LinePitch != null ? paragraph
+                : paragraph with { LinePitch = Math.Max(tablePitch ?? 0, Math.Round(1.2 * paragraph.Runs.Select(run => run.FontSize).DefaultIfEmpty(10).Max() * 20) / 20) }).ToList(),
+        }).ToList()).ToList();
         return new ReportTable(rows, Enumerable.Range(0, columnCount).Select(column => xs[column + 1] - xs[column]).ToList())
         {
             RowHeights = Enumerable.Range(0, rowCount).Select(row => ys[row + 1] - ys[row]).ToList(),

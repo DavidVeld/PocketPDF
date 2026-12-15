@@ -143,13 +143,13 @@ public static class WordExport
             if (report.Header.Count > 0 || report.HeaderPictures.Count > 0)
             {
                 var part = _main.AddNewPart<HeaderPart>();
-                part.Header = new Header([.. report.HeaderPictures.Select(picture => Picture(picture, part, furniture: true)), .. report.Header.Select(paragraph => Paragraph(paragraph, inCell: true))]);
+                part.Header = new Header([.. report.HeaderPictures.Select(picture => Picture(picture, part, furniture: true)), .. report.Header.Select(paragraph => Paragraph(paragraph, inCell: true, furniture: true))]);
                 _headerId = _main.GetIdOfPart(part);
             }
             if (report.Footer.Count > 0 || report.FooterPictures.Count > 0)
             {
                 var part = _main.AddNewPart<FooterPart>();
-                part.Footer = new Footer([.. report.Footer.Select(paragraph => Paragraph(paragraph, inCell: true)), .. report.FooterPictures.Select(picture => Picture(picture, part, furniture: true))]);
+                part.Footer = new Footer([.. report.Footer.Select(paragraph => Paragraph(paragraph, inCell: true, furniture: true)), .. report.FooterPictures.Select(picture => Picture(picture, part, furniture: true))]);
                 _footerId = _main.GetIdOfPart(part);
             }
 
@@ -248,7 +248,11 @@ public static class WordExport
 
         // ---- Paragraphs -----------------------------------------------------------------------------------------
 
-        Paragraph Paragraph(ReportParagraph paragraph, bool inCell)
+        /// <summary>
+        /// A paragraph of the body, a table cell (<paramref name="inCell"/>: no space above) or the header or footer
+        /// (<paramref name="furniture"/>: single line spacing, not the body's, so the footer takes no more room than it needs).
+        /// </summary>
+        Paragraph Paragraph(ReportParagraph paragraph, bool inCell, bool furniture = false)
         {
             var result = new Paragraph();
             var properties = new ParagraphProperties();
@@ -262,11 +266,12 @@ public static class WordExport
                     Position = (int)Math.Round(stop.Position * TwipsPerPoint),
                     Leader = stop.DotLeader ? TabStopLeaderCharValues.Dot : TabStopLeaderCharValues.None,
                 })));
-            if ((!inCell && paragraph.SpaceBefore > 0) || paragraph.LinePitch != null)
+            if ((!inCell && paragraph.SpaceBefore > 0) || paragraph.LinePitch != null || furniture)
             {
                 var spacing = new SpacingBetweenLines();
                 if (!inCell && paragraph.SpaceBefore > 0) spacing.Before = Twips(paragraph.SpaceBefore);
                 if (paragraph.LinePitch is { } pitch) (spacing.Line, spacing.LineRule) = (Twips(pitch), LineSpacingRuleValues.AtLeast);
+                else if (furniture) (spacing.Line, spacing.LineRule) = ("240", LineSpacingRuleValues.Auto);
                 properties.Append(spacing);
             }
             if (paragraph.LeftIndent != 0 || paragraph.FirstLineIndent != 0 || paragraph.List != null)
@@ -407,6 +412,12 @@ public static class WordExport
                 tableProperties.Append(new TableBorders(Border<TopBorder>(true), Border<LeftBorder>(true), Border<BottomBorder>(true), Border<RightBorder>(true),
                     Border<InsideHorizontalBorder>(table.HasRowRules), Border<InsideVerticalBorder>(true)));
             }
+            // With the rows' heights from the page, the room above and below the text is in them already: no cell margin
+            // on top of it, which would make every row taller and the table run onto another page.
+            if (table.RowHeights != null)
+                tableProperties.Append(new TableCellMarginDefault(
+                    new TopMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellLeftMargin { Width = 86, Type = TableWidthValues.Dxa },
+                    new BottomMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new TableCellRightMargin { Width = 86, Type = TableWidthValues.Dxa }));
             var result = new Table(
                 tableProperties,
                 new TableGrid(Enumerable.Range(0, columns).Select(column => widths != null ? new GridColumn { Width = Twips(widths[column] * Shrink(widths)) } : new GridColumn())));

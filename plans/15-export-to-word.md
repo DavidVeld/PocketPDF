@@ -93,7 +93,10 @@ Found on a styled specification exported from a word processor, and on a letter:
    the font's own spacing; a paragraph or cell whose lines are closer or further apart keeps its own.
 3. **Bottom margin**: the room below the lowest text less a line, and at most half an inch, so a paragraph that wraps
    once more in Word still fits its page. Word keeps the text clear of the footer.
-4. **Weight in the font name**: a font named for its weight ("... Demi") is not made bold again.
+4. **Tables and footer keep their height**: a table with its row heights from the page has no cell margin above and
+   below the text (the padding is in the rows), and every line in its cells gets the pitch of the table's wrapped lines,
+   so rows don't grow; header and footer paragraphs use single spacing, not the body's.
+5. **Weight in the font name**: a font named for its weight ("... Demi") is not made bold again.
 
 ### Later, if needed
 
