@@ -51,6 +51,7 @@ public partial class MainWindow : Window
             HatchPicker.Items.Insert(HatchPicker.Items.IndexOf(HatchSetItem), new ComboBoxItem { Tag = pattern.ToString(), Content = HatchSwatch(pattern, name), Visibility = Visibility.Collapsed });
         ShowHatchSet(_settings.ShowAnsiHatches);
         RestoreWindowSettings();
+        SetUpCursorSizeBox(); // experimental: the CAD size next to the cursor
         ShowRecentFiles();
         UpdateTitle(); // with the version
         UpdateAssistantConnection();

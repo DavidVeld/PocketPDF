@@ -201,6 +201,10 @@
                           ToolTip="A side panel of ready-made tools, one click each, and the symbols">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE90C;" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="CursorSizeMenuItem" Header="Size box at _cursor (experimental)" IsCheckable="True" Click="OnCursorSizeToggled"
+                          ToolTip="While a CAD tool takes a size (a line's length, a rectangle's width and height), the size also shows in a small box next to the cursor. Type as usual: the number goes in both">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AC;" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem x:Name="LayersMenuItem" Header="L_ayers" IsCheckable="True" Click="OnLayersToggled" Tag="LayersMenuItem"
                           ToolTip="The side panel's Layers tab: the document's layers, to show or hide, add, delete, move, or put markups on">
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE81E;" /></MenuItem.Icon>
@@ -1390,6 +1394,23 @@
                     </Grid>
                 </Border>
             </ScrollViewer>
+
+            <!-- Experimental (View ▸ Size box at cursor): the CAD size boxes of the status bar, mirrored next to the cursor.
+                 Typing still goes into the status bar boxes; these show what is in them. See MainWindow.CursorSizeBox.cs. -->
+            <Canvas x:Name="CursorSizeLayer" IsHitTestVisible="False" ClipToBounds="True">
+                <Border x:Name="CursorSizeBox" Visibility="Collapsed" Padding="6,4" CornerRadius="4" BorderThickness="1"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="CursorSizeLabel" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBox x:Name="CursorSizeFirst" Width="64" Padding="4,1" MinHeight="0" FontSize="12" HorizontalContentAlignment="Right" Focusable="False" IsReadOnly="True"
+                                 Text="{Binding Text, ElementName=CadInputFirst, Mode=OneWay}" />
+                        <TextBlock Text="×" VerticalAlignment="Center" Margin="4,0" Visibility="{Binding Visibility, ElementName=CadInputSecond}" />
+                        <TextBox x:Name="CursorSizeSecond" Width="64" Padding="4,1" MinHeight="0" FontSize="12" HorizontalContentAlignment="Right" Focusable="False" IsReadOnly="True"
+                                 Text="{Binding Text, ElementName=CadInputSecond, Mode=OneWay}" Visibility="{Binding Visibility, ElementName=CadInputSecond}" />
+                        <TextBlock Text="mm" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+            </Canvas>
 
             <!-- Start screen while no file is open. -->
             <Border x:Name="StartPanel" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}">
