@@ -1817,6 +1817,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Takes the sharp patch away, margin too: an empty image still takes up its margin, so a patch's margin left over from a
+    /// big sheet zoomed in kept the page that size, the next page drawn small in the top-left of a much bigger white sheet.
+    /// </summary>
+    void ClearSharpPatch()
+    {
+        SharpPatch.Source = null;
+        SharpPatch.Margin = default;
+    }
+
+    /// <summary>
     /// Zoomed in past what the page image can hold (<see cref="MaxPixels"/>): draws the part of the page in view, and a
     /// margin round it, at the full zoom over the page image. Otherwise, or for another page or file, the patch goes.
     /// </summary>
@@ -1825,18 +1835,18 @@ public partial class MainWindow : Window
         int version = ++_sharpVersion;
         if (!SharpZoomMenuItem.IsChecked || _doc is not { ComparePdf: null } doc || CurrentPageIndex < 0) // switched off; the compare overlay is drawn whole
         {
-            SharpPatch.Source = null;
+            ClearSharpPatch();
             return;
         }
         var pdf = doc.Pdf;
         int pageIndex = CurrentPageIndex;
         bool hairlines = !LineWeightsMenuItem.IsChecked;
-        if (_sharpPatchOf != (pdf, pageIndex, hairlines)) SharpPatch.Source = null; // it shows something else: never leave it over this page
+        if (_sharpPatchOf != (pdf, pageIndex, hairlines)) ClearSharpPatch(); // it shows something else: never leave it over this page
         var page = doc.Loaded.Pages[pageIndex];
         double scale = DipPerPoint * Zoom.ScaleX * VisualTreeHelper.GetDpi(this).DpiScaleX;
         if (scale <= Math.Sqrt(MaxPixels / (page.ViewWidth * page.ViewHeight)) || Scroller.ViewportWidth <= 0)
         {
-            SharpPatch.Source = null; // the page image is sharp at this zoom
+            ClearSharpPatch(); // the page image is sharp at this zoom
             return;
         }
         // The view in the page image's own units (points × DipPerPoint), a quarter of it more on each side so a short scroll stays sharp.
