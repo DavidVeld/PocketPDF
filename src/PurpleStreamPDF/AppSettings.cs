@@ -56,6 +56,8 @@ public sealed class AppSettings
     /// <summary>The CAD line tool's Polyline box: carry on from point to point. Its Fill box: fill a polyline once closed.</summary>
     public bool CadChain { get; set; } = true;
     public bool CadChainFill { get; set; }
+    /// <summary>Experimental: the CAD size boxes also shown in a small box next to the cursor (View ▸ Size box at cursor).</summary>
+    public bool CursorSizeBox { get; set; } = true;
     /// <summary>The snaps switched off next to the Snap box, by name, so snaps added later start on.</summary>
     public List<string> SnapsOff { get; set; } = [];
     /// <summary>False shows the drawing's lines one pixel wide.</summary>

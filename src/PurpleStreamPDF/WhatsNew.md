@@ -6,6 +6,7 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Try it out: while you draw a CAD line or another shape with a size, the length you type also shows in a small box next to the cursor. Switch it off in View ▸ Size box at cursor.
 - What's new: after an update, PurpleStreamPDF lists what changed since the version you had. Help ▸ What's new shows it again.
 - File ▸ Export ▸ Word document: turns a report PDF into an editable Word file, with its headings, lists, tables, columns, pictures, charts, header and footer.
 - Export to Word keeps chart and diagram pages, such as an organisation chart, as they are: the text sits in text boxes where it was, with the lines and pictures, on a page of the same size.
