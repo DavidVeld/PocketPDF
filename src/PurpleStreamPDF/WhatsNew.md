@@ -6,6 +6,7 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- New CAD lines go on the layer picked in the Layers panel. If the drawing has only one layer of its own, they go on the CAD layer instead, but a layer you add yourself always takes them.
 - Fixed: after zooming in close on a big sheet, other pages and new sheets could show on a much bigger white page than their real size, with the drawing small in its top-left corner.
 - Try it out: while you draw a CAD line or another shape with a size, the length you type also shows in a small box next to the cursor. Switch it off in View ▸ Size box at cursor.
 - What's new: after an update, PurpleStreamPDF lists what changed since the version you had. Help ▸ What's new shows it again.

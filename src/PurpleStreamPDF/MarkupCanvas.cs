@@ -146,6 +146,9 @@ public sealed partial class MarkupCanvas : Canvas
         }
     }
 
+    /// <summary>The layer new CAD entities go on (the active one, as <see cref="PdfLayers.ForNewCad"/> picks it); null for the CAD layer.</summary>
+    public string? NewCadLayer { get; set; }
+
     /// <summary>Puts the selected markups on the layer of that name, as one change. On a layer that is off, they go.</summary>
     public void PutSelectionOnLayer(string layer)
     {
@@ -1956,6 +1959,7 @@ public sealed partial class MarkupCanvas : Canvas
         if (markup is CadHatchMarkup newHatch) newHatch.FillOpacity = CurrentFillOpacity;
         else if (markup is IFillable { FillColor: not null } filled && !Redaction.IsMask(markup)) (filled.FillOpacity, filled.FillScale) = (CurrentFillOpacity, CurrentHatchScale);
         markup.Subject = CurrentSubject;
+        if (markup is CadMarkup) markup.Layer = NewCadLayer;
         markup.StampNew();
         _markups.Add(markup);
         MarkupsChanged?.Invoke();
@@ -2147,7 +2151,11 @@ public sealed partial class MarkupCanvas : Canvas
 
     void AddLineWork(List<CadMarkup> placed)
     {
-        foreach (var markup in placed) markup.StampNew();
+        foreach (var markup in placed)
+        {
+            markup.Layer = NewCadLayer;
+            markup.StampNew();
+        }
         _markups.AddRange(placed);
         MarkupsChanged?.Invoke();
         Select(placed);

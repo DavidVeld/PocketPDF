@@ -18,6 +18,20 @@ public static class PdfLayers
     /// <summary>The layer a markup is on: its own, or for a CAD entity the CAD layer. Null for none.</summary>
     public static string? LayerOf(Markup markup) => markup.Layer ?? (markup is CadMarkup ? AnnotationWriter.CadLayerName : null);
 
+    /// <summary>
+    /// The layer a new CAD entity goes on, with <paramref name="active"/> the layer picked in the layer panel (-1 for
+    /// none); null for the CAD layer. A layer the user added since the file opened always wins. Otherwise the active
+    /// layer, unless the drawing has only one layer of its own (the CAD layer not counted), which is then left alone.
+    /// The CAD layer too when none is picked, or the picked one is off, where the new line would not show.
+    /// </summary>
+    public static string? ForNewCad(IReadOnlyList<PdfLayer> layers, int active)
+    {
+        if (active < 0 || active >= layers.Count || layers[active] is not { Visible: true, Name: var name } layer
+            || name == CadLayerName) return null;
+        bool madeHere = layer.FileObject == null;
+        return madeHere || layers.Count(other => other.Name != CadLayerName) > 1 ? name : null;
+    }
+
     /// <summary>The document's layers in the order its layer list shows them.</summary>
     internal static List<PdfLayer> Read(PdfDocument document)
     {

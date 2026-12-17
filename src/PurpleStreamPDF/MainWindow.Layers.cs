@@ -64,6 +64,8 @@ public partial class MainWindow
         DeleteLayerButton.IsEnabled = PutOnLayerButton.IsEnabled = canChange && picked >= 0;
         LayerUpButton.IsEnabled = canChange && picked > 0;
         LayerDownButton.IsEnabled = canChange && picked >= 0 && picked < count - 1;
+        // The picked layer is the active one: new CAD lines go on it, as PdfLayers.ForNewCad has it.
+        MarkupLayer.NewCadLayer = PdfLayers.ForNewCad(_doc?.Loaded.Layers ?? [], picked);
     }
 
     /// <summary>Changes the document's layers: not a markup, so not in the undo history, but unsaved work. The page is redrawn with them.</summary>
