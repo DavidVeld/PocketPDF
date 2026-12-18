@@ -515,7 +515,7 @@
                 <ComboBoxItem Content="2 pt" Tag="2" />
                 <ComboBoxItem Content="3 pt" Tag="3" />
             </ComboBox>
-            <ComboBox x:Name="LineStylePicker" Width="128" SelectedIndex="0" SelectionChanged="OnLineStyleChanged" Margin="4,0,0,0" ToolTip="Line style: the outline of clouds and callouts (a cloud, dashes, dash-dot, a line or nothing), and of lines (solid, dashed or dash-dot, as for gridlines). The cloud tool starts clouded. Changes the selected ones too. Remembered for next time">
+            <ComboBox x:Name="LineStylePicker" Width="128" SelectedIndex="0" SelectionChanged="OnLineStyleChanged" Margin="4,0,0,0" ToolTip="Line style: the outline of clouds and callouts (a cloud, dashes, dash-dot, a line or nothing), the border of text boxes, and of lines (solid, dashed or dash-dot, as for gridlines). The cloud tool starts clouded. Changes the selected ones too. Remembered for next time">
                 <ComboBoxItem Tag="Cloud">
                     <StackPanel Orientation="Horizontal">
                         <Grid Width="20" Height="14" Margin="0,0,6,0"><Path Style="{StaticResource IconLine}" Data="M4,4.5 A2,2 0 0 1 8,4.5 A2,2 0 0 1 12,4.5 A2,2 0 0 1 16,4.5 A2.5,2.5 0 0 1 16,9.5 A2,2 0 0 1 12,9.5 A2,2 0 0 1 8,9.5 A2,2 0 0 1 4,9.5 A2.5,2.5 0 0 1 4,4.5 Z" /></Grid>

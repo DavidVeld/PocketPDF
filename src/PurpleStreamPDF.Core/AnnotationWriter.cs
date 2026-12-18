@@ -19,6 +19,9 @@ static class AnnotationWriter
     /// <summary>Marks text without a leader drawn with a box round it; text written before leaders were optional has neither key.</summary>
     internal const string BorderKey = "/PocketPDFBorder";
 
+    /// <summary>How text's box is drawn when it isn't a solid line: /Dashed, /DashDot or /Cloud.</summary>
+    internal const string BorderStyleKey = "/PocketPDFBorderStyle";
+
     /// <summary>A cloud's tag: where its text goes (/At), its font size (/Size) and how its leader ends (/End, a line ending name). The text is /Contents.</summary>
     internal const string CloudTagKey = "/PocketPDFTag";
 
@@ -92,6 +95,19 @@ static class AnnotationWriter
         Write(document, annotation, markup, page);
     }
 
+    /// <summary>Text's border round <paramref name="box"/> (unturned), in its colour and weight: a solid line, dashes, dash-dot or a cloud.</summary>
+    static void Border(AppearanceBuilder appearance, TextMarkup text, ViewRect box, PageGeometry page)
+    {
+        appearance.Stroke(text.Color, text.LineWidth);
+        var line = LabelGeometry.BorderLine(box, text.BorderStyle, text.LineWidth);
+        switch (text.BorderStyle)
+        {
+            case AreaLineStyle.Cloud: appearance.Cloud(line[0], CloudGeometry.Arcs(line, CloudGeometry.ArcLength(page))); break;
+            case AreaLineStyle.Dashed or AreaLineStyle.DashDot: appearance.ClosedOutline(line, CloudMarkup.DashLengths(text.BorderStyle, text.LineWidth)); break;
+            default: appearance.BorderInside(box, text.LineWidth); break;
+        }
+    }
+
     /// <summary>When it was last changed (/M), or drawn if never changed; and who changed it.</summary>
     static void WriteModified(PdfDictionary annotation, Markup markup)
     {
@@ -120,12 +136,14 @@ static class AnnotationWriter
                     appearance.Leader(leader[0], leader[^1], text.Ending, text.Color, text.LineWidth, leader.Length == 3 ? leader[1] : null)).ToList();
                 appearance.Turned(box, text.Rotation, () =>
                 {
-                    if (text.HasBorder) appearance.BorderInside(box, text.LineWidth);
+                    if (text.HasBorder) Border(appearance, text, box, page);
                     appearance.Text(new ViewPoint(box.Left + inset, box.Top + inset + LabelGeometry.TextDrop(text, page)), text.Text, text.FontSize, text.Color, text.Font, align: text.Align, alignWidth: LabelGeometry.AlignWidth(text, page));
                 });
                 var seen = ViewRect.Around(LabelGeometry.Corners(box, text.Rotation)); // the box as seen; itself unless turned
 
                 drawnArea = leaders.Count > 0 ? ViewRect.Around([.. seen.Corners(), .. leaders.SelectMany(leader => leader), .. endings]).Inflate(text.LineWidth) : text.Rotation != 0 ? seen.Inflate(text.LineWidth) : box;
+                if (text.Outline == AreaLineStyle.Cloud) // the bumps bulge out past the box
+                    drawnArea = ViewRect.Around([.. drawnArea.Corners(), .. seen.Inflate(CloudGeometry.BumpMargin(CloudGeometry.ArcLength(page)) + text.LineWidth).Corners()]);
                 SetFreeTextEntries(annotation, text.Text, text.FontSize, text.Color, text.Font, page);
                 annotation.Elements["/Q"] = new PdfInteger(Quadding(text.Align)); // quadding: how other viewers line the text up
                 annotation.Elements["/RD"] = RectDifferences(document, page.ToPdf(drawnArea), page.ToPdf(seen));
@@ -153,6 +171,8 @@ static class AnnotationWriter
                 // /BS sets both the leader and the border width, so whether the box is drawn is marked with keys of our own.
                 annotation.Elements.Remove(text.HasBorder ? NoBorderKey : BorderKey);
                 annotation.Elements[text.HasBorder ? BorderKey : NoBorderKey] = new PdfBoolean(true);
+                if (text.Outline is AreaLineStyle.Dashed or AreaLineStyle.DashDot or AreaLineStyle.Cloud) annotation.Elements[BorderStyleKey] = new PdfName("/" + text.BorderStyle);
+                else annotation.Elements.Remove(BorderStyleKey);
                 break;
             }
             case CloudMarkup cloud:

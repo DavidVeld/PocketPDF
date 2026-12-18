@@ -62,7 +62,7 @@ public static class StyleMatch
                 case TextMarkup text: text.VerticalAlign = verticalAlign; break;
                 case CloudMarkup { TextPosition: not null } callout: callout.VerticalAlign = verticalAlign; break;
             }
-        if (source is TextMarkup sourceText && target is TextMarkup targetText) targetText.HasBorder = sourceText.HasBorder;
+        if (source is TextMarkup sourceText && target is TextMarkup targetText) (targetText.HasBorder, targetText.BorderStyle) = (sourceText.HasBorder, sourceText.BorderStyle);
         return target.Fingerprint() != before;
     }
 

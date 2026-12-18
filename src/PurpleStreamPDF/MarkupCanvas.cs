@@ -732,6 +732,7 @@ public sealed partial class MarkupCanvas : Canvas
         if (_selection.Count > 0) ChangeSelected(markup => markup switch
         {
             CloudMarkup area => area.Style != style && Do(() => area.Style = style),
+            TextMarkup text => text.SetOutline(style), // its border: none until one is picked
             LineMarkup line when forLines => line.Style != style && Do(() => line.Style = style),
             CadLineMarkup line when forLines => line.Style != style && Do(() => line.Style = style),
             _ => false,
@@ -3407,8 +3408,15 @@ public sealed partial class MarkupCanvas : Canvas
                 var frame = LabelGeometry.Frame(text, _page!);
                 foreach (var leader in LabelGeometry.Leaders(text, _page!))
                     foreach (var shape in CreateLeader(leader[0], leader[^1], text.Ending, brush, text.LineWidth, leader.Length == 3 ? leader[1] : null)) yield return shape;
+                // A solid border is the label's own; dashes, dash-dot and a cloud are drawn round it, turned with it, as saved.
+                bool solidBorder = text.Outline is AreaLineStyle.Solid;
+                if (text.HasBorder && !solidBorder)
+                {
+                    var borderLine = LabelGeometry.BorderLine(frame, text.BorderStyle, text.LineWidth).Select(point => LabelGeometry.Turned(point, frame, text.Rotation)).ToList();
+                    yield return text.BorderStyle == AreaLineStyle.Cloud ? CreateCloud(borderLine, brush, text.LineWidth) : CreateOutline(borderLine, text.BorderStyle, brush, text.LineWidth);
+                }
                 yield return Turned(CreateLabel(text.Text, text.FontSize, frame.TopLeft, brush, text.HasBorder, text.LineWidth, text.Font, text.Align, frame, LabelGeometry.AlignWidth(text, _page!),
-                    LabelGeometry.TextDrop(text, _page!)), text.Rotation);
+                    LabelGeometry.TextDrop(text, _page!), strokeBorder: solidBorder), text.Rotation);
                 break;
 
             case CloudMarkup cloud:
@@ -3755,7 +3763,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     /// <summary>A label: its text in a box that fits it, or in <paramref name="frame"/> if given (the text stays at its top left).</summary>
     static Border CreateLabel(string text, double fontSize, ViewPoint topLeft, Brush brush, bool hasBorder, double lineWidth, string? font, TextAlign align = TextAlign.Left, ViewRect? frame = null,
-        double? alignWidth = null, double drop = 0)
+        double? alignWidth = null, double drop = 0, bool strokeBorder = true)
     {
         var box = frame ?? LabelGeometry.Box(topLeft, text, fontSize, hasBorder, lineWidth, font);
         var content = LabelText(text, fontSize, brush, font, align, alignWidth);
@@ -3763,7 +3771,7 @@ public sealed partial class MarkupCanvas : Canvas
         content.HorizontalAlignment = HorizontalAlignment.Left; // lines up on its widest line (or in a dragged box), as in the file, not on a wider box
         if (alignWidth is { } width && content is TextBlock) content.Width = width;
         content.VerticalAlignment = VerticalAlignment.Top;
-        double borderWidth = hasBorder ? lineWidth : 0;
+        double borderWidth = hasBorder && strokeBorder ? lineWidth : 0; // a border drawn apart from the label still takes its room
         var label = new Border
         {
             // Minimum rather than fixed size: if Arial is wider than the estimate, the box grows instead of cutting the text.
@@ -3771,7 +3779,7 @@ public sealed partial class MarkupCanvas : Canvas
             MinHeight = box.Height,
             BorderBrush = brush,
             BorderThickness = new Thickness(borderWidth),
-            Padding = new Thickness(hasBorder ? LabelGeometry.CalloutPadding : 0),
+            Padding = new Thickness(hasBorder ? LabelGeometry.CalloutPadding + lineWidth - borderWidth : 0),
             Background = Brushes.Transparent, // clickable inside, not just on the letters
             Child = content,
         };

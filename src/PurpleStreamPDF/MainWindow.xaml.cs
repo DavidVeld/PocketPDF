@@ -2923,7 +2923,12 @@ public partial class MainWindow : Window
             TextMarkup { Leaders.Count: > 0 } tag => tag.Ending, LineMarkup line => line.Ending, CloudMarkup { TextPosition: not null } cloud => cloud.Ending,
             CadDimensionMarkup dimension => dimension.Ending, _ => null,
         };
-        AreaLineStyle? lineStyle = markup switch { CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup line => line.Style, _ => null };
+        AreaLineStyle? lineStyle = markup switch
+        {
+            CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup line => line.Style,
+            TextMarkup { HasBorder: true } boxed => boxed.BorderStyle, // a box without one leaves the picker, so new clouds keep theirs
+            _ => null,
+        };
         if (lineStyle is { } style) SelectByTag(LineStylePicker, tag => tag == style.ToString());
         if (markup is CadHatchMarkup hatch)
         {
