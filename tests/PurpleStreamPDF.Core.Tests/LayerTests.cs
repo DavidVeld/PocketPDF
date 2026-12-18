@@ -108,4 +108,38 @@ public class LayerTests
         loaded.Layers[0] = loaded.Layers[0] with { Visible = false };
         Assert.False(Dark(MarkupFile.RenderBytes(loaded, new HashSet<string>())));
     }
+
+    [Fact]
+    public void New_CAD_lines_go_on_the_active_layer_unless_the_drawing_has_only_one()
+    {
+        PdfLayer fromFile(string name, bool visible = true) => new(name, visible, FileObject: 7);
+        // None picked, or the CAD layer picked: the CAD layer.
+        Assert.Null(PdfLayers.ForNewCad([fromFile("Steel"), fromFile("Walls")], -1));
+        Assert.Null(PdfLayers.ForNewCad([fromFile("Steel"), fromFile(PdfLayers.CadLayerName)], 1));
+        // The drawing's own layers: the active one, when it has more than one.
+        Assert.Equal("Walls", PdfLayers.ForNewCad([fromFile("Steel"), fromFile("Walls")], 1));
+        // Only one layer of its own (the CAD layer not counted): the CAD layer.
+        Assert.Null(PdfLayers.ForNewCad([fromFile("0")], 0));
+        Assert.Null(PdfLayers.ForNewCad([fromFile("0"), fromFile(PdfLayers.CadLayerName)], 0));
+        // A layer the user made always wins, even as the only one.
+        Assert.Equal("Mine", PdfLayers.ForNewCad([new PdfLayer("Mine", Visible: true)], 0));
+        Assert.Equal("Mine", PdfLayers.ForNewCad([fromFile("0"), new PdfLayer("Mine", Visible: true)], 1));
+        // A layer that is off: the CAD layer, so the new line shows.
+        Assert.Null(PdfLayers.ForNewCad([fromFile("Steel"), fromFile("Walls", visible: false)], 1));
+    }
+
+    [Fact]
+    public void A_CAD_line_on_another_layer_reads_back_on_it()
+    {
+        using var source = TestPdf.Create();
+        using var saved = new TestPdf();
+        var loaded = MarkupFile.Load(source.FilePath);
+        loaded.Layers.Add(new PdfLayer("Steel", Visible: true));
+        loaded.MarkupsByPage[1] = [new CadLineMarkup { Points = [new(10, 10), new(150, 80)], Layer = "Steel" }];
+        MarkupFile.Save(loaded, loaded.MarkupsByPage, saved.FilePath);
+
+        var reloaded = MarkupFile.Load(saved.FilePath);
+        Assert.Equal("Steel", Assert.Single(reloaded.MarkupsByPage[1]).Layer);
+        Assert.DoesNotContain(reloaded.Layers, layer => layer.Name == PdfLayers.CadLayerName);
+    }
 }
