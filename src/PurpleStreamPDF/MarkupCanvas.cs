@@ -391,7 +391,11 @@ public sealed partial class MarkupCanvas : Canvas
         Width = page.ViewWidth;
         Height = page.ViewHeight;
         Redraw();
+        PageShown?.Invoke();
     }
+
+    /// <summary>After <see cref="ShowPage"/>: another page, or the same one turned.</summary>
+    public event Action? PageShown;
 
     /// <summary>The current page's text, for the Text-select tool. Null until it has been read.</summary>
     public PageText? PageText
@@ -2022,6 +2026,9 @@ public sealed partial class MarkupCanvas : Canvas
     /// <summary>What points snap to, as picked next to the Snap box.</summary>
     public IReadOnlySet<SnapKind> SnapKinds { get; set; } = Enum.GetValues<SnapKind>().ToHashSet();
 
+    /// <summary>The grid and guide lines shown on the sheet (View ▸ Grid and rulers), snapped to when nothing else is in reach; null while hidden.</summary>
+    public SheetGrid? Grid { get; set; }
+
     /// <summary>The page's scale, as real mm per point, for new measurements.</summary>
     public double MmPerPoint { get; set; } = DrawingScale.PaperMmPerPoint;
 
@@ -2258,6 +2265,9 @@ public sealed partial class MarkupCanvas : Canvas
                 (markups ?? VisibleMarkups).SelectMany(markup => Dimensioning.SnapQuadrants(markup, _page))).Snap(point, SnapRadius, from, SnapKinds)
             : null;
         _snapMarker = onMarkups is { } m && (onDrawing is not { } d || SnapIndex.Beats(m, d, point)) ? onMarkups : onDrawing;
+        // The grid and guides last: the drawing's and markups' own points are what the user is after when they are in reach.
+        if (_snapMarker == null && _pickSnaps == null && Grid != null && SnapKinds.Contains(SnapKind.Grid))
+            _snapMarker = Grid.Snap(point, SnapRadius, _screenUnitsPerPoint);
         return _snapMarker?.Point ?? point;
     }
 
@@ -3741,7 +3751,7 @@ public sealed partial class MarkupCanvas : Canvas
 
     static readonly Brush SnapBrush = CreateFrozenBrush(Color.FromRgb(0x00, 0xA8, 0x4F));
 
-    /// <summary>The usual CAD symbols: square at an end point, X at an intersection, circle at a centre, diamond at a quadrant, triangle at a midpoint, hourglass on a line.</summary>
+    /// <summary>The usual CAD symbols: square at an end point, X at an intersection, circle at a centre, diamond at a quadrant, triangle at a midpoint, hourglass on a line, a plus on the grid or a guide.</summary>
     Shape CreateSnapMarker(SnapPoint snap)
     {
         double half = GripSize * 0.75 / _screenUnitsPerPoint;
@@ -3754,6 +3764,7 @@ public sealed partial class MarkupCanvas : Canvas
             SnapKind.Center => [.. Enumerable.Range(0, 17).Select(i => new Point(x + half * Math.Cos(i * Math.PI / 8), y + half * Math.Sin(i * Math.PI / 8)))],
             SnapKind.Quadrant => [new(x, y - half), new(x + half, y), new(x, y + half), new(x - half, y), new(x, y - half)],
             SnapKind.Perpendicular => [new(x - half, y - half), new(x - half, y + half), new(x + half, y + half), new(x, y + half), new(x, y), new(x - half, y)], // ⊾
+            SnapKind.Grid => [new(x - half, y), new(x + half, y), new(x, y), new(x, y - half), new(x, y + half)], // +
             _ => [new(x - half, y - half), new(x + half, y - half), new(x - half, y + half), new(x + half, y + half), new(x - half, y - half)],
         };
         var symbol = new Polyline { Stroke = SnapBrush, StrokeThickness = 2 / _screenUnitsPerPoint, IsHitTestVisible = false };

@@ -6,6 +6,7 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- View ▸ Grid and rulers (or type GD): a grid over the sheet like graph paper, dark grey every 10 mm and light grey every 1 mm, with rulers in mm along the view. Drag out of a ruler for a guide line. Points snap to the grid and guides, which you can switch off next to Snap. Change the spacing, colours and border in View ▸ Grid settings. The grid is only on screen, never printed or saved.
 - Text boxes can have a border: select one and pick Solid, Dashed, Dash-dot or Cloud in the line style list. It is drawn in the text's colour and line weight, and None takes it off again.
 - A thin bright orange line frames the PurpleStreamPDF window while AI assistants can connect to it, so you can see at a glance which window they work in.
 - New CAD lines go on the layer picked in the Layers panel. If the drawing has only one layer of its own, they go on the CAD layer instead, but a layer you add yourself always takes them.
