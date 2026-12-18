@@ -173,6 +173,8 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         if (annotation.Elements.GetObject(AnnotationWriter.TextBoxKey) is PdfArray { Elements.Count: 2 } box)
             (label.BoxWidth, label.BoxHeight) = (box.Elements.GetReal(0), box.Elements.GetReal(1));
         label.VerticalAlign = VerticalAlignOf(annotation.Elements.GetInteger(AnnotationWriter.VerticalAlignKey));
+        if (Enum.TryParse(annotation.Elements.GetName(AnnotationWriter.BorderStyleKey).TrimStart('/'), out AreaLineStyle borderStyle)
+            && borderStyle is AreaLineStyle.Dashed or AreaLineStyle.DashDot or AreaLineStyle.Cloud) label.BorderStyle = borderStyle;
         if (annotation.Elements.GetObject(AnnotationWriter.TurnKey) is PdfArray { Elements.Count: 4 } turn)
             (label.Rotation, label.TextPosition) = (turn.Elements.GetReal(0), new PdfPoint(turn.Elements.GetReal(2), turn.Elements.GetReal(3)));
         var frame = LabelGeometry.Frame(label, page);

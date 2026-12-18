@@ -62,6 +62,13 @@ public static class LabelGeometry
     /// <summary>The box's corners as seen, turned <paramref name="degrees"/>, clockwise from the top left.</summary>
     public static ViewPoint[] Corners(ViewRect box, double degrees) => [.. box.Corners().Select(corner => Turned(corner, box, degrees))];
 
+    /// <summary>
+    /// The line a text box's border is drawn along, unturned: for a solid, dashed or dash-dot border the middle of its stroke,
+    /// so the stroke's outer edge sits on the box, as a solid one always has; for a cloud the box itself, its bumps bulging out.
+    /// </summary>
+    public static ViewPoint[] BorderLine(ViewRect frame, AreaLineStyle style, double lineWidth) =>
+        style == AreaLineStyle.Cloud ? frame.Corners() : frame.Inflate(-lineWidth / 2).Corners();
+
     /// <summary>The box's middle as seen, turned <paramref name="degrees"/>.</summary>
     public static ViewPoint Centre(ViewRect box, double degrees) => Turned(new((box.Left + box.Right) / 2, (box.Top + box.Bottom) / 2), box, degrees);
 

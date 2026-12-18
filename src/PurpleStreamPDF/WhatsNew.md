@@ -6,6 +6,7 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Text boxes can have a border: select one and pick Solid, Dashed, Dash-dot or Cloud in the line style list. It is drawn in the text's colour and line weight, and None takes it off again.
 - A thin bright orange line now frames the PurpleStreamPDF window, so you can spot it at a glance among your other windows.
 - New CAD lines go on the layer picked in the Layers panel. If the drawing has only one layer of its own, they go on the CAD layer instead, but a layer you add yourself always takes them.
 - Fixed: after zooming in close on a big sheet, other pages and new sheets could show on a much bigger white page than their real size, with the drawing small in its top-left corner.

@@ -519,6 +519,7 @@ public class MarkupFileTests
                 Assert.Equal(text.Align, actualText.Align);
                 Assert.Equal(text.LineWidth, actualText.LineWidth);
                 Assert.Equal(text.HasBorder, actualText.HasBorder);
+                Assert.Equal(text.Outline, actualText.Outline);
                 Assert.Equal(text.Rotation, actualText.Rotation, 6);
                 AssertClose(text.TextPosition, actualText.TextPosition);
                 Assert.Equal(text.Leaders.Count, actualText.Leaders.Count);

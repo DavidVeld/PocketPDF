@@ -150,6 +150,19 @@ public sealed class TextMarkup : Markup, IFillable, ILeadered
     public TextVerticalAlign VerticalAlign { get; set; }
     /// <summary>A border round the box, padded off the text.</summary>
     public bool HasBorder { get; set; }
+    /// <summary>How the border is drawn when there is one: solid, dashed, dash-dot or clouded, in the text's colour and weight.</summary>
+    public AreaLineStyle BorderStyle { get; set; } = AreaLineStyle.Solid;
+    /// <summary>The border as the line style picker shows it: <see cref="AreaLineStyle.None"/> without one.</summary>
+    public AreaLineStyle Outline => HasBorder ? BorderStyle : AreaLineStyle.None;
+
+    /// <summary>Gives the box a border drawn in <paramref name="style"/>, or none for <see cref="AreaLineStyle.None"/>. True if that changed it.</summary>
+    public bool SetOutline(AreaLineStyle style)
+    {
+        if (style == Outline) return false;
+        HasBorder = style != AreaLineStyle.None;
+        if (HasBorder) BorderStyle = style;
+        return true;
+    }
     /// <summary>How far the box is turned, in degrees anticlockwise as seen, about its top-left corner (<see cref="TextPosition"/>).</summary>
     public double Rotation { get; set; }
 
