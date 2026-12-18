@@ -96,6 +96,9 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
     </Window.Resources>
+    <!-- The app's signature: a 1 px bright orange line around the whole window, inside the window frame so it stays in
+         view when the window is maximised. -->
+    <Border BorderBrush="#FF8C00" BorderThickness="1">
     <Grid>
     <DockPanel>
         <!-- File and Edit commands live in this menu only. Every drawing tool is both a button in the bar down the right
@@ -1447,4 +1450,5 @@
     <!-- "Show me the tricks": dims the window and lights up one area at a time. Transparent, so it takes every click. -->
     <Canvas x:Name="TricksOverlay" Visibility="Collapsed" Background="Transparent" MouseDown="OnTricksClick" SizeChanged="OnTricksResized" />
     </Grid>
+    </Border>
 </Window>
