@@ -96,9 +96,9 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
     </Window.Resources>
-    <!-- The app's signature: a 1 px bright orange line around the whole window, inside the window frame so it stays in
-         view when the window is maximised. -->
-    <Border BorderBrush="#FF8C00" BorderThickness="1">
+    <!-- The app's signature: a 1 px bright orange line around the whole window while AI assistants can connect to it,
+         inside the window frame so it stays in view when the window is maximised. UpdateAssistantConnection shows it. -->
+    <Border x:Name="AssistantFrame" BorderBrush="#FF8C00" BorderThickness="0">
     <Grid>
     <DockPanel>
         <!-- File and Edit commands live in this menu only. Every drawing tool is both a button in the bar down the right

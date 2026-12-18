@@ -148,6 +148,7 @@ public partial class MainWindow
         if (_assistantServer is { } running)
         {
             _assistantServer = null;
+            AssistantFrame.BorderThickness = new System.Windows.Thickness(0);
             await running.DisposeAsync();
             NoticeStatus.Text = "AI assistants can no longer connect";
             return;
@@ -167,6 +168,7 @@ public partial class MainWindow
         {
             await server.StartAsync();
             _assistantServer = server;
+            AssistantFrame.BorderThickness = new System.Windows.Thickness(1); // the orange frame: this window is the one assistants reach
             NoticeStatus.Text = $"AI assistants can connect at {AssistantAddress}";
         }
         catch (Exception exception)
