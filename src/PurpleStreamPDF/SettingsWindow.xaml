@@ -50,6 +50,12 @@
         <DataTemplate DataType="{x:Type local:ChoiceRow}">
             <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" ItemStringFormat="{Binding Format}" MinWidth="130" />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type local:SizeRow}">
+            <StackPanel Orientation="Horizontal">
+                <ComboBox ItemsSource="{Binding Choices}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" MinWidth="130" />
+                <TextBlock Text="mm" VerticalAlignment="Center" Margin="6,0,0,0" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type local:CheckRow}">
             <CheckBox IsChecked="{Binding Value}" MinWidth="0" />
         </DataTemplate>
@@ -83,6 +89,14 @@
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}"
                                Text="Symbols: one DXF or script per symbol, drawn 1:1 in millimetres with its insertion point at 0,0, in subfolders by kind; a folder inside one (Steel\UB) shows as one row with a menu. The shared folder is only read, never written to. Untick a folder to leave it out of the palette." />
                     <ListView x:Name="PaletteList" Style="{StaticResource SettingList}" />
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Grid">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}"
+                               Text="View ▸ Grid and rulers shows a grid over the sheet like technical graph paper, with rulers along the view. Sizes are in mm on paper, whatever the drawing's scale. Pick a size or type your own. Lines too close together to see at the zoom are left out. The grid is only on screen: it is never printed or saved in the PDF." />
+                    <ListView x:Name="GridList" Style="{StaticResource SettingList}" />
                 </DockPanel>
             </TabItem>
 

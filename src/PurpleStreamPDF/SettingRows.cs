@@ -54,6 +54,23 @@ public sealed class ChoiceRow(string group, string name, IEnumerable<object> cho
     public string? Format { get; } = format;
 }
 
+/// <summary>
+/// A size in mm, picked from <see cref="Choices"/> or typed. <paramref name="none"/>, if given, is listed first and means 0.
+/// <see cref="Mm"/> is null while what is typed isn't a size; the window checks before saving.
+/// </summary>
+public sealed class SizeRow(string group, string name, IEnumerable<double> choices, double current, Action<double> save, string? none = null)
+    : SettingRow(group, name, Show(current, none), value => save(Read((string?)value, none) ?? current))
+{
+    public List<string> Choices { get; } = [.. none is null ? Array.Empty<string>() : [none], .. choices.Select(mm => Show(mm, null))];
+
+    public double? Mm => Read(Value as string, none);
+
+    static string Show(double mm, string? none) => mm == 0 && none != null ? none : mm.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture);
+
+    static double? Read(string? text, string? none) =>
+        none != null && string.Equals(text?.Trim(), none, StringComparison.OrdinalIgnoreCase) ? 0 : PurpleStreamPDF.Core.SheetGrid.ParseMm(text ?? "");
+}
+
 /// <summary>A folder, or null for <see cref="Empty"/>; the reset button (<see cref="ResetLabel"/>) puts it back to null.</summary>
 public sealed class FolderRow(string group, string name, string? folder, string empty, string resetLabel, Action<string?> save)
     : SettingRow(group, name, folder, value => save((string?)value))

@@ -62,7 +62,9 @@ public partial class MainWindow : Window
             _sharpenTimer.Stop();
             _sharpenTimer.Start();
             ShowViewArea();
+            PlaceRulers();
         }; // also on zoom and window resize
+        SetUpGrid();
         MarkupLayer.MarkupsChanged += () =>
         {
             _doc?.History.Commit(CurrentPageIndex);
@@ -435,7 +437,9 @@ public partial class MainWindow : Window
     {
         PagesToggle.IsChecked = _settings.PagesPanelOpen;
         SnapToggle.IsChecked = MarkupLayer.SnapEnabled = _settings.Snap;
-        MarkupLayer.SnapKinds = Enum.GetValues<SnapKind>().Where(kind => !_settings.SnapsOff.Contains(kind.ToString())).ToHashSet();
+        ReadSnapKinds();
+        GridMenuItem.IsChecked = _settings.ShowGrid;
+        ApplyGridStyle();
         LineWeightsMenuItem.IsChecked = _settings.LineWeights;
         MarkupLayer.CadHairlines = !_settings.LineWeights;
         SharpZoomMenuItem.IsChecked = _settings.SharpZoom;
@@ -469,6 +473,7 @@ public partial class MainWindow : Window
         _settings.Maximized = WindowState == WindowState.Maximized;
         _settings.PagesPanelOpen = PagesToggle.IsChecked == true;
         _settings.Snap = SnapToggle.IsChecked == true;
+        _settings.ShowGrid = GridMenuItem.IsChecked;
         _settings.LineWeights = LineWeightsMenuItem.IsChecked;
         _settings.SharpZoom = SharpZoomMenuItem.IsChecked;
         _settings.AreaShape = (string)((FrameworkElement)ShapePicker.SelectedItem).Tag;
@@ -498,6 +503,7 @@ public partial class MainWindow : Window
             (SnapKind.Endpoint, "_End points"), (SnapKind.Intersection, "_Intersections"), (SnapKind.Center, "_Centres of circles"),
             (SnapKind.Quadrant, "_Quadrants of circles and arcs"),
             (SnapKind.Midpoint, "_Midpoints"), (SnapKind.Perpendicular, "_Perpendicular (square off the last point)"), (SnapKind.Nearest, "_Nearest point on a line"),
+            (SnapKind.Grid, "Snap to _grid and guide lines (with View ▸ Grid and rulers on)"),
         })
         {
             var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = MarkupLayer.SnapKinds.Contains(kind), StaysOpenOnClick = true };
@@ -2239,6 +2245,8 @@ public partial class MainWindow : Window
         UpdateToolPalette();
         ShowSymbols(); // the switch or the folders may have changed
         UpdateAssistantConnection();
+        ReadSnapKinds(); // Snap to grid is on the Grid tab too
+        ApplyGridStyle();
     }
 
     /// <summary>Boxes the words on this page that the Windows spell checker doesn't know.</summary>
@@ -3272,7 +3280,7 @@ public partial class MainWindow : Window
     {
         zoom = Math.Clamp(zoom, 0.05, 32);
         Zoom.ScaleX = Zoom.ScaleY = zoom;
-        MarkupLayer.ScreenUnitsPerPoint = zoom * DipPerPoint;
+        MarkupLayer.ScreenUnitsPerPoint = GridLayer.ScreenUnitsPerPoint = zoom * DipPerPoint;
         if (!ZoomBox.IsKeyboardFocused) ShowZoom();
         _rerenderTimer.Stop();
         _rerenderTimer.Start();

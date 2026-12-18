@@ -65,6 +65,7 @@ public sealed class ShortcutMap
         new("SelectAll", "Select all", "SA"),
         new("Snap", "Snap on or off", "SO"),
         new("LineWeights", "Line weights on or off", "TL"),
+        new("Grid", "Grid and rulers on or off", "GD"),
     ];
 
     readonly Dictionary<string, List<string>> _keys;

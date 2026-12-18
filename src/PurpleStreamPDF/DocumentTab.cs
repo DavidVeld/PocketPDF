@@ -44,6 +44,9 @@ public sealed class DocumentTab(LoadedPdf loaded, PdfRenderer pdf, string filePa
 
     public UndoHistory History { get; } = StartHistory(loaded);
 
+    /// <summary>The guide lines dragged out of the rulers, the same on every page. Only a view: never saved.</summary>
+    public List<Guide> Guides { get; } = [];
+
     /// <summary>File annotations the pages are currently drawn without.</summary>
     public IReadOnlySet<string> HiddenAnnotations { get; set; } = new HashSet<string>();
 
