@@ -231,6 +231,7 @@ public static class MarkupFile
                         removedAnnotations.Add(annotation);
                         annotations.Elements.RemoveAt(i);
                     }
+                    else if (annotationOf.ContainsKey(markup)) annotations.Elements.RemoveAt(i); // listed twice in a malformed file: once will do
                     else
                     {
                         annotationOf[markup] = annotations.Elements[i];
@@ -244,21 +245,7 @@ public static class MarkupFile
                 AnnotationsOf(page).Elements.Add(annotationOf[markup] = AnnotationWriter.Create(document, markup, geometry).Reference!);
             if (annotationOf.Count > 1) Restack(AnnotationsOf(page), markups.Where(annotationOf.ContainsKey).OrderBy(Markup.StackingBand).Select(markup => annotationOf[markup]));
 
-            // shortcut: a page that already has viewports (another viewer's) keeps them as they are, so a scale set here isn't saved on it; write into them if that matters.
-            if (loaded.MmPerPointByPage.TryGetValue(pageIndex, out double mmPerPoint) && !page.Elements.ContainsKey("/VP"))
-            {
-                var viewport = new PdfDictionary(document)
-                {
-                    Elements =
-                    {
-                        ["/Type"] = new PdfName("/Viewport"),
-                        ["/BBox"] = new PdfArray(document, new PdfReal(geometry.Left), new PdfReal(geometry.Bottom), new PdfReal(geometry.Right), new PdfReal(geometry.Top)),
-                        ["/Name"] = new PdfString("Sheet"),
-                        ["/Measure"] = MeasureDictionary.Create(document, mmPerPoint),
-                    },
-                };
-                page.Elements["/VP"] = new PdfArray(document, viewport);
-            }
+            if (loaded.MmPerPointByPage.TryGetValue(pageIndex, out double mmPerPoint)) WriteScale(document, page, geometry, mmPerPoint);
             WriteRotation(page, geometry);
         }
     }
@@ -269,16 +256,63 @@ public static class MarkupFile
         if (PageGeometry.FromPage(page).Rotation != geometry.Rotation) page.Elements["/Rotate"] = new PdfInteger(geometry.Rotation);
     }
 
+    /// <summary>Marks the viewport that holds the page's scale as set in PurpleStreamPDF, where the page has viewports with other scales too.</summary>
+    const string PageScaleKey = "/PocketPDFPageScale";
+
     /// <summary>
-    /// The scale the page's viewports have, or null if they have none, or different ones (a 1:100 plan beside a 1:20
-    /// detail): one page-wide scale would then measure one of them wrong, so the user sets the scale instead.
+    /// The scale the user set for the page, or else the one its viewports have. Null if they have none, or different ones
+    /// (a 1:100 plan beside a 1:20 detail): one page-wide scale would then measure one of them wrong, so the user sets the scale instead.
     /// </summary>
     static double? ViewportScale(PdfPage page)
     {
-        if (page.Elements.GetObject("/VP") is not PdfArray viewports) return null;
-        var scales = viewports.Elements.Select(item => Resolve(item) is PdfDictionary viewport ? MeasureDictionary.MmPerPoint(viewport.Elements["/Measure"]) : null)
-            .OfType<double>().ToList();
-        return scales.Count > 0 && scales.All(scale => Math.Abs(scale - scales[0]) <= scales[0] * 1e-6) ? scales[0] : null;
+        var viewports = Viewports(page);
+        if (viewports.Find(viewport => viewport.Elements.ContainsKey(PageScaleKey)) is { } pageWide && ScaleOf(pageWide) is { } set) return set;
+        var scales = viewports.Select(ScaleOf).OfType<double>().ToList();
+        return scales.Count > 0 && scales.All(scale => SameScale(scale, scales[0])) ? scales[0] : null;
+    }
+
+    static List<PdfDictionary> Viewports(PdfPage page) =>
+        page.Elements.GetObject("/VP") is PdfArray viewports ? viewports.Elements.Select(Resolve).OfType<PdfDictionary>().ToList() : [];
+
+    static double? ScaleOf(PdfDictionary viewport) => MeasureDictionary.MmPerPoint(viewport.Elements["/Measure"]);
+
+    static bool SameScale(double a, double b) => Math.Abs(a - b) <= b * 1e-6;
+
+    /// <summary>
+    /// Gives the page this scale, if it isn't the one it has in the file. Viewports that all had one scale get the new
+    /// one. Where they differ they stay, and the page's scale goes in a viewport of its own, first: other viewers use the
+    /// last viewport a point lies in, so there the details keep theirs.
+    /// </summary>
+    static void WriteScale(PdfDocument document, PdfPage page, PageGeometry geometry, double mmPerPoint)
+    {
+        var inFile = ViewportScale(page);
+        if (inFile is { } same && SameScale(same, mmPerPoint)) return;
+        // New dictionaries: pages may share the ones in the file.
+        var viewports = Viewports(page).Where(viewport => !viewport.Elements.ContainsKey(PageScaleKey)).Select(viewport =>
+        {
+            var copy = new PdfDictionary(document);
+            foreach (var key in viewport.Elements.Keys) copy.Elements[key] = viewport.Elements[key];
+            return copy;
+        }).ToList();
+        var scaled = viewports.Where(viewport => ScaleOf(viewport) != null).ToList();
+        if (scaled.Count > 0 && scaled.All(viewport => SameScale(ScaleOf(viewport)!.Value, ScaleOf(scaled[0])!.Value)))
+            foreach (var viewport in scaled) viewport.Elements["/Measure"] = MeasureDictionary.Create(document, mmPerPoint);
+        else
+        {
+            var sheet = new PdfDictionary(document)
+            {
+                Elements =
+                {
+                    ["/Type"] = new PdfName("/Viewport"),
+                    ["/BBox"] = new PdfArray(document, new PdfReal(geometry.Left), new PdfReal(geometry.Bottom), new PdfReal(geometry.Right), new PdfReal(geometry.Top)),
+                    ["/Name"] = new PdfString("Sheet"),
+                    ["/Measure"] = MeasureDictionary.Create(document, mmPerPoint),
+                },
+            };
+            if (scaled.Count > 0) sheet.Elements[PageScaleKey] = new PdfBoolean(true);
+            viewports.Insert(0, sheet);
+        }
+        page.Elements["/VP"] = new PdfArray(document, viewports.ToArray<PdfItem>());
     }
 
     /// <summary>Reads the editable annotations on a page into markups. Each markup remembers which annotation it came from.</summary>
@@ -316,11 +350,12 @@ public static class MarkupFile
     {
         var markups = new List<Markup>();
         if (page.Elements.GetObject("/Annots") is not PdfArray annotations) return markups;
+        var seen = new HashSet<string>(); // a malformed file can list one annotation twice
 
         for (int i = 0; i < annotations.Elements.Count; i++)
         {
             if (Resolve(annotations.Elements[i]) is not PdfDictionary annotation) continue;
-            if (AnnotationReader.TryRead(annotation, geometry) is not { } markup) continue;
+            if (AnnotationReader.TryRead(annotation, geometry) is not { } markup || !seen.Add(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue;
             var rect = annotation.Elements.GetRectangle("/Rect");
             var bounds = new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rect.X1, rect.X2), Math.Max(rect.Y1, rect.Y2));
             markup.Origin = new AnnotationOrigin(AnnotationKey(annotations.Elements[i], pageIndex, i), markup.Fingerprint(), bounds);
