@@ -8,7 +8,7 @@ public sealed record SkippedFile(string FilePath, string Reason);
 
 public sealed record CombineResult(int PageCount, IReadOnlyList<SkippedFile> SkippedFiles);
 
-/// <summary>Joins PDFs into one, all pages in the given order. Keeps page rotation and markups; drops bookmarks.</summary>
+/// <summary>Joins PDFs into one, all pages in the given order. Keeps page rotation, markups and layers; drops bookmarks.</summary>
 public static class PdfCombiner
 {
     /// <summary>
@@ -32,7 +32,8 @@ public static class PdfCombiner
                     skipped.Add(new(inputPath, "it's protected against changes"));
                     continue;
                 }
-                foreach (var page in input.Pages) output.AddPage(page);
+                var layers = new LayerImport(output, input);
+                layers.Finish(input.Pages.Cast<PdfPage>().Select(page => output.AddPage(page)).ToList());
             }
             catch (PasswordProtectedPdfException)
             {

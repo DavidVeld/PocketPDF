@@ -72,7 +72,8 @@ public static class PageEditor
     {
         using var document = Open(pdfBytes);
         using var other = OpenToImport(otherPath);
-        for (int i = 0; i < other.PageCount; i++) document.Pages.Insert(pageIndex + i, other.Pages[i]);
+        var layers = new LayerImport(document, other);
+        layers.Finish(Enumerable.Range(0, other.PageCount).Select(i => document.Pages.Insert(pageIndex + i, other.Pages[i])).ToList());
         return Save(document);
     }
 
@@ -90,10 +91,13 @@ public static class PageEditor
             throw new ArgumentException("Each page to replace must be in the document.", nameof(pages));
         if (other.PageCount < sorted.Count)
             throw new InvalidOperationException($"{Path.GetFileName(otherPath)} has {other.PageCount} page{(other.PageCount == 1 ? "" : "s")}, too few to replace {sorted.Count}.");
+        var layers = new LayerImport(document, other);
+        var addedPages = new List<PdfPage>();
         for (int i = 0; i < sorted.Count; i++)
         {
             var old = document.Pages[sorted[i]];
             var added = document.Pages.Insert(sorted[i], other.Pages[i]);
+            addedPages.Add(added);
             if (old.Elements.GetObject("/Annots") is PdfArray oldAnnotations)
             {
                 var annotations = added.Elements.GetObject("/Annots") as PdfArray ?? new PdfArray(document);
@@ -108,6 +112,7 @@ public static class PageEditor
             if (!added.Elements.ContainsKey("/VP") && old.Elements["/VP"] is { } viewports) added.Elements["/VP"] = viewports;
             document.Pages.Remove(old);
         }
+        layers.Finish(addedPages);
         return Save(document);
     }
 

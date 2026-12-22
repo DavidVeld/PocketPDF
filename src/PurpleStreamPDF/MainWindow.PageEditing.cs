@@ -92,11 +92,13 @@ public partial class MainWindow
         MarkupLayer.FinishTextEditing();
         Dictionary<int, List<PdfRect>> masks;
         IReadOnlyList<int> asImages;
+        int partlyCovered;
         try
         {
             var bytes = MarkupFile.SaveToBytes(doc.Loaded);
             masks = Redaction.MaskAreas(bytes);
             asImages = masks.Count == 0 ? [] : Redaction.PagesTurnedToImages(bytes);
+            partlyCovered = Redaction.CountPartlyCovered(bytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -114,9 +116,12 @@ public partial class MainWindow
         string images = asImages.Count == 0 ? "" :
             $"\n\n{(asImages.Count == 1 ? $"Page {asImages[0] + 1} becomes an image of itself" : $"Pages {CompactList(asImages)} become images of themselves")}, "
             + "because some of what a mask covers there can't be cut out on its own. Its text can then no longer be selected or searched, and its lines no longer snap.";
+        string markups = partlyCovered == 0 ? "" :
+            $"\n\n{(partlyCovered == 1 ? "1 markup with text or a picture is" : $"{partlyCovered} markups with text or a picture are")} only partly under a mask, and "
+            + $"{(partlyCovered == 1 ? "goes" : "go")} completely: a part can't be cut out of {(partlyCovered == 1 ? "it" : "them")}.";
         if (MessageBox.Show(this, $"Take out for good everything under the {count} mask{(count == 1 ? "" : "s")} on {where}?\n\n"
                 + "Text that reaches under a mask goes whole, lines and images are cut at its edge, and markups it covers go too. "
-                + $"The masks stay, as the boxes that show where something was taken out.{images}\n\n"
+                + $"The masks stay, as the boxes that show where something was taken out.{markups}{images}\n\n"
                 + "This can't be undone, but the file only changes when you save it.",
                 "Apply redactions", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         if (EditPages(Redaction.Apply, [CurrentPageIndex])) NoticeStatus.Text = $"Applied {count} redaction{(count == 1 ? "" : "s")}: save to write them to the file";

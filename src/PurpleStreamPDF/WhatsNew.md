@@ -6,6 +6,13 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Fixed: a drawing scale you change on a sheet that already had one is now saved. Before, the old scale came back when you opened the file again, so check the scale on sheets you corrected earlier.
+- Apply redactions now also takes out notes, stamps and pictures that are only partly under a mask. The warning says how many there are.
+- Fixed: combined files, and pages inserted from another file, keep their layers, and layers that were off stay off.
+- Fixed: switching the CAD layer off hides saved CAD lines straight after opening a file.
+- Trimming or joining CAD lines keeps their line style and layer.
+- Fixed: black and grey markups made in other programs no longer turn red when you edit them.
+- Fixed: files with thousands of bookmarks, and files that list a markup twice, can be saved.
 - Text boxes can have a border: select one and pick Solid, Dashed, Dash-dot or Cloud in the line style list. It is drawn in the text's colour and line weight, and None takes it off again.
 - A thin bright orange line frames the PurpleStreamPDF window while AI assistants can connect to it, so you can see at a glance which window they work in.
 - New CAD lines go on the layer picked in the Layers panel. If the drawing has only one layer of its own, they go on the CAD layer instead, but a layer you add yourself always takes them.
