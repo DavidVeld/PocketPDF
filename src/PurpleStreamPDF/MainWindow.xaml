@@ -188,6 +188,14 @@
                 </MenuItem>
             </MenuItem>
             <MenuItem Header="_View">
+                <MenuItem x:Name="GridMenuItem" Header="_Grid and rulers" IsCheckable="True" Click="OnGridToggled" Tag="GridMenuItem"
+                          ToolTip="A grid over the sheet like graph paper, in mm on paper, and rulers along the view. Drag out of a ruler for a guide line. Points snap to the grid and guides (Snap to grid in the snap settings). Only on screen: never printed or saved">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE80A;" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Grid se_ttings…" Click="OnGridSettings" ToolTip="The grid's spacing, colours and border">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE713;" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
                 <MenuItem x:Name="LineWeightsMenuItem" Header="Line _weights" IsCheckable="True" IsChecked="True" Click="OnLineWeightsToggled"
                           ToolTip="Off draws every line of the drawing, and the CAD lines and circles, one pixel wide, for easier reading. Other markups, printing and saved files keep their line weights.">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,4.5 H17" /><Path Style="{StaticResource IconLine}" Data="M3,10 H17" StrokeThickness="2" /><Path Style="{StaticResource IconLine}" Data="M3,15.5 H17" StrokeThickness="3" /></Grid></Viewbox></MenuItem.Icon>
@@ -1366,6 +1374,16 @@
         </Border>
 
         <Grid>
+            <!-- View ▸ Grid and rulers: rulers in mm along the top and left of the view (SheetRuler.cs, MainWindow.Grid.cs). -->
+            <DockPanel>
+            <DockPanel x:Name="TopRulerRow" DockPanel.Dock="Top" Height="22" Visibility="Collapsed">
+                <Border x:Name="RulerCorner" DockPanel.Dock="Left" Width="22" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,0,1,1" ToolTip="Right-click a ruler to clear the guides" />
+                <local:SheetRuler x:Name="TopRuler" Cursor="SizeNS" ClipToBounds="True"
+                                  ToolTip="Drag down onto the sheet for a level guide line. Drag a guide's mark to move it, or back onto the ruler to take it away" />
+            </DockPanel>
+            <local:SheetRuler x:Name="LeftRuler" IsVertical="True" DockPanel.Dock="Left" Width="22" Visibility="Collapsed" Cursor="SizeWE" ClipToBounds="True"
+                              ToolTip="Drag right onto the sheet for an upright guide line. Drag a guide's mark to move it, or back onto the ruler to take it away" />
             <ScrollViewer x:Name="Scroller" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" Focusable="False"
                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           PreviewMouseWheel="OnWheel" PreviewMouseDown="OnMouseDown"
@@ -1389,6 +1407,12 @@
                         <!-- Canvas units are PDF points; this scale turns them into screen units (96 per inch).
                              No layout rounding: it would round each shape's position and size to whole points before the zoom,
                              pulling small concentric circles (a CHS at 1:20) visibly off centre. -->
+                        <!-- View ▸ Grid and rulers: the grid and guide lines, in points like the markups; on screen only. -->
+                        <local:SheetGridLayer x:Name="GridLayer" HorizontalAlignment="Left" VerticalAlignment="Top" UseLayoutRounding="False" Visibility="Collapsed">
+                            <local:SheetGridLayer.LayoutTransform>
+                                <ScaleTransform ScaleX="1.3333333333333333" ScaleY="1.3333333333333333" />
+                            </local:SheetGridLayer.LayoutTransform>
+                        </local:SheetGridLayer>
                         <local:MarkupCanvas x:Name="MarkupLayer" UseLayoutRounding="False">
                             <local:MarkupCanvas.LayoutTransform>
                                 <ScaleTransform ScaleX="1.3333333333333333" ScaleY="1.3333333333333333" />
@@ -1397,6 +1421,7 @@
                     </Grid>
                 </Border>
             </ScrollViewer>
+            </DockPanel>
 
             <!-- Experimental (View ▸ Size box at cursor): the CAD size boxes of the status bar, mirrored next to the cursor.
                  Typing still goes into the status bar boxes; these show what is in them. See MainWindow.CursorSizeBox.cs. -->

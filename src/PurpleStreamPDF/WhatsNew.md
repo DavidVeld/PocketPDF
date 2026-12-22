@@ -6,6 +6,7 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- View ▸ Grid and rulers (or type GD): a grid over the sheet like graph paper, dark grey every 10 mm and light grey every 1 mm, with rulers in mm along the view. Drag out of a ruler for a guide line. Points snap to the grid and guides, which you can switch off next to Snap. Change the spacing, colours and border in View ▸ Grid settings. The grid is only on screen, never printed or saved.
 - Fixed: a drawing scale you change on a sheet that already had one is now saved. Before, the old scale came back when you opened the file again, so check the scale on sheets you corrected earlier.
 - Apply redactions now also takes out notes, stamps and pictures that are only partly under a mask. The warning says how many there are.
 - Fixed: combined files, and pages inserted from another file, keep their layers, and layers that were off stay off.

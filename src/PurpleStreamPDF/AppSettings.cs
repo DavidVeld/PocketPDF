@@ -60,6 +60,10 @@ public sealed class AppSettings
     public bool CursorSizeBox { get; set; } = true;
     /// <summary>The snaps switched off next to the Snap box, by name, so snaps added later start on.</summary>
     public List<string> SnapsOff { get; set; } = [];
+    /// <summary>The grid over the sheet and the rulers (View ▸ Grid and rulers).</summary>
+    public bool ShowGrid { get; set; }
+    /// <summary>How the grid looks (View ▸ Grid settings).</summary>
+    public GridStyle Grid { get; set; } = new();
     /// <summary>False shows the drawing's lines one pixel wide.</summary>
     public bool LineWeights { get; set; } = true;
     /// <summary>Zoomed in past the page image's size, the part in view is drawn sharp.</summary>
@@ -189,6 +193,21 @@ public sealed class DimensionStyle
     public LineEnding Ending { get; set; } = LineEnding.Tick;
     /// <summary>Text height on paper, in points.</summary>
     public double TextSize { get; set; } = CadDimensionMarkup.DefaultTextSize;
+}
+
+/// <summary>The grid over the sheet: like technical graph paper, dark major lines and light minor ones, in mm on paper.</summary>
+public sealed class GridStyle
+{
+    public double MajorMm { get; set; } = 10;
+    /// <summary>0 for no minor lines.</summary>
+    public double MinorMm { get; set; } = 1;
+    /// <summary>How far in from the sheet's edges the grid stops.</summary>
+    public double BorderMm { get; set; } = 10;
+    public string MajorColor { get; set; } = "#808080";
+    public string MinorColor { get; set; } = "#D9D9D9";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public GridSpacing Spacing => new(MajorMm, MinorMm, BorderMm);
 }
 
 /// <summary>Shows a path's file name or its folder, for the recent files list.</summary>

@@ -15,13 +15,14 @@ namespace PurpleStreamPDF;
 public partial class SettingsWindow : Window
 {
     public const string ToolPaletteTab = "Tool palette";
+    public const string GridTab = "Grid";
 
     static readonly double[] LineWidths = [0.25, 0.35, 0.5, 0.7, 1, 1.5, 2, 3];
     static readonly double[] Margins = [0, 0.5, 1, 1.5, 2, 3, 5];
     static readonly double[] TextSizes = [6, 7, 8, 9, 10, 12, 14];
     const string Points = "{0:0.##} pt";
 
-    readonly List<SettingRow> _rows; // the General and Tool palette lists
+    readonly List<SettingRow> _rows; // the General, Tool palette and Grid lists
     readonly List<KeysRow> _shortcutRows;
     readonly string _shortcutsAtStart;
 
@@ -72,9 +73,28 @@ public partial class SettingsWindow : Window
                 if (!on) settings.HiddenSymbolGroups.Add(key);
             })),
         ];
-        _rows = [.. general, .. palette];
+        var grid = settings.Grid;
+        const string GridNote = "In mm on paper. Pick a size or type your own";
+        List<SettingRow> gridRows =
+        [
+            new SizeRow("Grid", "Major lines every", GridSpacing.UsualSpacings, grid.MajorMm, value => grid.MajorMm = value)
+                { Note = $"{GridNote}. Drawn in the major colour" },
+            new SizeRow("Grid", "Minor lines every", GridSpacing.UsualSpacings, grid.MinorMm, value => grid.MinorMm = value, none: "None")
+                { Note = $"{GridNote}, smaller than the major spacing; None for major lines only" },
+            new ColorRow("Grid", "Major line colour", grid.MajorColor, value => grid.MajorColor = value) { Note = "Dark grey to start with" },
+            new ColorRow("Grid", "Minor line colour", grid.MinorColor, value => grid.MinorColor = value) { Note = "Light grey to start with" },
+            new SizeRow("Grid", "Border from the sheet's edge", [0, 5, 10, 20, 100], grid.BorderMm, value => grid.BorderMm = value)
+                { Note = "How far in from the sheet's edges the grid stops; a frame is drawn there. 0 runs the grid to the edges" },
+            new CheckRow("Snapping", "Snap to grid and guide lines", !settings.SnapsOff.Contains(nameof(SnapKind.Grid)), on =>
+            {
+                settings.SnapsOff.Remove(nameof(SnapKind.Grid));
+                if (!on) settings.SnapsOff.Add(nameof(SnapKind.Grid));
+            }) { Note = "While the grid is shown, points snap to its lines and to the guides when no point of the drawing or the markups is in reach. Hold Ctrl not to snap. Also next to the Snap box" },
+        ];
+        _rows = [.. general, .. palette, .. gridRows];
         Show(GeneralList, general);
         Show(PaletteList, palette);
+        Show(GridList, gridRows);
 
         _shortcutsAtStart = ShortcutFile.Load().Format();
         var map = ShortcutMap.Parse(_shortcutsAtStart, out _);
@@ -152,6 +172,12 @@ public partial class SettingsWindow : Window
 
     void OnOk(object sender, RoutedEventArgs e)
     {
+        if (_rows.OfType<SizeRow>().FirstOrDefault(row => row.Mm == null) is { } wrong)
+        {
+            Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().First(item => (string)item.Header == GridTab);
+            MessageBox.Show(this, $"{wrong.Name}: type a size in mm, from 0 to 1000.", "Grid");
+            return;
+        }
         if (EditedShortcuts() is not { } shortcuts) return;
         if (shortcuts.Format() != _shortcutsAtStart) ShortcutFile.Save(shortcuts); // untouched, a file edited by hand meanwhile stays as it is
         foreach (var row in _rows) row.Save();

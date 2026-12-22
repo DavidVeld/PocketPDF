@@ -142,6 +142,11 @@ public partial class MainWindow
                     LineWeightsMenuItem.IsChecked = !LineWeightsMenuItem.IsChecked;
                     OnLineWeightsToggled(LineWeightsMenuItem, new RoutedEventArgs());
                 }, null),
+                ["Grid"] = (() =>
+                {
+                    GridMenuItem.IsChecked = !GridMenuItem.IsChecked;
+                    UpdateGrid();
+                }, GridMenuItem),
             };
             Debug.Assert(ShortcutMap.Commands.All(command => _shortcutCommands.ContainsKey(command.Id)), "a shortcut command with nothing to run");
             return _shortcutCommands;

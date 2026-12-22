@@ -32,6 +32,12 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   of circles and arcs, due left, right, above and below the centre) and midpoints,
   square off the last point placed (perpendicular), and to the corners, edges, circle centres and quadrants of the
   markups and CAD lines drawn on it. The button next to Snap in the status bar picks which of these are on.
+- **Grid and rulers** (View ▸ Grid and rulers, or GD): a grid over the sheet like technical graph paper, dark grey
+  lines every 10 mm and light grey every 1 mm on paper, stopping 10 mm in from the sheet's edges, with rulers in mm along
+  the top and left of the view. Drag out of a ruler for a guide line; drag its mark on the ruler to move it, right-click
+  the ruler to take guides away. Points snap to the grid and the guides when nothing of the drawing or the markups is in
+  reach (Snap to grid, next to Snap). Spacing, colours and border are in View ▸ Grid settings. Only on screen: the grid
+  and guides are never printed or saved in the PDF.
 - **QA checks**: *Check text overlaps* boxes every piece of text on the page that lines, arrows or fills run through;
   *Check spelling* boxes the words that aren't in the dictionary, text in capitals included. *Clear QA markers*
   removes these boxes from the whole document in one go. Their look is set in File ▸ Settings.
@@ -272,7 +278,7 @@ round a closed one) and, for a closed one, its area.
 | --- | --- |
 | File | New sheet, Open, Open recent, Save, Save as, Close, Import DXF, Export ▸ PNG, Word document and DXF, Print, Settings, Exit |
 | Edit | Undo, Redo, Copy, Paste, Paste in place, Delete, Select all |
-| View | Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
+| View | Grid and rulers, Grid settings, Line weights (off draws every line of the drawing, and the CAD lines and circles, one pixel wide), Sharp close zoom (zoomed in close on a big sheet, redraws the part in view sharp), Show CAD layer, Tool palette, Layers, Dark mode |
 | Modify | Select, Select text, Create similar, Match properties; Move, Copy, Rotate, Mirror; Bring to front, Bring forward, Send backward, Send to back; Align left, centre, right, top, middle, bottom, Distribute horizontally and vertically; Align text box widths; Remove leaders |
 | Draw | Text, Callout, Tag, Cloud, Pen, Highlight, Line, Rectangle, Mask |
 | Tools | Measure, Calibrate, Refresh to scale; the QA checks (Compare with old revision, Check text overlaps, Check spelling, Clear QA markers); Place PDF or image, Apply redactions, Rotate page |
@@ -368,6 +374,7 @@ dimension, and so on. See [Tools](#tools) for the drawing tools; the others are:
 | ZF or ZE | Fit the page in the window | PP | Properties |
 | DE | Delete | SA | Select all |
 | SO | Snap on or off | TL | Line weights on or off |
+| GD | Grid and rulers on or off | | |
 | CS | Create similar: the tool that draws the selected markup, in its style | RF | Refresh to scale (dashed lines and dimensions) |
 
 **Double-press Alt** to see every shortcut on its button (and the ones without a button in a list); any key or click

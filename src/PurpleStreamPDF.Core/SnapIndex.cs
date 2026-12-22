@@ -1,7 +1,7 @@
 namespace PurpleStreamPDF.Core;
 
-/// <summary>What a snap lands on, in the order they win when several are in reach.</summary>
-public enum SnapKind { Endpoint, Intersection, Center, Quadrant, Midpoint, Perpendicular, Nearest }
+/// <summary>What a snap lands on, in the order they win when several are in reach. Grid (the grid and guide lines, see <see cref="SheetGrid"/>) only when nothing else is.</summary>
+public enum SnapKind { Endpoint, Intersection, Center, Quadrant, Midpoint, Perpendicular, Nearest, Grid }
 
 public readonly record struct SnapPoint(ViewPoint Point, SnapKind Kind);
 
