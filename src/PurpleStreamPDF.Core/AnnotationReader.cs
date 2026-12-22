@@ -312,15 +312,12 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
     {
         if (annotation.Elements.GetObject(AnnotationWriter.FillKey) is PdfDictionary fill)
         {
-            shape.FillColor = HexOf(fill.Elements.GetObject("/Color"));
+            shape.FillColor = HexOf(fill.Elements.GetObject("/Color") as PdfArray);
             shape.FillPattern = Enum.Parse<HatchPattern>(fill.Elements.GetName("/Pattern").TrimStart('/'));
             if (fill.Elements.ContainsKey("/Scale")) shape.FillScale = fill.Elements.GetReal("/Scale"); // files from before the scale have 1
         }
-        else shape.FillColor = HexOf(annotation.Elements.GetObject("/IC"));
+        else shape.FillColor = HexOf(annotation.Elements.GetObject("/IC") as PdfArray);
         shape.FillOpacity = FillOpacityOf(annotation);
-
-        static string? HexOf(PdfItem? color) => color is PdfArray { Elements.Count: 3 } rgb
-            ? ToHex(rgb.Elements.GetReal(0), rgb.Elements.GetReal(1), rgb.Elements.GetReal(2)) : null;
     }
 
     /// <summary>How lines line up for a PDF quadding (/Q): 0 left, 1 centred, 2 right.</summary>
@@ -411,17 +408,25 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             ? borderStyle.Elements.GetReal("/W")
             : 1;
 
-    static string? ColorOf(PdfDictionary annotation) =>
-        annotation.Elements.GetObject("/C") is PdfArray { Elements.Count: 3 } rgb
-            ? ToHex(rgb.Elements.GetReal(0), rgb.Elements.GetReal(1), rgb.Elements.GetReal(2))
-            : null;
+    static string? ColorOf(PdfDictionary annotation) => HexOf(annotation.Elements.GetObject("/C") as PdfArray);
+
+    static string? HexOf(PdfArray? color) => color == null ? null : HexOf([.. Enumerable.Range(0, color.Elements.Count).Select(color.Elements.GetReal)]);
+
+    /// <summary>A PDF colour by its number of components: 1 is grey, 3 is RGB, 4 is CMYK. Null for none, which means no colour.</summary>
+    static string? HexOf(double[] color) => color switch
+    {
+        [var grey] => ToHex(grey, grey, grey),
+        [var red, var green, var blue] => ToHex(red, green, blue),
+        [var cyan, var magenta, var yellow, var black] => ToHex((1 - cyan) * (1 - black), (1 - magenta) * (1 - black), (1 - yellow) * (1 - black)),
+        _ => null,
+    };
 
     static double? FontSizeIn(string defaultAppearance) =>
         FontSizePattern().Match(defaultAppearance) is { Success: true } match ? ParseNumber(match.Groups[1].Value) : null;
 
     static string? FillColorIn(string defaultAppearance) =>
         FillColorPattern().Match(defaultAppearance) is { Success: true } match
-            ? ToHex(ParseNumber(match.Groups[1].Value), ParseNumber(match.Groups[2].Value), ParseNumber(match.Groups[3].Value))
+            ? HexOf([.. match.Groups["number"].Captures.Select(number => ParseNumber(number.Value))])
             : null;
 
     static double ParseNumber(string text) => double.Parse(text, CultureInfo.InvariantCulture);
@@ -434,6 +439,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
     [GeneratedRegex(@"([\d.]+)\s+Tf")]
     private static partial Regex FontSizePattern();
 
-    [GeneratedRegex(@"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg")]
+    // Three numbers and rg, one and g (grey) or four and k (CMYK).
+    [GeneratedRegex(@"(?:(?:(?<number>[\d.]+)\s+){3}rg|(?<number>[\d.]+)\s+g|(?:(?<number>[\d.]+)\s+){4}k)(?!\w)")]
     private static partial Regex FillColorPattern();
 }

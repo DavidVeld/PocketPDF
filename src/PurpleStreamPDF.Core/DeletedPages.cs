@@ -35,7 +35,7 @@ public static class DeletedPages
             _catalog = document.Internals.Catalog;
             foreach (PdfPage page in document.Pages) _livePages.Add(page);
             var seen = new HashSet<PdfObject>(ReferenceEqualityComparer.Instance);
-            foreach (var root in Roots()) FindDeadPages(root, seen);
+            FindDeadPages(seen);
             foreach (var page in DeadPages)
                 if (page.Elements.GetObject("/Annots") is PdfArray annotations)
                     foreach (var item in annotations.Elements)
@@ -52,7 +52,7 @@ public static class DeletedPages
             // Whatever else still points at a deleted page (tags for accessibility, article threads, anything unusual)
             // loses that reference, so nothing can keep a deleted page in the file.
             var seen = new HashSet<PdfObject>(ReferenceEqualityComparer.Instance);
-            foreach (var root in Roots()) DropReferencesToDeadPages(root, seen);
+            DropReferencesToDeadPages(seen);
         }
 
         IEnumerable<PdfObject> Roots()
@@ -67,20 +67,23 @@ public static class DeletedPages
 
         static bool IsPage(PdfDictionary dictionary) => dictionary.Elements.GetName("/Type") == "/Page";
 
-        void FindDeadPages(PdfItem? item, HashSet<PdfObject> seen)
+        // The walks keep their own stack of what is left to visit: each bookmark points at the next, so in a file with
+        // thousands of them recursion would run out of stack, which ends the program.
+
+        void FindDeadPages(HashSet<PdfObject> seen)
         {
-            if (Resolve(item) is not PdfObject value || !seen.Add(value)) return;
-            if (value is PdfDictionary dictionary)
+            var toVisit = new Stack<PdfItem?>(Roots());
+            while (toVisit.TryPop(out var item))
             {
-                if (IsPage(dictionary) && !_livePages.Contains(dictionary))
+                if (Resolve(item) is not PdfObject value || !seen.Add(value)) continue;
+                if (value is PdfDictionary dictionary)
                 {
-                    DeadPages.Add(dictionary);
-                    return; // what only a deleted page holds is going anyway
+                    if (IsPage(dictionary) && !_livePages.Contains(dictionary)) DeadPages.Add(dictionary); // what only a deleted page holds is going anyway
+                    else foreach (var key in dictionary.Elements.Keys) toVisit.Push(dictionary.Elements[key]);
                 }
-                foreach (var key in dictionary.Elements.Keys) FindDeadPages(dictionary.Elements[key], seen);
+                else if (value is PdfArray array)
+                    foreach (var element in array.Elements) toVisit.Push(element);
             }
-            else if (value is PdfArray array)
-                foreach (var element in array.Elements) FindDeadPages(element, seen);
         }
 
         /// <summary>True for a destination or action that goes to a deleted page, directly or by a name that went with it.</summary>
@@ -244,24 +247,28 @@ public static class DeletedPages
             }
         }
 
-        void DropReferencesToDeadPages(PdfItem? item, HashSet<PdfObject> seen)
+        void DropReferencesToDeadPages(HashSet<PdfObject> seen)
         {
-            if (Resolve(item) is not PdfObject value || !seen.Add(value)) return;
-            if (value is PdfDictionary dictionary)
+            var toVisit = new Stack<PdfItem?>(Roots());
+            while (toVisit.TryPop(out var item))
             {
-                if (DeadPages.Contains(dictionary)) return;
-                foreach (var key in dictionary.Elements.Keys.ToList())
+                if (Resolve(item) is not PdfObject value || !seen.Add(value)) continue;
+                if (value is PdfDictionary dictionary)
                 {
-                    if (IsDeadPage(dictionary.Elements[key])) dictionary.Elements.Remove(key);
-                    else DropReferencesToDeadPages(dictionary.Elements[key], seen);
+                    if (DeadPages.Contains(dictionary)) continue;
+                    foreach (var key in dictionary.Elements.Keys.ToList())
+                    {
+                        if (IsDeadPage(dictionary.Elements[key])) dictionary.Elements.Remove(key);
+                        else toVisit.Push(dictionary.Elements[key]);
+                    }
                 }
-            }
-            else if (value is PdfArray array)
-            {
-                for (int i = 0; i < array.Elements.Count; i++)
+                else if (value is PdfArray array)
                 {
-                    if (IsDeadPage(array.Elements[i])) array.Elements[i] = PdfNull.Value;
-                    else DropReferencesToDeadPages(array.Elements[i], seen);
+                    for (int i = 0; i < array.Elements.Count; i++)
+                    {
+                        if (IsDeadPage(array.Elements[i])) array.Elements[i] = PdfNull.Value;
+                        else toVisit.Push(array.Elements[i]);
+                    }
                 }
             }
         }

@@ -307,6 +307,7 @@ public partial class MainWindow : Window
         UpdatePagePanel();
         ShowLayers();
         if (doc == null) return;
+        HideCadInPageImage();
         CompareView.SelectedIndex = doc.CompareView;
         PageList.SelectedIndex = doc.PageIndex; // shows the page
         if (doc.Zoom is not { } zoom)
@@ -1399,6 +1400,13 @@ public partial class MainWindow : Window
     {
         MarkupLayer.ShowCadLayer = CadLayerMenuItem.IsChecked;
         if (!CadLayerMenuItem.IsChecked && MarkupCanvas.IsCadTool(MarkupLayer.Tool)) SelectTool.IsChecked = true; // nothing to draw on
+        HideCadInPageImage();
+    }
+
+    /// <summary>With the CAD layer off, the page image is drawn without the CAD saved in the file, which it has until a markup is changed.</summary>
+    void HideCadInPageImage()
+    {
+        if (!MarkupLayer.ShowCadLayer) HideChangedFileMarkups();
     }
 
     void OnScale(object sender, RoutedEventArgs e)

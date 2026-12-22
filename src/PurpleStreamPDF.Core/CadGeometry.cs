@@ -109,9 +109,15 @@ public static class CadGeometry
             if (cuts.LastOrDefault(cut => cut < at, -1) is var before and >= 0) pieces.Add(path.Between(0, before));
             if (cuts.FirstOrDefault(cut => cut > at, -1) is var after and >= 0) pieces.Add(path.Between(after, path.Length));
         }
-        return pieces.Where(piece => piece.Count >= 2).Select(piece => (CadMarkup)new CadLineMarkup
+        return pieces.Where(piece => piece.Count >= 2).Select(CadMarkup (piece) =>
         {
-            Points = piece, Color = target.Color, LineWidth = target.LineWidth,
+            // What is left of a line is still that line: the same style, layer and so on, and its author's.
+            var rest = target is CadLineMarkup line ? (CadLineMarkup)line.CopyMapped(point => point, keepAuthor: true) : new CadLineMarkup
+            {
+                Color = target.Color, LineWidth = target.LineWidth, Layer = target.Layer, Subject = target.Subject, Author = target.Author, Created = target.Created,
+            };
+            (rest.Points, rest.Closed) = (piece, false);
+            return rest;
         }).ToList();
     }
 
@@ -626,7 +632,7 @@ public static class CadGeometry
     /// Chains open CAD lines end to end into one polyline. Where two meet, both are cut or stretched
     /// to where they cross, so trimmed ends that overshoot or fall short make a clean corner. The result is closed when
     /// its last end comes back to its first, within <paramref name="tolerance"/> or the widest gap it bridged.
-    /// It keeps the first line's colour and weight. Null for fewer than two lines.
+    /// It keeps the first line's colour, weight, line style and layer. Null for fewer than two lines.
     /// </summary>
     public static CadLineMarkup? Join(IReadOnlyList<CadLineMarkup> lines, double tolerance)
     {
@@ -660,7 +666,9 @@ public static class CadGeometry
             chain[0] = closingCorner;
             chain.RemoveAt(chain.Count - 1);
         }
-        return new CadLineMarkup { Points = WithoutRepeats(chain, closed), Closed = closed, Color = lines[0].Color, LineWidth = lines[0].LineWidth };
+        var joined = (CadLineMarkup)lines[0].CopyMapped(point => point);
+        (joined.Points, joined.Closed) = (WithoutRepeats(chain, closed), closed);
+        return joined;
 
         // Where the segment ending at b and the one starting at c would meet; null if they run (nearly) in line,
         // which would put the corner far off.

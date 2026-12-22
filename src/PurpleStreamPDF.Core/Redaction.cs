@@ -7,7 +7,7 @@ namespace PurpleStreamPDF.Core;
 /// <summary>
 /// Applies masks as redactions: what lies under each mask is taken out of the file for good, not only covered. See
 /// <see cref="VectorExtractor"/> for what happens to the drawing; annotations a mask covers whole, drawn before it,
-/// go too. The masks stay, as the white boxes that show where something was taken out.
+/// go too, and so do ones it only reaches into if they hold text or a picture, which can't be cut. The masks stay, as the white boxes that show where something was taken out.
 /// </summary>
 public static class Redaction
 {
@@ -43,28 +43,80 @@ public static class Redaction
         {
             RemoveCoveredAnnotations(document.Pages[pageIndex]);
             DropUnusedXObjects(document.Pages[pageIndex]);
+            document.Pages[pageIndex].Elements.Remove("/Thumb"); // a small picture of the page as it was
+            document.Pages[pageIndex].Elements.Remove("/PieceInfo"); // the drawing program's own data, which can hold the page as it was
         }
         using var output = new MemoryStream();
         document.Save(output);
         return output.ToArray();
     }
 
-    /// <summary>Removes the annotations a later mask covers whole (pop-ups aside), with their pop-ups and replies.</summary>
+    /// <summary>How many markups applying the masks takes out whole although a mask only covers part of them.</summary>
+    public static int CountPartlyCovered(byte[] pdfBytes)
+    {
+        using var document = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
+        return document.Pages.Cast<PdfPage>().Sum(page => CoveredAnnotations(page).Count(covered => !covered.Whole));
+    }
+
+    /// <summary>Removes the annotations that go with the masks, with their pop-ups and replies, and what forms hold of them.</summary>
     static void RemoveCoveredAnnotations(PdfPage page)
     {
         if (page.Elements.GetObject("/Annots") is not PdfArray annotations) return;
-        var masks = Masks(page);
         var removed = new HashSet<PdfDictionary>();
-        for (int i = annotations.Elements.Count - 1; i >= 0; i--)
+        foreach (var (index, annotation, _) in CoveredAnnotations(page).OrderByDescending(covered => covered.Index))
+        {
+            removed.Add(annotation);
+            annotations.Elements.RemoveAt(index);
+        }
+        MarkupFile.RemoveDependents(annotations, removed);
+        if ((page.Owner.Internals.Catalog.Elements.GetObject("/AcroForm") as PdfDictionary)?.Elements.GetObject("/Fields") is PdfArray fields)
+            RemoveFields(fields, removed, []);
+    }
+
+    /// <summary>
+    /// The annotations that a later mask covers whole (pop-ups aside), and those it covers part of that hold something it
+    /// would leave readable in the file: text, a picture, handwriting, a link's address. Plain lines and shapes across a
+    /// mask's edge stay, and so do the masks.
+    /// </summary>
+    static List<(int Index, PdfDictionary Annotation, bool Whole)> CoveredAnnotations(PdfPage page)
+    {
+        var covered = new List<(int, PdfDictionary, bool)>();
+        if (page.Elements.GetObject("/Annots") is not PdfArray annotations || Masks(page) is not { Count: > 0 } masks) return covered;
+        var geometry = PageGeometry.FromPage(page);
+        for (int i = 0; i < annotations.Elements.Count; i++)
         {
             if (AnnotationReader.Resolve(annotations.Elements[i]) is not PdfDictionary annotation || annotation.Elements.GetName("/Subtype") == "/Popup") continue;
             var rect = annotation.Elements.GetRectangle("/Rect");
             var bounds = new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rect.X1, rect.X2), Math.Max(rect.Y1, rect.Y2));
-            if (!masks.Any(mask => mask.Index > i && MaskCutter.Contains(mask.Area, bounds))) continue;
-            removed.Add(annotation);
-            annotations.Elements.RemoveAt(i);
+            var later = masks.Where(mask => mask.Index > i).ToList();
+            bool whole = later.Any(mask => MaskCutter.Contains(mask.Area, bounds));
+            if (whole || later.Any(mask => Overlap(mask.Area, bounds)) && masks.All(mask => mask.Index != i) && !IsPlainShape(annotation, geometry))
+                covered.Add((i, annotation, whole));
         }
-        MarkupFile.RemoveDependents(annotations, removed);
+        return covered;
+    }
+
+    static bool Overlap(PdfRect a, PdfRect b) => a.Left < b.Right && b.Left < a.Right && a.Bottom < b.Top && b.Bottom < a.Top;
+
+    /// <summary>A line, shape, hatch or highlight without any text to it.</summary>
+    static bool IsPlainShape(PdfDictionary annotation, PageGeometry geometry) =>
+        annotation.Elements.GetString("/Contents").Length == 0 && !annotation.Elements.ContainsKey("/RC")
+        && (annotation.Elements.GetName("/Subtype") is "/Line" or "/Square" or "/Circle" or "/Polygon" or "/PolyLine" or "/Highlight" or "/Underline" or "/StrikeOut" or "/Squiggly"
+            || AnnotationReader.TryRead(annotation, geometry) is CadHatchMarkup or HighlightMarkup);
+
+    /// <summary>Takes removed boxes out of the form's fields, which hold what was typed in them; a field left with no boxes goes.</summary>
+    static void RemoveFields(PdfArray fields, HashSet<PdfDictionary> removed, HashSet<PdfDictionary> seen)
+    {
+        for (int i = fields.Elements.Count - 1; i >= 0; i--)
+        {
+            if (AnnotationReader.Resolve(fields.Elements[i]) is not PdfDictionary field || !seen.Add(field)) continue;
+            if (removed.Contains(field)) fields.Elements.RemoveAt(i);
+            else if (field.Elements.GetObject("/Kids") is PdfArray { Elements.Count: > 0 } kids)
+            {
+                RemoveFields(kids, removed, seen);
+                if (kids.Elements.Count == 0) fields.Elements.RemoveAt(i);
+            }
+        }
     }
 
     /// <summary>

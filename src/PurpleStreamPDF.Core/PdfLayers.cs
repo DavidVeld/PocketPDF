@@ -88,6 +88,41 @@ public static class PdfLayers
         if (!sameOrder || defaults.Elements.GetObject("/Order") is not PdfArray) defaults.Elements["/Order"] = order;
     }
 
+    /// <summary>The group of a layer read from this document, or null for one added since.</summary>
+    internal static PdfDictionary? Group(PdfDocument document, PdfLayer layer) => layer.FileObject is { } number
+        && (document.Internals.Catalog.Elements.GetObject("/OCProperties") as PdfDictionary)?.Elements.GetObject("/OCGs") is PdfArray groups
+        ? Groups(groups).GetValueOrDefault(number) : null;
+
+    /// <summary>Adds groups that are in the document already to the end of its list of layers, each on or off. The other layers stay as they are.</summary>
+    internal static void Add(PdfDocument document, IReadOnlyList<(PdfReference Group, bool Visible)> layers)
+    {
+        if (layers.Count == 0) return;
+        var properties = ChildDictionary(document.Internals.Catalog, "/OCProperties");
+        var defaults = ChildDictionary(properties, "/D");
+        foreach (var (group, visible) in layers)
+        {
+            ChildArray(properties, "/OCGs").Elements.Add(group);
+            ChildArray(defaults, visible ? "/ON" : "/OFF").Elements.Add(group);
+            ChildArray(defaults, "/Order").Elements.Add(group);
+        }
+
+        PdfDictionary ChildDictionary(PdfDictionary parent, string key)
+        {
+            if (parent.Elements.GetObject(key) is PdfDictionary existing) return existing;
+            var child = new PdfDictionary(document);
+            parent.Elements[key] = child;
+            return child;
+        }
+
+        PdfArray ChildArray(PdfDictionary parent, string key)
+        {
+            if (parent.Elements.GetObject(key) is PdfArray existing) return existing;
+            var child = new PdfArray(document);
+            parent.Elements[key] = child;
+            return child;
+        }
+    }
+
     /// <summary>The group objects in /OCGs by object number.</summary>
     static Dictionary<int, PdfDictionary> Groups(PdfArray groups) => groups.Elements.OfType<PdfReference>()
         .Where(reference => reference.Value is PdfDictionary)
