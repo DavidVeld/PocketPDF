@@ -141,7 +141,7 @@ public partial class MainWindow
                 {
                     LineWeightsMenuItem.IsChecked = !LineWeightsMenuItem.IsChecked;
                     OnLineWeightsToggled(LineWeightsMenuItem, new RoutedEventArgs());
-                }, null),
+                }, LineWeightsToggle),
                 ["Grid"] = (() =>
                 {
                     GridMenuItem.IsChecked = !GridMenuItem.IsChecked;

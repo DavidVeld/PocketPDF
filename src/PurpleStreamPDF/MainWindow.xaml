@@ -1012,12 +1012,16 @@
                     <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="12" />
                 </Button>
             </StatusBarItem>
-            <!-- Quick switches for four View menu items: each is bound to its item's tick, so the two always agree. -->
+            <!-- Quick switches for five View menu items: each is bound to its item's tick, so the two always agree. -->
             <StatusBarItem DockPanel.Dock="Right" Padding="0" Margin="0,0,6,0">
                 <StackPanel Orientation="Horizontal">
                     <ToggleButton x:Name="GridToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=GridMenuItem, Mode=TwoWay}" Click="OnGridToggled" Tag="GridMenuItem"
                                   ToolTip="Grid and rulers on or off">
                         <TextBlock Style="{StaticResource PageIcon}" Text="&#xE80A;" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="LineWeightsToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=LineWeightsMenuItem, Mode=TwoWay}" Click="OnLineWeightsToggled"
+                                  ToolTip="Line weights on or off. Off draws every line of the drawing, and the CAD lines and circles, one pixel wide">
+                        <Viewbox Width="12" Height="12"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="M3,4.5 H17" /><Path Style="{StaticResource IconLine}" Data="M3,10 H17" StrokeThickness="2" /><Path Style="{StaticResource IconLine}" Data="M3,15.5 H17" StrokeThickness="3" /></Grid></Viewbox>
                     </ToggleButton>
                     <ToggleButton x:Name="SharpZoomToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=SharpZoomMenuItem, Mode=TwoWay}" Click="OnSharpZoomToggled"
                                   ToolTip="Sharp close zoom on or off: zoomed in close on a big sheet, redraws the part in view sharp">

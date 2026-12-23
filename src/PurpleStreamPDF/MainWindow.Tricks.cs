@@ -42,7 +42,7 @@ public partial class MainWindow
             (StatusBar, "Status bar",
                 "Show or hide the page list, snap to the drawing's line ends and crossings, turn the page, the page (arrows to step, or type a number), "
                 + "fit to window (Ctrl+0) and the zoom (type a percentage), and the cursor on the sheet in mm. "
-                + "With a CAD tool on, just type a size: it goes into the boxes here, and Enter applies it. On the right, switches for the grid, sharp close zoom, the CAD layer and dark mode, "
+                + "With a CAD tool on, just type a size: it goes into the boxes here, and Enter applies it. On the right, switches for the grid, line weights, sharp close zoom, the CAD layer and dark mode, "
                 + "and the sheet's scale: pick one, or calibrate."),
             (StartPanel, "Get started", "Open a PDF or drop one here. The page list and the status bar show up then: press F1 again for those."),
         ];
