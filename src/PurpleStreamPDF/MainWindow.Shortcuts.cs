@@ -146,7 +146,7 @@ public partial class MainWindow
                 {
                     GridMenuItem.IsChecked = !GridMenuItem.IsChecked;
                     UpdateGrid();
-                }, GridMenuItem),
+                }, GridToggle), // its tag is the menu item, which shows the letters too
             };
             Debug.Assert(ShortcutMap.Commands.All(command => _shortcutCommands.ContainsKey(command.Id)), "a shortcut command with nothing to run");
             return _shortcutCommands;
