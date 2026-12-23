@@ -82,6 +82,14 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
+        <!-- The status bar's switches for what is shown, filled when on. They take no focus, so Enter and Space still place a typed size. -->
+        <Style x:Key="ViewToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
         <Style x:Key="PageIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Margin" Value="0" />
@@ -1003,6 +1011,27 @@
                         ToolTip="Refresh to scale: redraws the dashed and dash-dot lines and the dimensions on this page at the current scale. Otherwise they keep the scale they were drawn at">
                     <TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72C;" FontSize="12" />
                 </Button>
+            </StatusBarItem>
+            <!-- Quick switches for four View menu items: each is bound to its item's tick, so the two always agree. -->
+            <StatusBarItem DockPanel.Dock="Right" Padding="0" Margin="0,0,6,0">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton x:Name="GridToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=GridMenuItem, Mode=TwoWay}" Click="OnGridToggled" Tag="GridMenuItem"
+                                  ToolTip="Grid and rulers on or off">
+                        <TextBlock Style="{StaticResource PageIcon}" Text="&#xE80A;" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="SharpZoomToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=SharpZoomMenuItem, Mode=TwoWay}" Click="OnSharpZoomToggled"
+                                  ToolTip="Sharp close zoom on or off: zoomed in close on a big sheet, redraws the part in view sharp">
+                        <TextBlock Style="{StaticResource PageIcon}" Text="&#xE71E;" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="CadLayerToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=CadLayerMenuItem, Mode=TwoWay}" Click="OnCadLayerToggled"
+                                  ToolTip="Show or hide the CAD layer: everything drawn with the CAD tools">
+                        <TextBlock Style="{StaticResource PageIcon}" Text="&#xE81E;" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="DarkModeToggle" Style="{StaticResource ViewToggle}" IsChecked="{Binding IsChecked, ElementName=DarkModeMenuItem, Mode=TwoWay}" Click="OnDarkModeToggled"
+                                  ToolTip="Dark mode on or off. The drawing itself stays white">
+                        <TextBlock Style="{StaticResource PageIcon}" Text="&#xE708;" />
+                    </ToggleButton>
+                </StackPanel>
             </StatusBarItem>
             <!-- On the right, so its changing width doesn't shift the CAD boxes. -->
             <StatusBarItem DockPanel.Dock="Right" Margin="0,0,6,0"><TextBlock x:Name="CursorStatus" ToolTip="Cursor position on the sheet, from its bottom-left corner" /></StatusBarItem>

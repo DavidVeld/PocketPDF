@@ -286,7 +286,8 @@ round a closed one) and, for a closed one, its area.
 | Help | Show me the tricks, add or remove *Combine PDFs* in the Explorer menu, About |
 
 The status bar has the page list switch, Snap and its settings, rotate page, page buttons, fit and zoom, the cursor position in
-real millimetres, the drawing scale (click it to pick or calibrate one) and the refresh to scale button beside it.
+real millimetres, on/off switches for the grid and rulers, sharp close zoom, the CAD layer and dark mode (the same as in the
+View menu), the drawing scale (click it to pick or calibrate one) and the refresh to scale button beside it.
 
 ## Build and run
 
