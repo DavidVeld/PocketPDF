@@ -315,8 +315,8 @@ PDFs are drawn with [Docnet](https://github.com/GowenGit/docnet) (PDFium) and ed
 
 ### Version
 
-The version is `0.x.y`, made at build time from the number of git commits since the versioning started: every
-commit is a new version. 0.0.98 was followed by 0.1.0, and each 0.x.999 by the next 0.x.0. Nothing needs bumping by hand. It shows in the title
+The version is `0.x.y`, made at build time from the number of git commits in the history: every
+commit is a new version. 0.0.98 was followed by 0.1.0, 0.1.105 by 0.2.0, and each 0.x.999 by the next 0.x.0. Nothing needs bumping by hand. It shows in the title
 bar and under Help ▸ About. A build without git (from a downloaded zip) shows the .NET default, 1.0.0.
 Every build writes it to `version.txt` next to the program.
 

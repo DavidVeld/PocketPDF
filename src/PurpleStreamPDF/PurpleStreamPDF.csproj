@@ -35,18 +35,19 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
-  <!-- Version 0.x.y from the number of commits since 21f04cb: every commit is a new version. 0.0.1 to 0.0.98 counted
-       straight; commit 99 jumped to 0.1.0 (the count is moved on by 901), and from there 0.1.999 rolls over to 0.2.0.
-       Nothing to bump by hand, and nothing written back into the repository on build. Without git (a downloaded
-       zip) it stays at the SDK's 1.0.0. Check with dotnet build -p:BuildNumber=99 (gives 0.1.0) and 1099 (0.2.0). -->
+  <!-- Version 0.x.y from the number of commits in the history: every commit is a new version. 0.0.1 to 0.0.98 counted
+       straight, commit 99 jumped to 0.1.0, and commit 205 jumped from 0.1.105 to 0.2.0 (the count is moved on by 1795).
+       From there 0.2.999 rolls over to 0.3.0. Nothing to bump by hand, and nothing written back into the repository on
+       build. It needs the full history, not a shallow clone. Without git (a downloaded zip) it stays at the SDK's 1.0.0.
+       Check with dotnet build -p:BuildNumber=205 (gives 0.2.0) and 1205 (0.3.0). -->
   <Target Name="SetVersionFromGit" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo">
-    <Exec Condition="'$(BuildNumber)' == ''" Command="git rev-list --count 21f04cb..HEAD" WorkingDirectory="$(MSBuildProjectDirectory)"
+    <Exec Condition="'$(BuildNumber)' == ''" Command="git rev-list --count HEAD" WorkingDirectory="$(MSBuildProjectDirectory)"
           ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
       <Output TaskParameter="ConsoleOutput" PropertyName="BuildNumber" />
       <Output TaskParameter="ExitCode" PropertyName="GitExitCode" />
     </Exec>
     <PropertyGroup Condition="'$(GitExitCode)' == '0' Or ('$(GitExitCode)' == '' And '$(BuildNumber)' != '')">
-      <VersionCount>$([MSBuild]::Add($(BuildNumber), 901))</VersionCount>
+      <VersionCount>$([MSBuild]::Add($(BuildNumber), 1795))</VersionCount>
       <Version>0.$([System.Math]::Floor($([MSBuild]::Divide($(VersionCount), 1000)))).$([MSBuild]::Modulo($(VersionCount), 1000))</Version>
     </PropertyGroup>
   </Target>
