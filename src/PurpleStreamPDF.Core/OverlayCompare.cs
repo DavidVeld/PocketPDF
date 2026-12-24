@@ -35,6 +35,22 @@ public readonly record struct PageAlignment(double Scale, double OffsetX, double
 public static class OverlayCompare
 {
     /// <summary>
+    /// The overlay of a page of the two revisions, at this many pixels per point, without their markups, which would
+    /// otherwise show up as changes. A page the old revision doesn't have counts as blank paper: all of it is new.
+    /// </summary>
+    public static PageBitmap Render(PdfRenderer newPdf, PdfRenderer oldPdf, int pageIndex, double scale, PageAlignment alignment, bool showOld, bool showNew)
+    {
+        PageBitmap Page(PdfRenderer pdf)
+        {
+            var (pixels, width, height) = pdf.Render(pageIndex, scale, includeAnnotations: false);
+            return new(pixels, width, height);
+        }
+        var newPage = Page(newPdf);
+        var oldPage = pageIndex < oldPdf.PageCount ? Page(oldPdf) : new([], 0, 0);
+        return newPage with { BgraPixels = Combine(oldPage, newPage, alignment.InPixels(scale), showOld, showNew) };
+    }
+
+    /// <summary>
     /// Mixes the two pages into one opaque BGRA image the size of <paramref name="newPage"/>, both aligned top-left.
     /// A hidden revision counts as blank paper, so the other one shows alone in its colour.
     /// </summary>
