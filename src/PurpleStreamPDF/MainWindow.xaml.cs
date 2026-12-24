@@ -2715,7 +2715,7 @@ public partial class MainWindow : Window
         try
         {
             // The page image leaves out markups not saved yet: render from a copy saved with them.
-            var pdf = IsViewOnly ? shownPdf : new PdfRenderer(MarkupFile.SaveToBytes(loaded));
+            var pdf = IsViewOnly ? shownPdf : new PdfRenderer(MarkupFile.ShownToBytes(loaded));
             var page = loaded.Pages[pageIndex];
             // 100 million pixels (400 MB) at most: 300 dpi up to A1, about 250 dpi on A0.
             double scale = Math.Min(300.0 / 72, Math.Sqrt(100_000_000 / (page.ViewWidth * page.ViewHeight)));
@@ -2771,21 +2771,8 @@ public partial class MainWindow : Window
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            var pdf = shownPdf;
-            if (!IsViewOnly)
-            {
-                // The page image leaves out markups not saved yet: print from a copy saved with them.
-                string tempPath = Path.GetTempFileName();
-                try
-                {
-                    MarkupFile.Save(loaded, loaded.MarkupsByPage, tempPath);
-                    pdf = new PdfRenderer(File.ReadAllBytes(tempPath));
-                }
-                finally
-                {
-                    File.Delete(tempPath);
-                }
-            }
+            // The page image leaves out markups not saved yet: print from a copy with them.
+            var pdf = IsViewOnly ? shownPdf : new PdfRenderer(MarkupFile.ShownToBytes(loaded));
             foreach (int pageIndex in pageIndexes)
             {
                 var page = loaded.Pages[pageIndex];

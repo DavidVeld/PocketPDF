@@ -81,12 +81,14 @@ public sealed class PlacedSheetMarkup : Markup
 /// <summary>Makes and draws <see cref="PlacedSheetMarkup"/>s.</summary>
 public static class PlacedSheet
 {
-    /// <summary>A page of a PDF on its own, so the sheet carries only that page.</summary>
+    /// <summary>A page of a PDF on its own, so the sheet carries only that page, with its layers on or off as they are there.</summary>
     public static byte[] FromPdfPage(byte[] pdf, int pageIndex)
     {
         using var input = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
         using var output = new PdfDocument();
-        output.AddPage(input.Pages[pageIndex]);
+        var layers = new LayerImport(output, input);
+        layers.Finish([output.AddPage(input.Pages[pageIndex])]);
+        PdfLayers.RemoveHiddenAnnotations(output);
         using var stream = new MemoryStream();
         output.Save(stream);
         return stream.ToArray();

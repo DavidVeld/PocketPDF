@@ -123,8 +123,7 @@ public static class MarkupFile
     /// </summary>
     public static byte[] RenderBytes(LoadedPdf loaded, IReadOnlySet<string> annotationsToHide)
     {
-        var hiddenLayers = loaded.Layers.Where(layer => !layer.Visible).Select(layer => layer.FileObject).OfType<int>().ToHashSet();
-        if (annotationsToHide.Count == 0 && !loaded.HasTurnedPages && !loaded.HasChangedLayers && hiddenLayers.Count == 0) return loaded.OriginalBytes;
+        if (annotationsToHide.Count == 0 && !loaded.HasTurnedPages && !loaded.HasChangedLayers && loaded.Layers.All(layer => layer.Visible)) return loaded.OriginalBytes;
         using var document = OpenForEditing(loaded.OriginalBytes);
         if (loaded.HasChangedLayers) PdfLayers.Write(document, loaded.Layers, loaded.LayersFromFile);
         for (int pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
@@ -134,14 +133,13 @@ public static class MarkupFile
             var removedAnnotations = new HashSet<PdfDictionary>();
             for (int i = annotations.Elements.Count - 1; i >= 0; i--)
             {
-                bool onHiddenLayer = Resolve(annotations.Elements[i]) is PdfDictionary { } shown
-                    && shown.Elements["/OC"] is PdfReference layer && hiddenLayers.Contains(layer.ObjectNumber);
-                if (!onHiddenLayer && !annotationsToHide.Contains(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue;
+                if (!annotationsToHide.Contains(AnnotationKey(annotations.Elements[i], pageIndex, i))) continue;
                 if (Resolve(annotations.Elements[i]) is PdfDictionary annotation) removedAnnotations.Add(annotation);
                 annotations.Elements.RemoveAt(i);
             }
             RemoveDependents(annotations, removedAnnotations);
         }
+        PdfLayers.RemoveHiddenAnnotations(document);
         return SaveToBytes(document);
     }
 
@@ -184,6 +182,17 @@ public static class MarkupFile
     public static byte[] SaveToBytes(LoadedPdf loaded)
     {
         using var document = WithMarkups(loaded, loaded.MarkupsByPage);
+        return SaveToBytes(document);
+    }
+
+    /// <summary>
+    /// The file with its markups as <see cref="SaveToBytes(LoadedPdf)"/> gives it, but without those on layers that are
+    /// off: for printing, pictures and flattened copies, which show what the screen shows.
+    /// </summary>
+    public static byte[] ShownToBytes(LoadedPdf loaded)
+    {
+        using var document = WithMarkups(loaded, loaded.MarkupsByPage);
+        PdfLayers.RemoveHiddenAnnotations(document);
         return SaveToBytes(document);
     }
 
@@ -423,7 +432,9 @@ public static class MarkupFile
             passwordRequest.Abort = true;
         });
         // PDFsharp returns null instead of throwing when the password request is aborted.
-        return document ?? throw new InvalidOperationException("A password is needed to change this file.");
+        if (document == null) throw new InvalidOperationException("A password is needed to change this file.");
+        PdfLayers.NameApart(document);
+        return document;
     }
 
     static byte[] SaveToBytes(PdfDocument document)
