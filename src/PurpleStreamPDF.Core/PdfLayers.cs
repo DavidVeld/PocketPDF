@@ -123,6 +123,66 @@ public static class PdfLayers
         }
     }
 
+    /// <summary>
+    /// Gives layers that share a name names of their own ("Walls", "Walls (2)"), and nameless ones a name: markups know
+    /// their layer by name. Run on every document markups are read from or written to, so both find the same names.
+    /// </summary>
+    internal static void NameApart(PdfDocument document)
+    {
+        if ((document.Internals.Catalog.Elements.GetObject("/OCProperties") as PdfDictionary)?.Elements.GetObject("/OCGs") is not PdfArray groupArray) return;
+        var groups = Groups(groupArray);
+        var taken = groups.Select(group => NameOf(group.Value, group.Key)).ToHashSet();
+        var seen = new HashSet<string>();
+        foreach (var (number, group) in groups)
+        {
+            string name = NameOf(group, number), ownName = name;
+            if (!seen.Add(name))
+            {
+                for (int copy = 2; !taken.Add(ownName); copy++) ownName = $"{name} ({copy})";
+                seen.Add(ownName);
+            }
+            if (group.Elements.GetString("/Name") != ownName) group.Elements["/Name"] = new PdfString(ownName, PdfStringEncoding.Unicode);
+        }
+    }
+
+    /// <summary>
+    /// Takes out the annotations on layers that are off, with their pop-ups and replies. PDFium draws those all the same.
+    /// Only for a copy to draw from: a saved file keeps them, for when their layer is switched on.
+    /// </summary>
+    internal static void RemoveHiddenAnnotations(PdfDocument document)
+    {
+        var off = Read(document).Where(layer => !layer.Visible).Select(layer => layer.FileObject!.Value).ToHashSet();
+        if (off.Count == 0) return;
+        foreach (PdfPage page in document.Pages)
+        {
+            if (page.Elements.GetObject("/Annots") is not PdfArray annotations) continue;
+            var removed = new HashSet<PdfDictionary>();
+            for (int i = annotations.Elements.Count - 1; i >= 0; i--)
+            {
+                if (AnnotationReader.Resolve(annotations.Elements[i]) is not PdfDictionary annotation || !IsOff(annotation.Elements["/OC"], off)) continue;
+                removed.Add(annotation);
+                annotations.Elements.RemoveAt(i);
+            }
+            MarkupFile.RemoveDependents(annotations, removed);
+        }
+    }
+
+    /// <summary>True if what an /OC entry names is off: a layer, or a set of layers with a rule for when it shows.</summary>
+    static bool IsOff(PdfItem? item, HashSet<int> off)
+    {
+        if (item is PdfReference layer && off.Contains(layer.ObjectNumber)) return true;
+        if (AnnotationReader.Resolve(item) is not PdfDictionary set || set.Elements.GetName("/Type") != "/OCMD") return false;
+        var members = set.Elements["/OCGs"] is PdfReference { Value: PdfDictionary } only ? [only.ObjectNumber] : Numbers(set.Elements.GetObject("/OCGs") as PdfArray);
+        if (members.Count == 0) return false;
+        return set.Elements.GetName("/P") switch
+        {
+            "/AllOn" => members.Any(off.Contains),
+            "/AnyOff" => !members.Any(off.Contains),
+            "/AllOff" => !members.All(off.Contains),
+            _ => members.All(off.Contains), // /AnyOn
+        };
+    }
+
     /// <summary>The group objects in /OCGs by object number.</summary>
     static Dictionary<int, PdfDictionary> Groups(PdfArray groups) => groups.Elements.OfType<PdfReference>()
         .Where(reference => reference.Value is PdfDictionary)

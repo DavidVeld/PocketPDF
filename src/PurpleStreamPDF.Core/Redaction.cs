@@ -1,4 +1,5 @@
 using PdfSharp.Pdf;
+using PdfSharp.Pdf.Advanced;
 using System.Text.RegularExpressions;
 using PdfSharp.Pdf.IO;
 
@@ -31,10 +32,12 @@ public static class Redaction
     public static IReadOnlyList<int> PagesTurnedToImages(byte[] pdfBytes) => PdfRenderer.PagesNeedingImage(pdfBytes, MaskAreas(pdfBytes));
 
     /// <summary>The PDF with everything under its masks taken out.</summary>
-    public static byte[] Apply(byte[] pdfBytes)
+    /// <param name="renameBookmarks">Also give the bookmarks <see cref="BookmarksWithMaskedWords"/> lists a neutral title.</param>
+    public static byte[] Apply(byte[] pdfBytes, bool renameBookmarks = false)
     {
         var areas = MaskAreas(pdfBytes);
         if (areas.Count == 0) return pdfBytes;
+        var words = renameBookmarks ? MaskedWords(pdfBytes, areas) : [];
         var redacted = PdfRenderer.Redact(pdfBytes, areas);
 
         // PDFsharp writes again only what the pages still use, so no copy of what was taken out lingers in the file.
@@ -46,6 +49,10 @@ public static class Redaction
             document.Pages[pageIndex].Elements.Remove("/Thumb"); // a small picture of the page as it was
             document.Pages[pageIndex].Elements.Remove("/PieceInfo"); // the drawing program's own data, which can hold the page as it was
         }
+        SimplifyTags(document, areas.Keys.Select(pageIndex => document.Pages[pageIndex].Reference!.ObjectNumber).ToHashSet());
+        if (words.Count > 0)
+            foreach (var bookmark in Bookmarks(document).Where(bookmark => HasWord(bookmark, words)).ToList())
+                bookmark.Elements["/Title"] = new PdfString(NeutralTitle(document, bookmark), PdfStringEncoding.Unicode);
         using var output = new MemoryStream();
         document.Save(output);
         return output.ToArray();
@@ -56,6 +63,104 @@ public static class Redaction
     {
         using var document = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
         return document.Pages.Cast<PdfPage>().Sum(page => CoveredAnnotations(page).Count(covered => !covered.Whole));
+    }
+
+    /// <summary>The titles of the bookmarks that have a word in common with the text under the masks. Applying the masks leaves them, unless asked.</summary>
+    public static IReadOnlyList<string> BookmarksWithMaskedWords(byte[] pdfBytes)
+    {
+        using var document = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
+        if (!Bookmarks(document).Any()) return [];
+        var words = MaskedWords(pdfBytes, MaskAreas(pdfBytes));
+        return Bookmarks(document).Where(bookmark => HasWord(bookmark, words)).Select(bookmark => bookmark.Elements.GetString("/Title")).ToList();
+    }
+
+    /// <summary>The words the masks reach into, and those of the markups that go with them. Words under three characters say too little to count.</summary>
+    static HashSet<string> MaskedWords(byte[] pdfBytes, Dictionary<int, List<PdfRect>> areas)
+    {
+        var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var renderer = new PdfRenderer(pdfBytes);
+        using var document = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
+        foreach (var (pageIndex, masks) in areas)
+        {
+            var page = document.Pages[pageIndex];
+            var geometry = PageGeometry.FromPage(page);
+            var boxes = masks.Select(geometry.ToView).ToList();
+            var characters = renderer.GetText(pageIndex).Characters;
+            foreach (Match word in Words(string.Concat(characters.Select(character => character.Char))))
+                if (characters.Skip(word.Index).Take(word.Length).Any(character => character.HasBox && boxes.Any(box =>
+                        character.Box.Left < box.Right && box.Left < character.Box.Right && character.Box.Top < box.Bottom && box.Top < character.Box.Bottom)))
+                    words.Add(word.Value);
+            foreach (var (_, annotation, _) in CoveredAnnotations(page))
+                foreach (Match word in Words(annotation.Elements.GetString("/Contents"))) words.Add(word.Value);
+        }
+        return words;
+    }
+
+    static MatchCollection Words(string text) => Regex.Matches(text, @"[\p{L}\p{N}]{3,}");
+
+    static bool HasWord(PdfDictionary bookmark, HashSet<string> words) => Words(bookmark.Elements.GetString("/Title")).Any(word => words.Contains(word.Value));
+
+    static IEnumerable<PdfDictionary> Bookmarks(PdfDocument document)
+    {
+        var seen = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
+        var toVisit = new Stack<PdfDictionary?>([(document.Internals.Catalog.Elements.GetObject("/Outlines") as PdfDictionary)?.Elements.GetObject("/First") as PdfDictionary]);
+        while (toVisit.TryPop(out var bookmark))
+        {
+            if (bookmark == null || !seen.Add(bookmark)) continue;
+            yield return bookmark;
+            toVisit.Push(bookmark.Elements.GetObject("/Next") as PdfDictionary);
+            toVisit.Push(bookmark.Elements.GetObject("/First") as PdfDictionary);
+        }
+    }
+
+    /// <summary>"Page 3" for a bookmark that says directly which page it goes to, "Bookmark" for others.</summary>
+    static string NeutralTitle(PdfDocument document, PdfDictionary bookmark)
+    {
+        var target = bookmark.Elements.GetObject("/Dest") ?? (bookmark.Elements.GetObject("/A") as PdfDictionary)?.Elements.GetObject("/D");
+        if (target is PdfArray { Elements.Count: > 0 } destination && destination.Elements[0] is PdfReference page)
+            for (int pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
+                if (document.Pages[pageIndex].Reference?.ObjectNumber == page.ObjectNumber) return $"Page {pageIndex + 1}";
+        return "Bookmark";
+    }
+
+    /// <summary>
+    /// Leaves the document's tags (its structure for screen readers) their nesting only, where they are for one of
+    /// <paramref name="pages"/> (object numbers) or for no page that can be told. The page's text itself says the rest.
+    /// </summary>
+    static void SimplifyTags(PdfDocument document, HashSet<int> pages)
+    {
+        if (document.Internals.Catalog.Elements.GetObject("/StructTreeRoot") is not PdfDictionary root) return;
+        // From the top down, each tag with the place of the one it is in; then back up, as a tag is also for the pages of those in it.
+        var tags = new List<(PdfDictionary Tag, int Parent)>();
+        var seen = new HashSet<PdfObject>(ReferenceEqualityComparer.Instance);
+        var toVisit = new Stack<(PdfItem? Item, int Parent)>([(root.Elements["/K"], -1)]);
+        while (toVisit.TryPop(out var next))
+        {
+            if (AnnotationReader.Resolve(next.Item) is not PdfObject value || !seen.Add(value)) continue;
+            if (value is PdfArray array)
+                foreach (var item in array.Elements) toVisit.Push((item, next.Parent));
+            else if (value is PdfDictionary tag)
+            {
+                tags.Add((tag, next.Parent));
+                toVisit.Push((tag.Elements["/K"], tags.Count - 1));
+            }
+        }
+        var onPages = new bool[tags.Count];
+        var elsewhere = new bool[tags.Count];
+        for (int i = tags.Count - 1; i >= 0; i--)
+        {
+            var (tag, parent) = tags[i];
+            if (tag.Elements["/Pg"] is PdfReference page)
+            {
+                if (pages.Contains(page.ObjectNumber)) onPages[i] = true;
+                else elsewhere[i] = true;
+            }
+            if (onPages[i] || !elsewhere[i])
+                foreach (string key in new[] { "/ActualText", "/Alt", "/E", "/T", "/A", "/AF", "/Phoneme" }) tag.Elements.Remove(key);
+            if (parent < 0) continue;
+            onPages[parent] |= onPages[i];
+            elsewhere[parent] |= elsewhere[i];
+        }
     }
 
     /// <summary>Removes the annotations that go with the masks, with their pop-ups and replies, and what forms hold of them.</summary>
