@@ -200,6 +200,42 @@ public static partial class VectorExtractor
             }
         });
 
+    static T WithPage<T>(byte[] pdfBytes, int pageIndex, Func<IntPtr, T> use) => WithDocument(pdfBytes, document =>
+    {
+        var page = Native.FPDF_LoadPage(document, pageIndex);
+        if (page == IntPtr.Zero) throw new InvalidDataException($"Page {pageIndex + 1} couldn't be read.");
+        try
+        {
+            return use(page);
+        }
+        finally
+        {
+            Native.FPDF_ClosePage(page);
+        }
+    });
+
+    static T WithDocument<T>(byte[] pdfBytes, Func<IntPtr, T> use)
+    {
+        var pinned = GCHandle.Alloc(pdfBytes, GCHandleType.Pinned); // PDFium reads the bytes for as long as the document is open
+        try
+        {
+            var document = Native.FPDF_LoadMemDocument(pinned.AddrOfPinnedObject(), pdfBytes.Length, null);
+            if (document == IntPtr.Zero) throw new InvalidDataException("This file isn't a valid PDF, or it is damaged.");
+            try
+            {
+                return use(document);
+            }
+            finally
+            {
+                Native.FPDF_CloseDocument(document);
+            }
+        }
+        finally
+        {
+            pinned.Free();
+        }
+    }
+
     static readonly TimeSpan KeepPageFor = TimeSpan.FromSeconds(20);
     static OpenPage? _keptPage; // guarded by the PDFium lock
     static readonly Timer ClosePage = new(_ =>
@@ -262,42 +298,6 @@ public static partial class VectorExtractor
             if (Page != IntPtr.Zero) Native.FPDF_ClosePage(Page);
             if (_document != IntPtr.Zero) Native.FPDF_CloseDocument(_document);
             _pinned.Free();
-        }
-    }
-
-    static T WithPage<T>(byte[] pdfBytes, int pageIndex, Func<IntPtr, T> use) => WithDocument(pdfBytes, document =>
-    {
-        var page = Native.FPDF_LoadPage(document, pageIndex);
-        if (page == IntPtr.Zero) throw new InvalidDataException($"Page {pageIndex + 1} couldn't be read.");
-        try
-        {
-            return use(page);
-        }
-        finally
-        {
-            Native.FPDF_ClosePage(page);
-        }
-    });
-
-    static T WithDocument<T>(byte[] pdfBytes, Func<IntPtr, T> use)
-    {
-        var pinned = GCHandle.Alloc(pdfBytes, GCHandleType.Pinned); // PDFium reads the bytes for as long as the document is open
-        try
-        {
-            var document = Native.FPDF_LoadMemDocument(pinned.AddrOfPinnedObject(), pdfBytes.Length, null);
-            if (document == IntPtr.Zero) throw new InvalidDataException("This file isn't a valid PDF, or it is damaged.");
-            try
-            {
-                return use(document);
-            }
-            finally
-            {
-                Native.FPDF_CloseDocument(document);
-            }
-        }
-        finally
-        {
-            pinned.Free();
         }
     }
 

@@ -21,12 +21,6 @@ public partial class MainWindow : Window
     DocumentTab? _doc; // the document in view, otherwise null (the start screen)
     List<Point>? _alignPoints; // points clicked so far while aligning (two on the old revision, then two on the new), otherwise null
     int _renderVersion;
-    CancellationTokenSource _renderCancel = new(); // stops the page render under way once another is asked for
-    /// <summary>All a page image depends on: the same again needs no drawing.</summary>
-    sealed record PageView(PdfRenderer Pdf, int PageIndex, double Scale, bool Hairlines, PdfRenderer? ComparePdf, PageAlignment Alignment, bool ShowOld, bool ShowNew);
-    PageView? _shownView, _viewBeingDrawn; // what PageImage shows, and what is being drawn for it
-    (DocumentTab Doc, int PageIndex)? _slowPage; // the last page drawn, if that took long enough to notice
-    static readonly TimeSpan SlowRender = TimeSpan.FromMilliseconds(500);
     Point? _panPreviousPosition;
     /// <summary>A size typed in the status bar and the mouse moving on the sheet: a second of that takes the size, as Enter does.</summary>
     readonly DispatcherTimer _acceptTypedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -35,6 +29,12 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _sharpenTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _sharpVersion;
     CancellationTokenSource _sharpCancel = new();
+    CancellationTokenSource _renderCancel = new(); // stops the page render under way once another is asked for
+    /// <summary>All a page image depends on: the same again needs no drawing.</summary>
+    sealed record PageView(PdfRenderer Pdf, int PageIndex, double Scale, bool Hairlines, PdfRenderer? ComparePdf, PageAlignment Alignment, bool ShowOld, bool ShowNew);
+    PageView? _shownView, _viewBeingDrawn; // what PageImage shows, and what is being drawn for it
+    (DocumentTab Doc, int PageIndex)? _slowPage; // the last page drawn, if that took long enough to notice
+    static readonly TimeSpan SlowRender = TimeSpan.FromMilliseconds(500);
     (PdfRenderer Pdf, int PageIndex, bool Hairlines)? _sharpPatchOf; // what the sharp patch shows
     readonly AppSettings _settings = AppSettings.Load();
     // One page render at a time, so zooming in steps doesn't queue full-page renders that are out of date before they start.
