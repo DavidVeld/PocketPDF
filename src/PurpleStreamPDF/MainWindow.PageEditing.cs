@@ -257,7 +257,7 @@ public partial class MainWindow
         var picks = pagesToPick.Order().ToList();
         var edited = new DocumentTab(loaded, renderer, doc.FilePath, doc.IsOnlyInMemory)
         {
-            FileTime = doc.FileTime, PagesChanged = true, Tab = doc.Tab,
+            FileTime = doc.FileTime, MayBreakSignature = doc.MayBreakSignature, PagesChanged = true, Tab = doc.Tab,
             PageIndex = picks[0], Zoom = Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
         };
         edited.Tab.Tag = edited;

@@ -80,7 +80,7 @@ public static class PageEditor
     /// <summary>
     /// The PDF with the pages in <paramref name="pages"/> (in page order) swapped for the first pages of the PDF at
     /// <paramref name="otherPath"/>, such as a new revision of a drawing. Each new page takes over the markups (all annotations)
-    /// and the scale of the page it replaces; its own annotations, and scale if it has one, stay too.
+    /// and the scale of the page it replaces, and the bookmarks and links to it; its own annotations, and scale if it has one, stay too.
     /// </summary>
     public static byte[] Replace(byte[] pdfBytes, IReadOnlyCollection<int> pages, string otherPath)
     {
@@ -93,6 +93,7 @@ public static class PageEditor
             throw new InvalidOperationException($"{Path.GetFileName(otherPath)} has {other.PageCount} page{(other.PageCount == 1 ? "" : "s")}, too few to replace {sorted.Count}.");
         var layers = new LayerImport(document, other);
         var addedPages = new List<PdfPage>();
+        var newPageOf = new Dictionary<int, PdfReference>(); // by the old page's object number
         for (int i = 0; i < sorted.Count; i++)
         {
             var old = document.Pages[sorted[i]];
@@ -110,10 +111,40 @@ public static class PageEditor
                 old.Elements.Remove("/Annots"); // so removing the old page can't take them with it
             }
             if (!added.Elements.ContainsKey("/VP") && old.Elements["/VP"] is { } viewports) added.Elements["/VP"] = viewports;
+            if (old.Reference is { } oldReference) newPageOf[oldReference.ObjectNumber] = added.Reference!;
             document.Pages.Remove(old);
         }
+        Retarget(document, newPageOf);
         layers.Finish(addedPages);
         return Save(document);
+    }
+
+    /// <summary>Makes bookmarks, named destinations, links and the page the file opens at go to the new pages instead of the ones they replace.</summary>
+    static void Retarget(PdfDocument document, Dictionary<int, PdfReference> newPageOf)
+    {
+        var catalog = document.Internals.Catalog;
+        var toVisit = new Stack<PdfItem?>([catalog.Elements["/Outlines"], catalog.Elements["/Dests"], catalog.Elements["/OpenAction"],
+            (catalog.Elements.GetObject("/Names") as PdfDictionary)?.Elements["/Dests"]]);
+        foreach (PdfPage page in document.Pages)
+            foreach (var item in (page.Elements.GetObject("/Annots") as PdfArray)?.Elements ?? Enumerable.Empty<PdfItem>())
+                if (AnnotationReader.Resolve(item) is PdfDictionary annotation)
+                {
+                    toVisit.Push(annotation.Elements["/Dest"]);
+                    toVisit.Push(annotation.Elements["/A"]);
+                }
+        var seen = new HashSet<PdfObject>(ReferenceEqualityComparer.Instance);
+        while (toVisit.TryPop(out var next))
+        {
+            if (AnnotationReader.Resolve(next) is not PdfObject value || !seen.Add(value)) continue;
+            if (value is PdfArray array)
+                for (int i = 0; i < array.Elements.Count; i++)
+                {
+                    if (array.Elements[i] is PdfReference target && newPageOf.TryGetValue(target.ObjectNumber, out var newPage)) array.Elements[i] = newPage;
+                    else toVisit.Push(array.Elements[i]);
+                }
+            else if (value is PdfDictionary dictionary && dictionary.Elements.GetName("/Type") is not ("/Page" or "/StructElem"))
+                foreach (var key in dictionary.Elements.Keys) toVisit.Push(dictionary.Elements[key]);
+        }
     }
 
     /// <summary>Opens another PDF to take pages from. Refuses one that needs a password, or that its author protected against changes.</summary>

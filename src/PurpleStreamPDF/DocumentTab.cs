@@ -24,6 +24,9 @@ public sealed class DocumentTab(LoadedPdf loaded, PdfRenderer pdf, string filePa
     /// <summary>The file's last write time when it was read or last saved here, so Save can tell if someone else changed it since.</summary>
     public DateTime? FileTime { get; set; }
 
+    /// <summary>The user has been told that saving breaks the file's digital signature and chose to go on, or the original is safe under another name.</summary>
+    public bool MayBreakSignature { get; set; }
+
     /// <summary>A page scale set since opening or saving: not a markup, so not in the undo history.</summary>
     public bool ScaleChanged { get; set; }
 
