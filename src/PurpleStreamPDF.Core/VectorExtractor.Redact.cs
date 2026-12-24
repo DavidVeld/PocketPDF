@@ -124,6 +124,7 @@ public static partial class VectorExtractor
             else if (type == ImageObject)
             {
                 PaintWhite(pageObject, areas);
+                RemoveReplacementText(pageObject);
                 final.Add(pageObject);
             }
             else // a path reaching into an area (NeedsImage let nothing else through)
@@ -142,7 +143,21 @@ public static partial class VectorExtractor
         }
         int keptBefore = originals.Take(firstReplaced).Count(pageObject => !gone.Contains(pageObject));
         foreach (var pageObject in final.Skip(keptBefore)) Native.FPDFPage_InsertObject(page, pageObject);
-        foreach (var pageObject in gone) Native.FPDFPageObj_Destroy(pageObject);
+        foreach (var pageObject in gone)
+        {
+            RemoveReplacementText(pageObject);
+            Native.FPDFPageObj_Destroy(pageObject);
+        }
+    }
+
+    /// <summary>Takes the text that stands in for the object (for copying and reading aloud) off its marked content, which other objects can share.</summary>
+    static void RemoveReplacementText(IntPtr pageObject)
+    {
+        for (int i = 0, count = Native.FPDFPageObj_CountMarks(pageObject); i < count; i++)
+        {
+            var mark = Native.FPDFPageObj_GetMark(pageObject, new CULong((uint)i));
+            foreach (string key in new[] { "ActualText", "Alt", "E" }) Native.FPDFPageObjMark_RemoveParam(pageObject, mark, key);
+        }
     }
 
     /// <summary>The path's parts outside the areas, in page space: a fill and an outline, as the path has them. Its look goes with them.</summary>
@@ -305,6 +320,7 @@ public static partial class VectorExtractor
             {
                 var pageObject = Native.FPDFPage_GetObject(page, i);
                 Native.FPDFPage_RemoveObject(page, pageObject);
+                RemoveReplacementText(pageObject);
                 Native.FPDFPageObj_Destroy(pageObject);
             }
             var image = Native.FPDFPageObj_NewImageObj(document);
@@ -363,6 +379,8 @@ public static partial class VectorExtractor
         [DllImport(Pdfium)] public static extern void FPDFPageObj_Destroy(IntPtr pageObject);
         [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPageObj_GetBounds(IntPtr pageObject, out float left, out float bottom, out float right, out float top);
         [DllImport(Pdfium)] public static extern int FPDFPageObj_CountMarks(IntPtr pageObject);
+        [DllImport(Pdfium)] public static extern IntPtr FPDFPageObj_GetMark(IntPtr pageObject, CULong index);
+        [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPageObjMark_RemoveParam(IntPtr pageObject, IntPtr mark, [MarshalAs(UnmanagedType.LPStr)] string key);
         [DllImport(Pdfium)] public static extern IntPtr FPDFPageObj_GetClipPath(IntPtr pageObject);
         [DllImport(Pdfium)] public static extern int FPDFClipPath_CountPaths(IntPtr clipPath);
         [DllImport(Pdfium)] public static extern int FPDFClipPath_CountPathSegments(IntPtr clipPath, int pathIndex);

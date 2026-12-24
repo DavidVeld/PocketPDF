@@ -61,7 +61,9 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
 - **Layers** (View ▸ Layers, LA): the PDF's layers, as the file lists them. Tick to show or hide one: the drawing on
   it and the markups on it go. + adds a layer under the picked one, the bin deletes it (what was on it stays, on no
   layer, and always shows), the arrows move it up or down the list, and the last button puts the selected markups on
-  it. Saving writes the layers into the file, which opens with them as you left them in any viewer.
+  it. Saving writes the layers into the file, which opens with them as you left them in any viewer. Prints, PNG images
+  and flattened exports leave out what is on a layer that is off. Layers with the same name are numbered, as in
+  "Walls (2)".
 - **Tool palette**: a tab of ready-made tools, open from the start.
   View ▸ Tool palette shows and hides it. Each section is a list, one row per tool or symbol.
   The gear button at its top opens Settings ▸ Tool palette, to pick which steel families and other folder rows it shows.
@@ -227,7 +229,7 @@ markups, then press Enter to carry on (Esc cancels). Type a tool's letters to pi
 | Check spelling | | Puts a QA box round the words on the page that the Windows spell checker doesn't know, text in capitals included (it uses the dictionary of your Windows language). Words touching a number (150mm, S355) and short abbreviations (TBC, MEP) are skipped. In the Tools menu only. |
 | Clear QA markers | | Removes the boxes the QA checks put on any page of the document, as one undo step. Other markups stay. In the Tools menu only. |
 | Place PDF or image | | Puts a PDF page or an image on the page (Tools menu, or Ctrl+V a copied image or PDF file). A bar above the drawing sets its opacity, colour, clip and alignment; drag its edge to move it, a corner to resize it. In the Tools menu only. |
-| Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too, as do ones only partly under it if they hold text or a picture (the warning counts those). The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. The file changes when you save. In the Tools menu only. |
+| Apply redactions | | Takes what lies under every mask in the document out of the file for good, after a warning. Text that reaches under a mask goes whole (all of its line, also the part outside the mask), lines and fills are cut at the mask's edge, images are painted white under it, and markups a mask covers whole go too, as do ones only partly under it if they hold text or a picture (the warning counts those). The masks stay, to show where something was taken out. Where something under a mask can't be cut out on its own (a group of drawing content, a shading, a line on a layer or clipped to a viewport), the warning says so and that page becomes an image of itself: its text can't be selected or searched any more and its lines don't snap. If bookmarks share words with the text under a mask, it asks whether to give them plain titles. The file changes when you save. In the Tools menu only. |
 
 **CAD tools** (on once the sheet has a scale). Type sizes in real millimetres in the status bar. Enter or Space takes
 a size; with a second box (a rectangle's length, a symbol's depth) it goes on to that first, as moving the mouse for a

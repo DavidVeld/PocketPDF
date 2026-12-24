@@ -228,7 +228,7 @@ public partial class MainWindow
                 area = new(Math.Max(0, area.Left), Math.Max(0, area.Top), Math.Min(geometry.ViewWidth, area.Right), Math.Min(geometry.ViewHeight, area.Bottom));
                 if (area.Width < 1 || area.Height < 1) throw new McpException("That part is not on the page.");
                 // The page image leaves out markups not saved yet: draw from a copy with them, as printing does.
-                var pdf = withMarkups && !doc.IsViewOnly ? new PdfRenderer(MarkupFile.SaveToBytes(doc.Loaded)) : doc.Pdf;
+                var pdf = withMarkups && !doc.IsViewOnly ? new PdfRenderer(MarkupFile.ShownToBytes(doc.Loaded)) : doc.Pdf;
                 return (pdf, pageIndex, area);
             });
             double scale = Math.Min(Math.Clamp(dpi, 10, 600) / 72, MaxAssistantImagePixels / Math.Max(area.Width, area.Height));
