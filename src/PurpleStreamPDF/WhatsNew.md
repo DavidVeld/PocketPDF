@@ -8,6 +8,12 @@
 ## Next
 - Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
 - Guide lines stay when you insert, delete or move pages.
+- Fixed: replacing a page with a new revision keeps the bookmarks and links to it.
+- PurpleStreamPDF tells you when a file is digitally signed, and asks before saving over it, as a change makes the signature invalid.
+- Save as no longer writes over a file that is open in another tab.
+- Fixed: accepting a comparison keeps the layers your markups are on, shown or hidden as they were.
+- Fixed: a markup's last changed time is when it was changed, no longer when the file was last saved.
+- Your settings and tool palette are safe if the app or the PC stops while saving them.
 - Fixed: printing, PNG export and flattened export leave out the markups on layers that are off, as the screen does.
 - Fixed: a page placed on a sheet keeps its layers as they were in its own file, so layers that were off no longer show.
 - Fixed: when a drawing has two layers of the same name, the second gets a number in the Layers panel, such as “Walls (2)”, and markups stay on the one you put them on.

@@ -214,6 +214,7 @@ public partial class MainWindow : Window
             return;
         }
         AddDocument(new DocumentTab(loaded, renderer, filePath, isOnlyInMemory: false) { FileTime = fileTime });
+        if (loaded.IsSigned) NoticeStatus.Text = "This file is digitally signed: saving changes into it makes the signature invalid";
         _settings.AddRecentFile(fullPath);
         ShowRecentFiles();
     }
@@ -671,15 +672,29 @@ public partial class MainWindow : Window
             FileName = Path.GetFileName(_doc.FilePath),
             OverwritePrompt = true,
         };
-        return dialog.ShowDialog(this) == true && WriteFile(dialog.FileName);
+        while (dialog.ShowDialog(this) == true)
+        {
+            // Its tab would go on showing the old file, and saving there would put that back over this one.
+            string fullPath = Path.GetFullPath(dialog.FileName);
+            if (!Documents.Any(doc => doc != _doc && !doc.IsOnlyInMemory && string.Equals(Path.GetFullPath(doc.FilePath), fullPath, StringComparison.OrdinalIgnoreCase)))
+                return WriteFile(dialog.FileName);
+            MessageBox.Show(this, $"{Path.GetFileName(dialog.FileName)} is open in another tab. Save under another name, or cancel and close that tab first.", "PurpleStreamPDF",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        return false;
     }
 
     bool WriteFile(string filePath)
     {
         if (_doc == null) return false;
         MarkupLayer.FinishTextEditing();
+        bool isSameFile = string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(_doc.FilePath), StringComparison.OrdinalIgnoreCase);
+        if (_doc is { Loaded.IsSigned: true, MayBreakSignature: false, IsOnlyInMemory: false } && isSameFile
+            && MessageBox.Show(this, $"{Path.GetFileName(filePath)} is digitally signed. Saving your changes into it makes the signature invalid.\n\n"
+                + "Save into it anyway? Choose No to keep the signed file, then use Save As to save yours under another name.", "PurpleStreamPDF",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return false;
         // Saving rebuilds the file from the copy read at opening, so anything another viewer saved into it since would be lost.
-        if (_doc.FileTime is { } readTime && string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(_doc.FilePath), StringComparison.OrdinalIgnoreCase)
+        if (_doc.FileTime is { } readTime && isSameFile
             && File.Exists(filePath) && File.GetLastWriteTimeUtc(filePath) != readTime
             && MessageBox.Show(this, $"{Path.GetFileName(filePath)} was changed by someone else since you opened it. Saving over it loses their changes.\n\n"
                 + "Save over it anyway? Choose No to keep their changes, then use Save As to save yours under another name.", "PurpleStreamPDF",
@@ -704,6 +719,7 @@ public partial class MainWindow : Window
         _doc.FileTime = File.GetLastWriteTimeUtc(filePath);
         _doc.History.MarkSaved();
         _doc.IsOnlyInMemory = false;
+        _doc.MayBreakSignature = true;
         _doc.ScaleChanged = false;
         _doc.PageTurned = false;
         _doc.LayersChanged = false;
@@ -1973,7 +1989,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Carries on in the comparison: the overlay of every page becomes the open document, in memory, with the drawing's
-    /// markups (auto-clouds included) and scales carried over, so it can be marked up like any drawing. Nothing is
+    /// markups (auto-clouds included), their layers and scales carried over, so it can be marked up like any drawing. Nothing is
     /// written until Save As (or Export, for the overlay alone).
     /// </summary>
     async void OnAcceptCompare(object sender, RoutedEventArgs e)
@@ -2011,11 +2027,7 @@ public partial class MainWindow : Window
         }
         if (!ReferenceEquals(loaded, _doc?.Loaded) || _doc?.ComparePdf == null) return; // the user moved on meanwhile
 
-        // Each overlay page shows the sheet at its drawn size, so a markup keeps its place on the sheet.
-        foreach (var (pageIndex, markups) in loaded.MarkupsByPage.Where(page => page.Key < overlay.Pages.Count))
-            overlay.MarkupsByPage[pageIndex].AddRange(markups.Select(markup => markup.CopyMapped(point => overlay.Pages[pageIndex].ToPdf(pages[pageIndex].ToView(point)), keepAuthor: true)));
-        foreach (var (pageIndex, mmPerPoint) in loaded.MmPerPointByPage.Where(scale => scale.Key < overlay.Pages.Count))
-            overlay.MmPerPointByPage[pageIndex] = mmPerPoint;
+        OverlayExport.CarryOver(loaded, overlay);
         // The drawing's unsaved markups now live on the overlay, which counts as unsaved until Save As, so nothing is lost.
         // The overlay takes the drawing's place in its tab.
         var overlayDoc = new DocumentTab(overlay, renderer, suggestedPath, isOnlyInMemory: true) { PageIndex = CurrentPageIndex, Tab = _doc.Tab };

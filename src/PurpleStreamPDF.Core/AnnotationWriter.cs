@@ -65,12 +65,14 @@ static class AnnotationWriter
     public static PdfDictionary Create(PdfDocument document, Markup markup, PageGeometry page)
     {
         var annotation = new PdfDictionary(document);
-        annotation.Elements["/NM"] = new PdfString(Guid.NewGuid().ToString());
+        annotation.Elements["/NM"] = new PdfString(markup.Id ??= Guid.NewGuid().ToString());
         // Stamped on the markup too, so saving again keeps the same author and time.
         markup.Author ??= Environment.UserName;
         markup.Created ??= DateTime.Now;
         annotation.Elements["/T"] = new PdfString(markup.Author, PdfStringEncoding.Unicode); // author, shown in other viewers' markup lists
         annotation.Elements.SetDateTime("/CreationDate", markup.Created.Value);
+        markup.StampedFingerprint ??= markup.Fingerprint(); // the first save: as drawn
+        StampChange(markup);
         WriteModified(annotation, markup);
         Write(document, annotation, markup, page);
         document.Internals.AddObject(annotation);
@@ -84,15 +86,19 @@ static class AnnotationWriter
     public static void Update(PdfDocument document, PdfDictionary annotation, Markup markup, PageGeometry page)
     {
         annotation.Elements.Remove("/RC"); // rich text would still show the old text when another viewer redraws it
-        string fingerprint = markup.Fingerprint();
-        if (fingerprint != markup.StampedFingerprint) // changed since last stamped: by this user, now (the time of the save)
-        {
-            markup.ModifiedBy = Environment.UserName;
-            markup.Modified = DateTime.Now;
-            markup.StampedFingerprint = fingerprint;
-        }
+        StampChange(markup);
         WriteModified(annotation, markup);
         Write(document, annotation, markup, page);
+    }
+
+    /// <summary>A markup changed since it was last stamped was changed by this user, now (the time of the save).</summary>
+    static void StampChange(Markup markup)
+    {
+        string fingerprint = markup.Fingerprint();
+        if (fingerprint == markup.StampedFingerprint) return;
+        markup.ModifiedBy = Environment.UserName;
+        markup.Modified = DateTime.Now;
+        markup.StampedFingerprint = fingerprint;
     }
 
     /// <summary>Text's border round <paramref name="box"/> (unturned), in its colour and weight: a solid line, dashes, dash-dot or a cloud.</summary>
@@ -499,7 +505,6 @@ static class AnnotationWriter
         annotation.Elements["/Type"] = new PdfName("/Annot");
         annotation.Elements["/Rect"] = Numbers(document, [new PdfPoint(rect.Left, rect.Bottom), new PdfPoint(rect.Right, rect.Top)]);
         if (!annotation.Elements.ContainsKey("/F")) annotation.Elements["/F"] = new PdfInteger(4); // print
-        annotation.Elements["/M"] = new PdfString($"D:{DateTime.UtcNow:yyyyMMddHHmmss}Z");
         double borderWidth = markup switch { HighlightMarkup marker => marker.Thickness, RectangleMarkup { HasOutline: false } or PlacedSheetMarkup => 0, _ => markup.LineWidth };
         var style = markup switch { CloudMarkup area => area.Style, LineMarkup line => line.Style, CadLineMarkup cadLine => cadLine.Style, _ => AreaLineStyle.Solid };
         double? dashScale = markup switch { LineMarkup line => line.DashMmPerPoint, CadLineMarkup cadLine => cadLine.DashMmPerPoint, _ => null };

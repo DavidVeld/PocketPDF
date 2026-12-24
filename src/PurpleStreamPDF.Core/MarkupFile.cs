@@ -14,6 +14,9 @@ public sealed record LoadedPdf(
     /// <summary>Why the file can only be viewed, or null if markups can be edited and saved.</summary>
     public string? ViewOnlyReason { get; init; }
 
+    /// <summary>True for a file with a digital signature, which saving any change into it makes invalid.</summary>
+    public bool IsSigned { get; init; }
+
     /// <summary>
     /// The drawing scale of each page that has one, as real mm per point (see <see cref="DrawingScale"/>): read from the
     /// page's viewport (/VP, as other viewers write it) or set by the user. Saving writes a viewport for pages that have none.
@@ -95,7 +98,7 @@ public static class MarkupFile
         }
         var untouched = FillPictureSources(originalBytes, pictures, markupsByPage);
         var layers = PdfLayers.Read(document);
-        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales, Layers = [.. layers], LayersFromFile = layers, Untouched = untouched };
+        return new LoadedPdf(originalBytes, pages, markupsByPage) { MmPerPointByPage = scales, Layers = [.. layers], LayersFromFile = layers, Untouched = untouched, IsSigned = HasSignature(document) };
     }
 
     /// <summary>
@@ -141,6 +144,27 @@ public static class MarkupFile
         }
         PdfLayers.RemoveHiddenAnnotations(document);
         return SaveToBytes(document);
+    }
+
+    /// <summary>True if a signature field of the document's form is signed.</summary>
+    static bool HasSignature(PdfDocument document)
+    {
+        var toVisit = new Stack<(PdfItem? Field, bool IsSignature)>();
+        void Push(PdfDictionary? holder, string key, bool isSignature)
+        {
+            foreach (var item in (holder?.Elements.GetObject(key) as PdfArray)?.Elements ?? Enumerable.Empty<PdfItem>()) toVisit.Push((item, isSignature));
+        }
+        Push(document.Internals.Catalog.Elements.GetObject("/AcroForm") as PdfDictionary, "/Fields", false);
+        var seen = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
+        while (toVisit.TryPop(out var next))
+        {
+            if (Resolve(next.Field) is not PdfDictionary field || !seen.Add(field)) continue;
+            // A field without a type of its own has that of the field it is in.
+            bool isSignature = field.Elements.ContainsKey("/FT") ? field.Elements.GetName("/FT") == "/Sig" : next.IsSignature;
+            if (isSignature && field.Elements.GetObject("/V") is PdfDictionary) return true;
+            Push(field, "/Kids", isSignature);
+        }
+        return false;
     }
 
     static LoadedPdf LoadViewOnly(byte[] pdfBytes, string reason)
