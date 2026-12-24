@@ -810,12 +810,11 @@ public partial class MainWindow : Window
         if (!CanEditMarkups || _doc is not { } doc) return;
         MarkupLayer.FinishTextEditing();
         int pageIndex = CurrentPageIndex;
-        doc.Loaded.RotatePage(pageIndex, degrees);
-        doc.PageTurned = true;
+        doc.TurnPage(pageIndex, degrees);
         MarkupLayer.ShowPage(doc.Loaded.Pages[pageIndex], doc.Loaded.MarkupsByPage[pageIndex]);
         LoadToolData(); // ShowPage drops the page text and line work
         UpdateUndoState(); // the * for unsaved work
-        HideChangedFileMarkups(turnedPage: pageIndex); // the page image, drawn turned
+        HideChangedFileMarkups(); // the page image, drawn turned
     }
 
     void ShowCurrentPage()
@@ -904,7 +903,7 @@ public partial class MainWindow : Window
     /// </summary>
     async void FindScaleOnSheet()
     {
-        if (_doc is not { ComparePdf: null } doc || CurrentPageIndex < 0
+        if (_doc is not { ComparePdf: null } doc || CurrentPageIndex < 0 || doc.TurnedPages.Contains(CurrentPageIndex) // looked up once it is drawn turned
             || doc.Loaded.MmPerPointByPage.ContainsKey(CurrentPageIndex) || doc.FoundScaleByPage.ContainsKey(CurrentPageIndex)) return;
         var pdf = doc.Pdf;
         int pageIndex = CurrentPageIndex;
@@ -1575,7 +1574,8 @@ public partial class MainWindow : Window
     async void LoadPageText()
     {
         NoticeStatus.Text = "";
-        if (MarkupLayer.Tool != MarkupTool.SelectText || _doc is not { } doc || CurrentPageIndex < 0 || MarkupLayer.PageText != null) return;
+        if (MarkupLayer.Tool != MarkupTool.SelectText || _doc is not { } doc || CurrentPageIndex < 0 || MarkupLayer.PageText != null
+            || doc.TurnedPages.Contains(CurrentPageIndex)) return; // read once it is drawn turned: its boxes would lie the old way
         var pdf = doc.Pdf;
         int pageIndex = CurrentPageIndex;
         PageText text;
@@ -1589,6 +1589,12 @@ public partial class MainWindow : Window
             return;
         }
         if (doc != _doc || pageIndex != CurrentPageIndex || MarkupLayer.Tool != MarkupTool.SelectText) return; // the user moved on meanwhile
+        if (pdf != doc.Pdf) // drawn anew meanwhile, perhaps turned
+        {
+            LoadPageText();
+            return;
+        }
+        if (doc.TurnedPages.Contains(pageIndex)) return; // turned, not drawn so yet: read again once it is
         if (MarkupLayer.PageText != null) return; // Search got there first and shows a match: keep it
         MarkupLayer.PageText = text;
         if (text.IsEmpty) NoticeStatus.Text = "No selectable text on this page (the text may be drawn as lines)";
@@ -1777,24 +1783,34 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Markups from the file are drawn by the page image until the user changes or deletes one; from then on the markup
-    /// layer draws it, so the page must be redrawn without the file's version.
+    /// layer draws it, so the page must be redrawn without the file's version. Pages just turned are redrawn even if no
+    /// markup changed, and so are their thumbnails.
     /// </summary>
-    /// <param name="turnedPage">A page just turned: it is redrawn even if no markup changed, and so is its thumbnail.</param>
     /// <param name="layersChanged">A layer switched on or off, or deleted: the page is redrawn even if no markup changed.</param>
-    async void HideChangedFileMarkups(int? turnedPage = null, bool layersChanged = false)
+    async void HideChangedFileMarkups(bool layersChanged = false)
     {
         if (_doc is not { } doc) return;
         var loaded = doc.Loaded;
         var annotationsToHide = MarkupFile.AnnotationsToHide(loaded);
-        if (turnedPage == null && !layersChanged && annotationsToHide.SetEquals(doc.HiddenAnnotations)) return;
+        if (doc.TurnedPages.Count == 0 && !layersChanged && annotationsToHide.SetEquals(doc.HiddenAnnotations)) return;
         doc.HiddenAnnotations = annotationsToHide;
         try
         {
             var renderBytes = await Task.Run(() => MarkupFile.RenderBytes(loaded, annotationsToHide));
             if (!ReferenceEquals(annotationsToHide, doc.HiddenAnnotations)) return; // another change came in meanwhile
             doc.Pdf = new PdfRenderer(renderBytes); // the document's, even when another tab is in view by now
-            if (doc == _doc) RenderPage();
-            if (turnedPage is { } pageIndex) await RenderThumbnail(doc.Thumbnails[pageIndex], doc.Pdf);
+            var turnedPages = doc.TurnedPages.ToList(); // also those of a turn this one overtook
+            doc.TurnedPages.Clear();
+            if (doc == _doc)
+            {
+                RenderPage();
+                if (turnedPages.Contains(CurrentPageIndex))
+                {
+                    MarkupLayer.PageText = null;
+                    LoadToolData();
+                }
+            }
+            foreach (int pageIndex in turnedPages) await RenderThumbnail(doc.Thumbnails[pageIndex], doc.Pdf);
         }
         catch (Exception ex)
         {
@@ -1835,6 +1851,7 @@ public partial class MainWindow : Window
             // and at the current zoom each bitmap pixel lands on one screen pixel.
             double bitmapDpi = 72 * scale;
             PageImage.Source = BitmapSource.Create(width, height, bitmapDpi, bitmapDpi, PixelFormats.Bgra32, null, pixels, width * 4);
+            if (comparePdf != null && pageIndex >= comparePdf.PageCount) NoticeStatus.Text = NotInOldRevision(pageIndex);
         }
         catch (Exception ex)
         {
@@ -1910,13 +1927,11 @@ public partial class MainWindow : Window
     static (byte[] BgraPixels, int Width, int Height) RenderOverlay(PdfRenderer newPdf, PdfRenderer oldPdf, int pageIndex, double scale,
         PageAlignment alignment, bool showOld, bool showNew)
     {
-        // Compare the drawings only: markups in either file would otherwise show up as changes.
-        var newPage = newPdf.Render(pageIndex, scale, includeAnnotations: false);
-        var oldPage = oldPdf.Render(Math.Min(pageIndex, oldPdf.PageCount - 1), scale, includeAnnotations: false);
-        var overlay = OverlayCompare.Combine(new PageBitmap(oldPage.BgraPixels, oldPage.Width, oldPage.Height),
-            new PageBitmap(newPage.BgraPixels, newPage.Width, newPage.Height), alignment.InPixels(scale), showOld, showNew);
-        return (overlay, newPage.Width, newPage.Height);
+        var (pixels, width, height) = OverlayCompare.Render(newPdf, oldPdf, pageIndex, scale, alignment, showOld, showNew);
+        return (pixels, width, height);
     }
+
+    static string NotInOldRevision(int pageIndex) => $"The old revision has no page {pageIndex + 1}: everything on this page shows as new";
 
     /// <summary>A page's overlay as a PNG for <see cref="OverlayExport"/>. Safe to run off the UI thread.</summary>
     static OverlayPage RenderOverlayPage(PdfRenderer newPdf, PdfRenderer oldPdf, PageGeometry page, int pageIndex,
@@ -2057,6 +2072,11 @@ public partial class MainWindow : Window
     void OnAlign(object sender, RoutedEventArgs e)
     {
         if (_doc?.ComparePdf == null) return;
+        if (CurrentPageIndex >= _doc.ComparePdf.PageCount)
+        {
+            NoticeStatus.Text = $"The old revision has no page {CurrentPageIndex + 1} to align with: align on another page";
+            return;
+        }
         _doc.Alignment = PageAlignment.None; // pick on the revisions as exported
         _alignPoints = [];
         Scroller.Cursor = Cursors.Cross;
@@ -2118,6 +2138,11 @@ public partial class MainWindow : Window
         }
         EndAlign();
         int pageIndex = CurrentPageIndex;
+        if (pageIndex >= comparePdf.PageCount)
+        {
+            NoticeStatus.Text = NotInOldRevision(pageIndex); // no use clouding all of it
+            return;
+        }
         var page = loaded.Pages[pageIndex];
         var alignment = _doc.Alignment;
         // A fixed resolution, so the clouds don't depend on the zoom. 150 dpi catches a changed digit in 2.5 mm text; 100 dpi missed it.

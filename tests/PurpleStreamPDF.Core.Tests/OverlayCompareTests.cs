@@ -70,4 +70,21 @@ public class OverlayCompareTests
         Assert.Equal(((byte)0, (byte)0, (byte)0), PixelAt(aligned, 0));
         Assert.Equal(((byte)255, (byte)255, (byte)255), PixelAt(aligned, 2));
     }
+
+    [Fact]
+    public void A_page_the_old_revision_doesnt_have_shows_as_all_new()
+    {
+        using var source = TestPdf.CreateWithText(extraContent: "0 g 100 100 50 50 re f\n");
+        var onePage = File.ReadAllBytes(source.FilePath);
+        var newPdf = new PdfRenderer(PageEditor.InsertFrom(onePage, 1, source.FilePath));
+
+        (int B, int G, int R) SquareOn(int pageIndex)
+        {
+            var overlay = OverlayCompare.Render(newPdf, new PdfRenderer(onePage), pageIndex, 1, PageAlignment.None, showOld: true, showNew: true);
+            int at = ((overlay.Height - 125) * overlay.Width + 125) * 4;
+            return (overlay.BgraPixels[at], overlay.BgraPixels[at + 1], overlay.BgraPixels[at + 2]);
+        }
+        Assert.Equal((0, 0, 0), SquareOn(0)); // in both
+        Assert.Equal((255, 0, 0), SquareOn(1)); // only in the new one: blue
+    }
 }

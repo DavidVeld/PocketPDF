@@ -17,7 +17,20 @@ public sealed record GridSpacing(double MajorMm = 10, double MinorMm = 1, double
 public enum GuideAxis { Vertical, Horizontal }
 
 /// <summary>A guide line dragged out of a ruler, at <see cref="At"/> view points from the sheet's left (vertical) or top (horizontal).</summary>
-public readonly record struct Guide(GuideAxis Axis, double At);
+public readonly record struct Guide(GuideAxis Axis, double At)
+{
+    /// <summary>The guide on the same line of the drawing once its sheet, now <paramref name="width"/> by <paramref name="height"/>, is turned by <paramref name="degrees"/> (a multiple of 90, positive clockwise).</summary>
+    public Guide Turned(int degrees, double width, double height) => (PageGeometry.NormalizeRotation(degrees), Axis) switch
+    {
+        (90, GuideAxis.Vertical) => new(GuideAxis.Horizontal, At),
+        (90, _) => new(GuideAxis.Vertical, height - At),
+        (180, GuideAxis.Vertical) => new(Axis, width - At),
+        (180, _) => new(Axis, height - At),
+        (270, GuideAxis.Vertical) => new(GuideAxis.Horizontal, width - At),
+        (270, _) => new(GuideAxis.Vertical, At),
+        _ => this,
+    };
+}
 
 /// <summary>A mark on a ruler: where it is in view points, its value in mm, and how long (0 labelled, 1 half way, 2 small).</summary>
 public readonly record struct RulerTick(double At, double Mm, int Level);

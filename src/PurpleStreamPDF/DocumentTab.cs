@@ -50,6 +50,25 @@ public sealed class DocumentTab(LoadedPdf loaded, PdfRenderer pdf, string filePa
     /// <summary>The guide lines dragged out of the rulers, the same on every page. Only a view: never saved.</summary>
     public List<Guide> Guides { get; } = [];
 
+    /// <summary>The guides of pages turned since they were dragged out: turned with the drawing, and that page's own from then on.</summary>
+    readonly Dictionary<int, List<Guide>> _turnedGuides = [];
+
+    public List<Guide> GuidesOn(int pageIndex) => _turnedGuides.GetValueOrDefault(pageIndex) ?? Guides;
+
+    /// <summary>Turns a page with its markups and guides. <see cref="Pdf"/> has it as it was until it is drawn anew (see <see cref="TurnedPages"/>).</summary>
+    public void TurnPage(int pageIndex, int degrees)
+    {
+        var page = Loaded.Pages[pageIndex];
+        if (GuidesOn(pageIndex) is { Count: > 0 } guides)
+            _turnedGuides[pageIndex] = guides.Select(guide => guide.Turned(degrees, page.ViewWidth, page.ViewHeight)).ToList();
+        Loaded.RotatePage(pageIndex, degrees);
+        PageTurned = true;
+        TurnedPages.Add(pageIndex);
+    }
+
+    /// <summary>Pages turned that <see cref="Pdf"/> and the thumbnails don't have turned yet.</summary>
+    public HashSet<int> TurnedPages { get; } = [];
+
     /// <summary>File annotations the pages are currently drawn without.</summary>
     public IReadOnlySet<string> HiddenAnnotations { get; set; } = new HashSet<string>();
 

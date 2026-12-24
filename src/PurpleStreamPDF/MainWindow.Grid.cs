@@ -64,7 +64,7 @@ public partial class MainWindow
             GridLayer.Grid = MarkupLayer.Grid = null;
             return;
         }
-        var grid = new SheetGrid(_settings.Grid.Spacing, MarkupLayer.Width, MarkupLayer.Height, [.. _doc!.Guides]);
+        var grid = new SheetGrid(_settings.Grid.Spacing, MarkupLayer.Width, MarkupLayer.Height, [.. _doc!.GuidesOn(CurrentPageIndex)]);
         (GridLayer.Width, GridLayer.Height) = (grid.Width, grid.Height);
         GridLayer.Grid = MarkupLayer.Grid = grid;
         TopRuler.Guides = [.. grid.Guides.Where(guide => guide.Axis == GuideAxis.Vertical).Select(guide => guide.At)];
@@ -97,7 +97,7 @@ public partial class MainWindow
         Guide? picked = ruler.GuideNear(ruler.IsVertical ? along.Y : along.X) is { } at ? new Guide(MarkedOn(ruler), at) : null;
         if (picked is { } guide)
         {
-            _doc.Guides.Remove(guide);
+            _doc.GuidesOn(CurrentPageIndex).Remove(guide);
             UpdateGrid();
         }
         _guideDrag = (ruler, picked);
@@ -150,7 +150,7 @@ public partial class MainWindow
         var guide = GridLayer.DraggedGuide;
         GridLayer.DraggedGuide = null;
         if (drag.Ruler.IsMouseCaptured) drag.Ruler.ReleaseMouseCapture();
-        if (keep && guide is { } placed && _doc != null && !_doc.Guides.Contains(placed)) _doc.Guides.Add(placed);
+        if (keep && guide is { } placed && _doc?.GuidesOn(CurrentPageIndex) is { } guides && !guides.Contains(placed)) guides.Add(placed);
         NoticeStatus.Text = "";
         UpdateGrid();
     }
@@ -159,6 +159,7 @@ public partial class MainWindow
     void OnRulerRightClick(object sender, MouseButtonEventArgs e)
     {
         if (_doc is not { } doc || sender is not SheetRuler ruler) return;
+        var guides = doc.GuidesOn(CurrentPageIndex);
         var along = e.GetPosition(ruler);
         var menu = new ContextMenu { PlacementTarget = ruler };
         if (ruler.GuideNear(ruler.IsVertical ? along.Y : along.X) is { } at)
@@ -166,15 +167,15 @@ public partial class MainWindow
             var one = new MenuItem { Header = $"_Remove this guide ({at / SheetGrid.PointsPerMm:0.#} mm)" };
             one.Click += (_, _) =>
             {
-                doc.Guides.Remove(new Guide(MarkedOn(ruler), at));
+                guides.Remove(new Guide(MarkedOn(ruler), at));
                 UpdateGrid();
             };
             menu.Items.Add(one);
         }
-        var all = new MenuItem { Header = "_Clear all guides", IsEnabled = doc.Guides.Count > 0 };
+        var all = new MenuItem { Header = "_Clear all guides", IsEnabled = guides.Count > 0 };
         all.Click += (_, _) =>
         {
-            doc.Guides.Clear();
+            guides.Clear();
             UpdateGrid();
         };
         menu.Items.Add(all);

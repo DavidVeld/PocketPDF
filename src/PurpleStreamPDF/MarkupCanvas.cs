@@ -1524,7 +1524,7 @@ public sealed partial class MarkupCanvas : Canvas
         _kneeGuides = [];
         if (!SnapEnabled || Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return (dx, dy);
         var moved = _selection.SelectMany(LabelPoints).Select(point => new ViewPoint(point.X + dx - _dragOffset.X, point.Y + dy - _dragOffset.Y)).ToList();
-        var others = _markups.Except(_selection).SelectMany(LabelPoints).ToList();
+        var others = VisibleMarkups.Except(_selection).SelectMany(LabelPoints).ToList();
         (double Shift, ViewPoint Other, ViewPoint Moved)? Nearest(Func<ViewPoint, double> axis)
         {
             var pairs = moved.SelectMany(point => others.Select(other => (Shift: axis(other) - axis(point), Other: other, Moved: point)))
@@ -2517,10 +2517,10 @@ public sealed partial class MarkupCanvas : Canvas
         return CadEdges.Where(edge => CadGeometry.DistanceTo(edge, point) <= SnapRadius).MinBy(edge => CadGeometry.DistanceTo(edge, point));
     }
 
-    /// <summary>The drawing's own line under the cursor (a dashed gridline whole), as a CAD line in the current colour and weight, not yet added.</summary>
+    /// <summary>The drawing's own line under the cursor (a dashed gridline whole), as a CAD line in the current colour and weight on the layer for new ones, not yet added.</summary>
     CadLineMarkup? PdfLineAt(ViewPoint position) =>
         _snaps?.LineThrough(position, SnapRadius) is var (a, b)
-            ? new CadLineMarkup { Points = [_page!.ToPdf(a), _page.ToPdf(b)], Color = CurrentColor, LineWidth = CurrentLineWidth }
+            ? new CadLineMarkup { Points = [_page!.ToPdf(a), _page.ToPdf(b)], Color = CurrentColor, LineWidth = CurrentLineWidth, Layer = NewCadLayer }
             : null;
 
     // ---- Trim and fillet previews ---------------------------------------------------------------
