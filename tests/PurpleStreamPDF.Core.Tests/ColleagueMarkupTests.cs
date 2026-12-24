@@ -74,4 +74,30 @@ public class ColleagueMarkupTests
 
         Assert.Empty(TestPdf.AnnotationsByName(saved.FilePath, 0));
     }
+
+    [Theory]
+    [InlineData(true, "#0000FF")] // filled: the outline takes the fill's colour
+    [InlineData(false, "#000000")]
+    public void A_shape_without_an_outline_colour_isnt_red_and_isnt_a_mask(bool filled, string expected)
+    {
+        using var source = TestPdf.CreateWithText();
+        using var document = PdfSharp.Pdf.IO.PdfReader.Open(source.FilePath, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Modify);
+        var square = new PdfSharp.Pdf.PdfDictionary(document)
+        {
+            Elements =
+            {
+                ["/Type"] = new PdfSharp.Pdf.PdfName("/Annot"), ["/Subtype"] = new PdfSharp.Pdf.PdfName("/Square"), ["/Rect"] = TestPdf.Box(10, 10, 50, 50),
+                ["/C"] = new PdfSharp.Pdf.PdfArray(document),
+            },
+        };
+        if (filled) square.Elements["/IC"] = new PdfSharp.Pdf.PdfArray(document, new PdfSharp.Pdf.PdfReal(0), new PdfSharp.Pdf.PdfReal(0), new PdfSharp.Pdf.PdfReal(1));
+        document.Internals.AddObject(square);
+        document.Pages[0].Elements["/Annots"] = new PdfSharp.Pdf.PdfArray(document, square.Reference!);
+        using var output = new MemoryStream();
+        document.Save(output);
+
+        var rectangle = Assert.IsType<RectangleMarkup>(Assert.Single(MarkupFile.Load(output.ToArray()).MarkupsByPage[0]));
+        Assert.Equal(expected, rectangle.Color);
+        Assert.False(Redaction.IsMask(rectangle));
+    }
 }

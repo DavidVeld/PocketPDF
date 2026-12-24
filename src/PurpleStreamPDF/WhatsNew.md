@@ -8,6 +8,12 @@
 ## Next
 - Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
 - Guide lines stay when you insert, delete or move pages.
+- Fixed: after turning a page, selecting text works on the turned page, and guide lines turn with the drawing.
+- Fixed: the page thumbnails follow when you turn several pages quickly.
+- Fixed: comparing with an old revision that has fewer pages shows the extra pages as all new, not against the old file's last page.
+- Fixed: shapes made in other programs without an outline colour no longer get a red outline when you edit them.
+- Fixed: offsetting a line of the drawing puts the copy on the layer picked in the Layers panel, like other new CAD lines.
+- Fixed: text you drag no longer lines up with text on a layer that is off.
 - Fixed: replacing a page with a new revision keeps the bookmarks and links to it.
 - PurpleStreamPDF tells you when a file is digitally signed, and asks before saving over it, as a change makes the signature invalid.
 - Save as no longer writes over a file that is open in another tab.

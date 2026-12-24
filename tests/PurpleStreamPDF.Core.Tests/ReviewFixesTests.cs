@@ -349,7 +349,7 @@ public class ReviewFixesTests
     [InlineData("#000000", 0.0)]
     [InlineData("#FF0000", 1.0, 0.0, 0.0)]
     [InlineData("#FF0000", 0.0, 1.0, 1.0, 0.0)]
-    [InlineData("#E53935")] // none: the default
+    [InlineData("#000000")] // none: the default
     public void Line_colours_are_read_in_grey_rgb_and_cmyk(string expected, params double[] color)
     {
         var bytes = Changed(TextPdf(), document => AddAnnotation(document, "/Line", TestPdf.Box(0, 0, 110, 110), ("/L", Numbers(document, 10, 10, 100, 100)), ("/C", Numbers(document, color))));

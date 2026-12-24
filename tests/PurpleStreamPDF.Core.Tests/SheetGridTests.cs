@@ -149,4 +149,20 @@ public class SheetGridTests
     [InlineData("-1")]
     [InlineData("5000")]
     public void Typed_sizes_that_are_not_sizes_are_refused(string text) => Assert.Null(SheetGrid.ParseMm(text));
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(-90)]
+    [InlineData(180)]
+    [InlineData(360)]
+    public void A_guide_turns_with_the_drawing(int degrees)
+    {
+        var before = new PageGeometry(0, 0, 400, 300, 90);
+        var after = before with { Rotation = PageGeometry.NormalizeRotation(90 + degrees) };
+        // The guides through a point of the drawing still go through it.
+        var point = before.ToPdf(new ViewPoint(40, 70));
+        var turned = new[] { new Guide(GuideAxis.Vertical, 40), new Guide(GuideAxis.Horizontal, 70) }.Select(guide => guide.Turned(degrees, before.ViewWidth, before.ViewHeight)).ToList();
+        Assert.Equal(after.ToView(point).X, Assert.Single(turned, guide => guide.Axis == GuideAxis.Vertical).At, 6);
+        Assert.Equal(after.ToView(point).Y, Assert.Single(turned, guide => guide.Axis == GuideAxis.Horizontal).At, 6);
+    }
 }

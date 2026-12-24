@@ -44,7 +44,7 @@ public partial class MainWindow
     {
         int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
         if (AskForSheetSize("Insert sheet", $"A blank sheet, put in after page {at}:") is not { } size) return;
-        EditPages(bytes => PageEditor.InsertBlank(bytes, at, size.WidthMm, size.HeightMm), [at]);
+        EditPages(bytes => PageEditor.InsertBlank(bytes, at, size.WidthMm, size.HeightMm), [at], page => page < at ? page : page + 1);
     }
 
     void OnInsertFromPdf(object sender, RoutedEventArgs e)
@@ -53,7 +53,7 @@ public partial class MainWindow
         int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
         if (AskForPdf($"Insert pages after page {at}", doc) is not { } path) return;
         int count = PdfPageCount(path);
-        EditPages(bytes => PageEditor.InsertFrom(bytes, at, path), Enumerable.Range(at, Math.Max(count, 1)));
+        EditPages(bytes => PageEditor.InsertFrom(bytes, at, path), Enumerable.Range(at, Math.Max(count, 1)), page => page < at ? page : page + count);
     }
 
     void OnReplacePages(object sender, RoutedEventArgs e)
@@ -91,11 +91,7 @@ public partial class MainWindow
             Mouse.OverrideCursor = null;
         }
         if (dialog.ShowDialog() != true || !EditPages(bytes => PageEditor.ChangePaper(bytes, dialog.Papers), picked)) return;
-        // Guides are measured from the sheet's corner, the same on every page: they stay on the drawing of the page that was in view.
-        var corner = dialog.Papers[shownPage].TopLeft;
-        var guides = _doc.Guides.Select(guide => guide with { At = guide.At - (guide.Axis == GuideAxis.Vertical ? corner.X : corner.Y) }).ToList();
-        _doc.Guides.Clear();
-        _doc.Guides.AddRange(guides);
+        foreach (var (page, paper) in dialog.Papers) _doc.MoveGuides(page, paper.TopLeft); // they are measured from the sheet's corner
         UpdateGrid();
         FitPage(); // the old zoom and place were for the old sheet
         NoticeStatus.Text = $"Changed the paper of {(picked.Count == 1 ? $"page {shownPage + 1}" : $"{picked.Count} pages")}: save to write it to the file";
@@ -183,7 +179,7 @@ public partial class MainWindow
         if (MessageBox.Show(this, $"Delete {pages}, with the markups on them?\n\nThis can't be undone, but the file only changes when you save it.",
                 "Delete pages", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var order = PageOrder.Without(doc.Thumbnails.Count, picked);
-        EditPages(bytes => PageEditor.Rearrange(bytes, order), [Math.Min(picked.Min(), order.Length - 1)]); // the page that took the first one's place
+        EditPages(bytes => PageEditor.Rearrange(bytes, order), [Math.Min(picked.Min(), order.Length - 1)], page => Array.IndexOf(order, page)); // the page that took the first one's place
     }
 
     void OnMovePagesUp(object sender, RoutedEventArgs e) => MovePages(PageOrder.Up);
@@ -200,7 +196,7 @@ public partial class MainWindow
         if (_doc is not { } doc) return;
         var picked = PickedPages();
         var order = move(doc.Thumbnails.Count, picked);
-        EditPages(bytes => PageEditor.Rearrange(bytes, order), picked.Select(page => Array.IndexOf(order, page)));
+        EditPages(bytes => PageEditor.Rearrange(bytes, order), picked.Select(page => Array.IndexOf(order, page)), page => Array.IndexOf(order, page));
     }
 
     /// <summary>Export As picked "markups flattened" last time, so it is offered first again (until the app closes).</summary>
@@ -264,9 +260,10 @@ public partial class MainWindow
     /// <summary>
     /// Changes the pages of the document in view: <paramref name="change"/> gets the file with the markups saved into it.
     /// The result takes the document's place in its tab, as unsaved work, with <paramref name="pagesToPick"/> picked.
+    /// <paramref name="pageAfter"/> gives where a page went (negative: deleted), if the change moves pages.
     /// False if the change failed (the user has been told why).
     /// </summary>
-    bool EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick)
+    bool EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick, Func<int, int>? pageAfter = null)
     {
         if (!CanEditMarkups || _doc is not { } doc) return false;
         MarkupLayer.FinishTextEditing();
@@ -296,7 +293,7 @@ public partial class MainWindow
             FileTime = doc.FileTime, MayBreakSignature = doc.MayBreakSignature, PagesChanged = true, Tab = doc.Tab,
             PageIndex = picks[0], Zoom = Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
         };
-        edited.Guides.AddRange(doc.Guides);
+        edited.TakeGuides(doc, pageAfter ?? (page => page));
         edited.Tab.Tag = edited;
         ShowDocument(edited);
         foreach (int page in picks.Skip(1)) PageList.SelectedItems.Add(edited.Thumbnails[page]);

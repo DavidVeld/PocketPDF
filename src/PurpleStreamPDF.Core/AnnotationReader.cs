@@ -211,8 +211,9 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         var vertices = Points(numbers);
         if (vertices.Count > 3 && vertices[0] == vertices[^1]) vertices.RemoveAt(vertices.Count - 1); // some writers repeat the first point
         if (vertices.Count < 3) return null;
-        var cloud = new CloudMarkup { Vertices = vertices, Color = ColorOf(annotation) ?? "#E53935", LineWidth = LineWidthOf(annotation) };
+        var cloud = new CloudMarkup { Vertices = vertices, LineWidth = LineWidthOf(annotation) };
         ReadFill(annotation, cloud);
+        cloud.Color = OutlineColorOf(annotation, cloud);
         if (annotation.Elements.GetObject(AnnotationWriter.AreaKey) is PdfDictionary area && area.Elements.GetObject("/Points") is PdfArray points)
         {
             cloud.Shape = Enum.Parse<AreaShape>(area.Elements.GetName("/Shape").TrimStart('/'));
@@ -257,7 +258,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
     /// <summary>A single opaque ink stroke is a pen markup. Multi-stroke ink stays untouched.</summary>
     static Markup? ReadPen(PdfDictionary annotation) =>
         SingleInkStroke(annotation) is { } points
-            ? new PenMarkup { Points = points, Color = ColorOf(annotation) ?? "#E53935", LineWidth = LineWidthOf(annotation) }
+            ? new PenMarkup { Points = points, Color = ColorOf(annotation) ?? NoColor, LineWidth = LineWidthOf(annotation) }
             : null;
 
     static List<PdfPoint>? SingleInkStroke(PdfDictionary annotation)
@@ -277,7 +278,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
             Start = start, End = end,
             StartEnding = lineEndings is { Elements.Count: > 0 } ? EndingOf(lineEndings.Elements.GetName(0)) : LineEnding.None,
             Ending = lineEndings is { Elements.Count: > 1 } ? EndingOf(lineEndings.Elements.GetName(1)) : LineEnding.None,
-            Color = ColorOf(annotation) ?? "#E53935", LineWidth = LineWidthOf(annotation),
+            Color = ColorOf(annotation) ?? NoColor, LineWidth = LineWidthOf(annotation),
             // A dashed border: dash-dot if the pattern has two dashes of different lengths, as this writes it, else plain dashes.
             Style = annotation.Elements.GetObject("/BS") is PdfDictionary border && border.Elements.GetName("/S") == "/D"
                 ? border.Elements.GetObject("/D") is PdfArray { Elements.Count: 4 } pattern && pattern.Elements.GetReal(0) != pattern.Elements.GetReal(2) ? AreaLineStyle.DashDot : AreaLineStyle.Dashed
@@ -298,11 +299,18 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         {
             Corner1 = new(outerEdge.Left + half, outerEdge.Bottom + half),
             Corner2 = new(outerEdge.Right - half, outerEdge.Top - half),
-            Color = ColorOf(annotation) ?? "#E53935", LineWidth = lineWidth > 0 ? lineWidth : 1, HasOutline = lineWidth > 0,
+            LineWidth = lineWidth > 0 ? lineWidth : 1, HasOutline = lineWidth > 0,
         };
         ReadFill(annotation, rectangle);
+        rectangle.Color = OutlineColorOf(annotation, rectangle);
         return rectangle;
     }
+
+    /// <summary>
+    /// A shape's outline colour. One without (an empty /C, or none) takes that of its fill, so it looks the same when it is
+    /// drawn again. It isn't read as a shape without an outline: that is a mask, which Apply redactions acts on.
+    /// </summary>
+    static string OutlineColorOf(PdfDictionary annotation, IFillable shape) => ColorOf(annotation) ?? shape.FillColor ?? NoColor;
 
     static double FillOpacityOf(PdfDictionary annotation) =>
         annotation.Elements.ContainsKey(AnnotationWriter.FillOpacityKey) ? Math.Clamp(annotation.Elements.GetReal(AnnotationWriter.FillOpacityKey), 0, 1) : 1;
@@ -344,7 +352,7 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         return new MeasureMarkup
         {
             Kind = kind, Points = points, MmPerPoint = mmPerPoint,
-            Color = ColorOf(annotation) ?? "#E53935", LineWidth = LineWidthOf(annotation),
+            Color = ColorOf(annotation) ?? NoColor, LineWidth = LineWidthOf(annotation),
         };
     }
 
@@ -407,6 +415,9 @@ new PdfRect(Math.Min(rect.X1, rect.X2), Math.Min(rect.Y1, rect.Y2), Math.Max(rec
         annotation.Elements.GetObject("/BS") is PdfDictionary borderStyle && borderStyle.Elements.ContainsKey("/W")
             ? borderStyle.Elements.GetReal("/W")
             : 1;
+
+    /// <summary>The colour of a line that has none in the file: black, as PDFium draws it.</summary>
+    const string NoColor = "#000000";
 
     static string? ColorOf(PdfDictionary annotation) => HexOf(annotation.Elements.GetObject("/C") as PdfArray);
 
