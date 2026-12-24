@@ -19,7 +19,7 @@ public partial class PaperSizeWindow : Window
     /// <summary>The longest side of the picture a drawing is found in, in pixels: about half a mm each on an A0.</summary>
     const double LookSize = 2400;
 
-    const double PreviewMargin = 16, CatchDistance = 6; // screen units
+    const double PreviewWidth = 500, PreviewMargin = 16, CatchDistance = 6; // screen units
 
     readonly PdfRenderer _pdf;
     readonly IReadOnlyList<PageGeometry> _pages;
@@ -47,12 +47,15 @@ public partial class PaperSizeWindow : Window
     public PaperSizeWindow(PdfRenderer pdf, IReadOnlyList<PageGeometry> pages, IReadOnlyList<int> picked)
     {
         (_pdf, _pages, _picked) = (pdf, pages, picked);
-        var (pixels, width, height) = Look(ShownPage);
+        Look(ShownPage);
         var page = pages[ShownPage];
         _custom = new PaperSize("Custom", Math.Round(page.ViewWidth / PointsPerMm, 1), Math.Round(page.ViewHeight / PointsPerMm, 1));
 
         _filling = true;
         InitializeComponent();
+        // Drawn at the size it shows: a big picture made this small loses the drawing's thin lines.
+        double shownAt = Math.Min((PreviewWidth - 2 * PreviewMargin) / page.ViewWidth, (Preview.Height - 2 * PreviewMargin) / page.ViewHeight) * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var (pixels, width, height) = pdf.Render(ShownPage, shownAt);
         PageImage.Source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         PageText.Text = picked.Count == 1
             ? $"Page {ShownPage + 1} is now {Describe(page)}. New paper:"
@@ -75,13 +78,12 @@ public partial class PaperSizeWindow : Window
         return $"{width:0} × {height:0} mm{(named == null ? "" : $" ({named.Name})")}";
     }
 
-    /// <summary>Draws a page and finds the drawing on it.</summary>
-    (byte[] Pixels, int Width, int Height) Look(int pageIndex)
+    /// <summary>Finds the drawing on a page.</summary>
+    void Look(int pageIndex)
     {
         var page = _pages[pageIndex];
         var picture = _pdf.Render(pageIndex, LookSize / Math.Max(page.ViewWidth, page.ViewHeight));
         _inkByPage[pageIndex] = new SheetInk(new PageBitmap(picture.BgraPixels, picture.Width, picture.Height), page);
-        return picture;
     }
 
     // ---- The size -------------------------------------------------------------------------------

@@ -8,9 +8,9 @@
         <StackPanel x:Name="Choices">
             <StackPanel Orientation="Horizontal">
                 <ComboBox x:Name="SizeBox" Width="110" SelectionChanged="OnSizePicked" AutomationProperties.Name="Paper size" />
-                <TextBox x:Name="WidthBox" Width="70" Margin="12,0,0,0" HorizontalContentAlignment="Right" TextChanged="OnSizeTyped" AutomationProperties.Name="Paper width in mm" />
+                <TextBox x:Name="WidthBox" Width="96" Margin="12,0,0,0" HorizontalContentAlignment="Right" TextChanged="OnSizeTyped" AutomationProperties.Name="Paper width in mm" />
                 <TextBlock Text="×" VerticalAlignment="Center" Margin="8,0" />
-                <TextBox x:Name="HeightBox" Width="70" HorizontalContentAlignment="Right" TextChanged="OnSizeTyped" AutomationProperties.Name="Paper height in mm" />
+                <TextBox x:Name="HeightBox" Width="96" HorizontalContentAlignment="Right" TextChanged="OnSizeTyped" AutomationProperties.Name="Paper height in mm" />
                 <TextBlock Text="mm" VerticalAlignment="Center" Margin="8,0" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -31,12 +31,12 @@
                 </Canvas>
             </Border>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <TextBlock Text="From the old left edge" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBox x:Name="LeftBox" Width="64" HorizontalContentAlignment="Right" TextChanged="OnPlaceTyped" />
+                <TextBlock Text="From old left edge" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="LeftBox" Width="88" HorizontalContentAlignment="Right" TextChanged="OnPlaceTyped" />
                 <TextBlock Text="top edge" VerticalAlignment="Center" Margin="12,0,8,0" />
-                <TextBox x:Name="TopBox" Width="64" HorizontalContentAlignment="Right" TextChanged="OnPlaceTyped" />
-                <TextBlock Text="mm" VerticalAlignment="Center" Margin="8,0,12,0" />
-                <Button x:Name="AroundButton" Content="Around drawing" Click="OnAroundDrawing" ToolTip="Puts the paper back round the drawing. With several pages, round the drawing on each of them." />
+                <TextBox x:Name="TopBox" Width="88" HorizontalContentAlignment="Right" TextChanged="OnPlaceTyped" />
+                <TextBlock Text="mm" VerticalAlignment="Center" Margin="8,0,8,0" />
+                <Button x:Name="AroundButton" Content="Around drawing" Padding="8,4" Click="OnAroundDrawing" ToolTip="Puts the paper back round the drawing. With several pages, round the drawing on each of them." />
             </StackPanel>
         </StackPanel>
         <TextBlock x:Name="StatusText" Margin="0,10,0,0" TextWrapping="Wrap" MinHeight="36" />
