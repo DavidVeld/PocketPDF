@@ -12,6 +12,7 @@
 - Apply redactions now also takes out notes, stamps and pictures that are only partly under a mask. The warning says how many there are.
 - Fixed: combined files, and pages inserted from another file, keep their layers, and layers that were off stay off.
 - Fixed: switching the CAD layer off hides saved CAD lines straight after opening a file.
+- Fixed: a sheet could open or stay partly out of view until you zoomed. Opened after a close-up of another drawing, only a part of it could show at first, and the fitted page ran past the edge of a window made smaller, a turned page, or the next page of another size. A page fitted to the window now stays whole until you zoom.
 - Trimming or joining CAD lines keeps their line style and layer.
 - Fixed: black and grey markups made in other programs no longer turn red when you edit them.
 - Fixed: files with thousands of bookmarks, and files that list a markup twice, can be saved.

@@ -80,7 +80,7 @@ public sealed class DocumentTab(LoadedPdf loaded, PdfRenderer pdf, string filePa
 
     public int PageIndex { get; set; }
 
-    /// <summary>Null until the document has been shown: it opens fitted to the window.</summary>
+    /// <summary>Null: fitted to the window, as it opens and until the user zooms.</summary>
     public double? Zoom { get; set; }
 
     public double ScrollX { get; set; }

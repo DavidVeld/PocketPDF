@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     DocumentTab? _doc; // the document in view, otherwise null (the start screen)
     List<Point>? _alignPoints; // points clicked so far while aligning (two on the old revision, then two on the new), otherwise null
     int _renderVersion;
+    /// <summary>The whole page is in view, as <see cref="FitPage"/> left it: it stays so when the window or the page changes size, until the user zooms.</summary>
+    bool _isFitted = true;
     Point? _panPreviousPosition;
     /// <summary>A size typed in the status bar and the mouse moving on the sheet: a second of that takes the size, as Enter does.</summary>
     readonly DispatcherTimer _acceptTypedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -64,6 +66,7 @@ public partial class MainWindow : Window
             ShowViewArea();
             PlaceRulers();
         }; // also on zoom and window resize
+        Scroller.SizeChanged += (_, _) => { if (_isFitted) FitPage(); };
         SetUpGrid();
         MarkupLayer.MarkupsChanged += () =>
         {
@@ -287,7 +290,7 @@ public partial class MainWindow : Window
             MarkupLayer.FinishTextEditing(); // onto the document it was typed on
             EndAlign();
             (_doc.PageIndex, _doc.Zoom, _doc.ScrollX, _doc.ScrollY, _doc.CompareView) =
-                (CurrentPageIndex, Zoom.ScaleX, Scroller.HorizontalOffset, Scroller.VerticalOffset, CompareView.SelectedIndex);
+                (CurrentPageIndex, _isFitted ? null : Zoom.ScaleX, Scroller.HorizontalOffset, Scroller.VerticalOffset, CompareView.SelectedIndex);
         }
         _doc = doc;
         _documentSelected = false;
@@ -309,13 +312,11 @@ public partial class MainWindow : Window
         if (doc == null) return;
         HideCadInPageImage();
         CompareView.SelectedIndex = doc.CompareView;
-        PageList.SelectedIndex = doc.PageIndex; // shows the page
-        if (doc.Zoom is not { } zoom)
-        {
-            FitPage();
-            return;
-        }
-        SetZoom(zoom);
+        // The zoom before the page: drawn at the last document's zoom first, a close-up of part of the sheet showed on the empty page.
+        if (doc.Zoom is { } zoom) SetZoom(zoom);
+        else _isFitted = true;
+        PageList.SelectedIndex = doc.PageIndex; // shows the page, fitted to the window if it is to be
+        if (_isFitted) return;
         Scroller.UpdateLayout();
         Scroller.ScrollToHorizontalOffset(doc.ScrollX);
         Scroller.ScrollToVerticalOffset(doc.ScrollY);
@@ -797,6 +798,7 @@ public partial class MainWindow : Window
         doc.Loaded.RotatePage(pageIndex, degrees);
         doc.PageTurned = true;
         MarkupLayer.ShowPage(doc.Loaded.Pages[pageIndex], doc.Loaded.MarkupsByPage[pageIndex]);
+        if (_isFitted) FitPage(); // turned, it has another shape
         LoadToolData(); // ShowPage drops the page text and line work
         UpdateUndoState(); // the * for unsaved work
         HideChangedFileMarkups(turnedPage: pageIndex); // the page image, drawn turned
@@ -811,6 +813,7 @@ public partial class MainWindow : Window
         PageList.ScrollIntoView(PageList.SelectedItem);
         PageImage.Source = null;
         MarkupLayer.ShowPage(page, _doc.Loaded.MarkupsByPage[CurrentPageIndex]);
+        if (_isFitted) FitPage(); // it can be another size than the last page
         RenderPage();
         ShowScale();
         MeasureStatus.Text = "";
@@ -1797,6 +1800,7 @@ public partial class MainWindow : Window
     async void RenderPage()
     {
         if (_doc == null || CurrentPageIndex < 0) return;
+        _rerenderTimer.Stop(); // this render is at the zoom it was waiting for
         var pdf = _doc.Pdf;
         var comparePdf = _doc.ComparePdf;
         var alignment = _doc.Alignment;
@@ -3286,6 +3290,7 @@ public partial class MainWindow : Window
 
     void SetZoom(double zoom)
     {
+        _isFitted = false;
         zoom = Math.Clamp(zoom, 0.05, 32);
         Zoom.ScaleX = Zoom.ScaleY = zoom;
         MarkupLayer.ScreenUnitsPerPoint = GridLayer.ScreenUnitsPerPoint = zoom * DipPerPoint;
@@ -3299,12 +3304,18 @@ public partial class MainWindow : Window
         if (_doc == null || CurrentPageIndex < 0) return;
         var page = _doc.Loaded.Pages[CurrentPageIndex];
         UpdateLayout();
-        SetZoom(Math.Min((Scroller.ViewportWidth - 40) / (page.ViewWidth * DipPerPoint), (Scroller.ViewportHeight - 40) / (page.ViewHeight * DipPerPoint)));
+        // The whole of the scroll area, not its viewport: that is less the scroll bars a fitted page doesn't need.
+        // Round the page go its margin (20 each side) and border (1, up to 1.5 when rounded to whole pixels), or it would still scroll by a pixel or two.
+        const double around = 2 * (20 + 2);
+        SetZoom(Math.Min((Scroller.ActualWidth - around) / (page.ViewWidth * DipPerPoint), (Scroller.ActualHeight - around) / (page.ViewHeight * DipPerPoint)));
+        _isFitted = true;
     }
 
     void OnFit(object sender, RoutedEventArgs e) => FitPage();
 
-    void ShowZoom() => ZoomBox.Text = $"{Zoom.ScaleX * 100:0}";
+    string ZoomText => $"{Zoom.ScaleX * 100:0}";
+
+    void ShowZoom() => ZoomBox.Text = ZoomText;
 
     void OnZoomBoxKeyDown(object sender, KeyEventArgs e)
     {
@@ -3316,6 +3327,7 @@ public partial class MainWindow : Window
 
     void OnZoomBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (ZoomBox.Text == ZoomText) return; // left as it was: the zoom itself isn't a whole percentage
         bool isPercentage = double.TryParse(ZoomBox.Text.Trim().TrimEnd('%'), NumberStyles.Float, CultureInfo.CurrentCulture, out double percent);
         if (_doc != null && isPercentage && percent > 0) SetZoom(percent / 100);
         else ShowZoom();
