@@ -17,6 +17,9 @@ public sealed class AppSettings
     static readonly string OldFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PocketPDF", "settings.json");
 
+    /// <summary>Set when the file is there but couldn't be opened: saving would put defaults over it.</summary>
+    bool _keepFile;
+
     public double? Left { get; set; }
     public double? Top { get; set; }
     public double? Width { get; set; }
@@ -120,26 +123,37 @@ public sealed class AppSettings
     /// <summary>The saved settings, or defaults if there are none or the file is unreadable.</summary>
     public static AppSettings Load()
     {
+        string path = File.Exists(FilePath) ? FilePath : OldFilePath;
         try
         {
-            string path = File.Exists(FilePath) ? FilePath : OldFilePath;
             var settings = File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new() : new();
             settings.UpgradeReviewTools();
             return settings;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (JsonException)
         {
+            // Damaged: kept beside the new settings, so tools and templates in it can still be taken out by hand.
+            try { File.Copy(path, Path.ChangeExtension(path, ".damaged.json"), overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             return new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new() { _keepFile = true };
         }
     }
 
     /// <summary>Saves the settings. Failing to save only loses preferences, so errors are ignored.</summary>
     public void Save()
     {
+        if (_keepFile) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            // Written beside it and swapped in, so a crash or a full disk never leaves half a file.
+            string temporaryPath = FilePath + ".saving";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, FilePath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

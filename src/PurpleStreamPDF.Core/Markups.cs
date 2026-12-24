@@ -43,6 +43,9 @@ public abstract class Markup
     /// <summary>The markup as it was when <see cref="Modified"/> was last stamped, so saving again without a change keeps the time.</summary>
     internal string? StampedFingerprint { get; set; }
 
+    /// <summary>Its annotation's /NM in the files it is saved in, so saving again keeps it. Null until first saved, and for one read from a file, whose annotation has its own.</summary>
+    internal string? Id { get; set; }
+
     /// <summary>Makes it the current user's, drawn now: a new markup, or a copy that counts as a new one.</summary>
     public void StampNew()
     {
@@ -50,6 +53,7 @@ public abstract class Markup
         Created = DateTime.Now;
         ModifiedBy = null;
         Modified = null;
+        StampedFingerprint = null;
     }
 
     /// <summary>
@@ -71,6 +75,7 @@ public abstract class Markup
     {
         var copy = Clone();
         copy.Origin = null;
+        copy.Id = null;
         if (!keepAuthor) copy.StampNew();
         copy.Map(map);
         return copy;
