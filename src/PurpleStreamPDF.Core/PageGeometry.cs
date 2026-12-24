@@ -58,12 +58,18 @@ public sealed record PageGeometry(double Left, double Bottom, double Right, doub
     public static PageGeometry FromPage(PdfPage page)
     {
         // PDFsharp copies inherited /MediaBox, /CropBox and /Rotate onto each page when it reads the file.
-        var box = page.Elements.GetRectangle("/CropBox");
-        if (box.IsZero) box = page.Elements.GetRectangle("/MediaBox");
-        return new PageGeometry(
-            Math.Min(box.X1, box.X2), Math.Min(box.Y1, box.Y2),
-            Math.Max(box.X1, box.X2), Math.Max(box.Y1, box.Y2),
-            NormalizeRotation(page.Elements.GetInteger("/Rotate")));
+        var media = Box(page, "/MediaBox");
+        var crop = Box(page, "/CropBox");
+        // PDFium shows only the part of the crop box that is on the media box. Taken as written, a bigger one would put the markups off the drawing.
+        var shown = new PdfRect(Math.Max(crop.Left, media.Left), Math.Max(crop.Bottom, media.Bottom), Math.Min(crop.Right, media.Right), Math.Min(crop.Top, media.Top));
+        if (shown.Right <= shown.Left || shown.Top <= shown.Bottom) shown = media; // no crop box, or one beside the page
+        return new PageGeometry(shown.Left, shown.Bottom, shown.Right, shown.Top, NormalizeRotation(page.Elements.GetInteger("/Rotate")));
+    }
+
+    static PdfRect Box(PdfPage page, string key)
+    {
+        var box = page.Elements.GetRectangle(key);
+        return new(Math.Min(box.X1, box.X2), Math.Min(box.Y1, box.Y2), Math.Max(box.X1, box.X2), Math.Max(box.Y1, box.Y2));
     }
 
     /// <summary>Brings /Rotate into 0, 90, 180 or 270. Invalid values (not a multiple of 90) count as 0, which is how PDFium treats them.</summary>

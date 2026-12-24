@@ -188,6 +188,30 @@ public class PaperChangeTests
     }
 
     [Fact]
+    public void A_crop_box_bigger_than_the_page_counts_only_as_far_as_the_page_goes()
+    {
+        using var document = new PdfDocument();
+        var page = document.AddPage();
+        page.Elements["/MediaBox"] = TestPdf.Box(0, 0, 400, 300);
+        page.Elements["/CropBox"] = TestPdf.Box(-100, -100, 600, 500);
+        page.Contents.AppendContent().CreateStream("100 100 200 100 re f"u8.ToArray());
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        var bytes = stream.ToArray();
+
+        var geometry = MarkupFile.Load(bytes).Pages[0];
+        Assert.Equal(new PageGeometry(0, 0, 400, 300, 0), geometry);
+        Assert.Equal((geometry.ViewWidth, geometry.ViewHeight), new PdfRenderer(bytes).PageSize(0));
+        Assert.Equal(new ViewRect(100, 100, 300, 200), Ink(bytes, 1).Bounds);
+
+        // Paper bigger than the page: the app and the renderer still agree on its size.
+        var bigger = PageEditor.ChangePaper(bytes, new Dictionary<int, ViewRect> { [0] = new(-100, -50, 500, 350) });
+        Assert.Equal(new PageGeometry(-100, -50, 500, 350, 0), MarkupFile.Load(bigger).Pages[0]);
+        Assert.Equal((600d, 400d), new PdfRenderer(bigger).PageSize(0));
+        Assert.Equal(new ViewRect(200, 150, 400, 250), Ink(bigger, 1).Bounds);
+    }
+
+    [Fact]
     public void Refuses_a_size_no_page_can_have()
     {
         var bytes = BlankPdf.Create(420, 297);
