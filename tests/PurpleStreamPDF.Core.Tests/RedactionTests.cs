@@ -172,6 +172,100 @@ public class RedactionTests
         Assert.Equal(areaLeft, pieces.Sum(SignedArea), 6);
     }
 
+    /// <summary>The test PDF with a second page, a tag for each page in one for both, and a bookmark to each.</summary>
+    static byte[] WithTagsAndBookmarks(string extraContent = "")
+    {
+        using var source = TestPdf.CreateWithText(extraContent: extraContent);
+        using var document = PdfReader.Open(source.FilePath, PdfDocumentOpenMode.Modify);
+        document.AddPage();
+        PdfDictionary Add(PdfDictionary dictionary)
+        {
+            document.Internals.AddObject(dictionary);
+            return dictionary;
+        }
+        PdfDictionary Tag(string text, PdfPage? page)
+        {
+            var tag = Add(new PdfDictionary(document) { Elements = { ["/Type"] = new PdfName("/StructElem"), ["/S"] = new PdfName("/P"), ["/ActualText"] = new PdfString(text), ["/Alt"] = new PdfString(text) } });
+            if (page != null) tag.Elements["/Pg"] = page.Reference!;
+            return tag;
+        }
+        var both = Tag("Tag both", null);
+        both.Elements["/K"] = new PdfArray(document, Tag("Tag one", document.Pages[0]).Reference!, Tag("Tag two", document.Pages[1]).Reference!);
+        document.Internals.Catalog.Elements["/StructTreeRoot"] = Add(new PdfDictionary(document) { Elements = { ["/Type"] = new PdfName("/StructTreeRoot"), ["/K"] = both.Reference! } }).Reference!;
+
+        var outlines = Add(new PdfDictionary(document));
+        PdfDictionary Bookmark(string title, PdfPage page) => Add(new PdfDictionary(document)
+        {
+            Elements = { ["/Title"] = new PdfString(title), ["/Parent"] = outlines.Reference!, ["/Dest"] = new PdfArray(document, page.Reference!, new PdfName("/Fit")) },
+        });
+        var first = Bookmark("Plan for HELLO", document.Pages[0]);
+        var second = Bookmark("Second line", document.Pages[1]);
+        first.Elements["/Next"] = second.Reference!;
+        second.Elements["/Prev"] = first.Reference!;
+        outlines.Elements["/First"] = first.Reference!;
+        outlines.Elements["/Last"] = second.Reference!;
+        outlines.Elements["/Count"] = new PdfInteger(2);
+        document.Internals.Catalog.Elements["/Outlines"] = outlines.Reference!;
+
+        using var output = new MemoryStream();
+        document.Save(output);
+        var loaded = MarkupFile.Load(output.ToArray());
+        loaded.MarkupsByPage[0].Add(Mask(MaskArea));
+        return MarkupFile.SaveToBytes(loaded);
+    }
+
+    static List<string> Values(byte[] pdfBytes, string key)
+    {
+        using var document = PdfReader.Open(new MemoryStream(pdfBytes), PdfDocumentOpenMode.Import);
+        return document.Internals.GetAllObjects().OfType<PdfDictionary>().Where(dictionary => dictionary.Elements.ContainsKey(key)).Select(dictionary => dictionary.Elements.GetString(key)).Order().ToList();
+    }
+
+    [Fact]
+    public void Tags_of_a_masked_page_keep_only_their_nesting()
+    {
+        var bytes = WithTagsAndBookmarks();
+        Assert.Equal(["Tag both", "Tag one", "Tag two"], Values(bytes, "/ActualText"));
+
+        var redacted = Redaction.Apply(bytes);
+
+        Assert.Equal(["Tag two"], Values(redacted, "/ActualText"));
+        Assert.Equal(["Tag two"], Values(redacted, "/Alt"));
+        Assert.Equal(3, Values(redacted, "/S").Count);
+    }
+
+    [Theory]
+    [InlineData("<</ActualText (Stand-in)>>")]
+    [InlineData("/Props")]
+    public void Marked_content_partly_under_a_mask_loses_its_replacement_text(string properties)
+    {
+        // Two texts in one marked span: the mask covers the first only.
+        using var source = TestPdf.CreateWithText(extraContent: $"/Span {properties} BDC BT /F1 12 Tf 50 150 Td (Covered) Tj ET BT /F1 12 Tf 200 150 Td (Open) Tj ET EMC\n");
+        using var document = PdfReader.Open(source.FilePath, PdfDocumentOpenMode.Modify);
+        document.Pages[0].Resources.Elements["/Properties"] = new PdfDictionary(document)
+            { Elements = { ["/Props"] = new PdfDictionary(document) { Elements = { ["/ActualText"] = new PdfString(properties == "/Props" ? "Stand-in" : "None") } } } };
+        using var output = new MemoryStream();
+        document.Save(output);
+        var loaded = MarkupFile.Load(output.ToArray());
+        loaded.MarkupsByPage[0].Add(Mask(new PdfRect(40, 140, 150, 170)));
+
+        var redacted = Redaction.Apply(MarkupFile.SaveToBytes(loaded));
+
+        var text = new PdfRenderer(redacted).GetText(0);
+        Assert.Empty(text.Find("Covered", false, false));
+        Assert.False(HasText(redacted, "Stand-in"));
+        Assert.Single(text.Find("Open", false, false));
+    }
+
+    [Fact]
+    public void Bookmarks_with_words_under_a_mask_are_listed_and_renamed_only_when_asked()
+    {
+        var bytes = WithTagsAndBookmarks();
+        Assert.Equal(["Plan for HELLO"], Redaction.BookmarksWithMaskedWords(bytes));
+
+        Assert.Equal(["Plan for HELLO", "Second line"], Values(Redaction.Apply(bytes), "/Title"));
+        Assert.Equal(["Page 1", "Second line"], Values(Redaction.Apply(bytes, renameBookmarks: true), "/Title"));
+    }
+
     static double SignedArea(List<PdfPoint> ring) =>
         ring.Select((point, i) => point.X * ring[(i + 1) % ring.Count].Y - ring[(i + 1) % ring.Count].X * point.Y).Sum() / 2;
 

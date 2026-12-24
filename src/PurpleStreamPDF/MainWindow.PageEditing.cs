@@ -93,12 +93,14 @@ public partial class MainWindow
         Dictionary<int, List<PdfRect>> masks;
         IReadOnlyList<int> asImages;
         int partlyCovered;
+        IReadOnlyList<string> bookmarks;
         try
         {
             var bytes = MarkupFile.SaveToBytes(doc.Loaded);
             masks = Redaction.MaskAreas(bytes);
             asImages = masks.Count == 0 ? [] : Redaction.PagesTurnedToImages(bytes);
             partlyCovered = Redaction.CountPartlyCovered(bytes);
+            bookmarks = Redaction.BookmarksWithMaskedWords(bytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -124,7 +126,17 @@ public partial class MainWindow
                 + $"The masks stay, as the boxes that show where something was taken out.{markups}{images}\n\n"
                 + "This can't be undone, but the file only changes when you save it.",
                 "Apply redactions", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
-        if (EditPages(Redaction.Apply, [CurrentPageIndex])) NoticeStatus.Text = $"Applied {count} redaction{(count == 1 ? "" : "s")}: save to write them to the file";
+        bool renameBookmarks = false;
+        if (bookmarks.Count > 0)
+        {
+            const int MostListed = 10;
+            string titles = string.Join("\n", bookmarks.Take(MostListed).Select(title => $"• {title}")) + (bookmarks.Count > MostListed ? $"\n… and {bookmarks.Count - MostListed} more" : "");
+            var answer = MessageBox.Show(this, $"{(bookmarks.Count == 1 ? "1 bookmark has a word" : $"{bookmarks.Count} bookmarks have words")} that {(bookmarks.Count == 1 ? "is" : "are")} also under a mask:\n\n{titles}\n\n"
+                    + $"Give {(bookmarks.Count == 1 ? "it a plain title" : "them plain titles")}, such as “Page 3”?", "Apply redactions", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer is not (MessageBoxResult.Yes or MessageBoxResult.No)) return;
+            renameBookmarks = answer == MessageBoxResult.Yes;
+        }
+        if (EditPages(bytes => Redaction.Apply(bytes, renameBookmarks), [CurrentPageIndex])) NoticeStatus.Text = $"Applied {count} redaction{(count == 1 ? "" : "s")}: save to write them to the file";
     }
 
     void OnDeletePages(object sender, RoutedEventArgs e)
@@ -182,7 +194,8 @@ public partial class MainWindow
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
-            var bytes = PageEditor.Rearrange(MarkupFile.SaveToBytes(doc.Loaded), picked);
+            // Flattening draws every markup into the page, so the ones on layers that are off stay out of that.
+            var bytes = PageEditor.Rearrange(_exportFlattened ? MarkupFile.ShownToBytes(doc.Loaded) : MarkupFile.SaveToBytes(doc.Loaded), picked);
             File.WriteAllBytes(temporaryPath, _exportFlattened ? PdfRenderer.Flatten(bytes) : bytes);
             File.Move(temporaryPath, dialog.FileName, overwrite: true);
         }
@@ -244,7 +257,7 @@ public partial class MainWindow
         var picks = pagesToPick.Order().ToList();
         var edited = new DocumentTab(loaded, renderer, doc.FilePath, doc.IsOnlyInMemory)
         {
-            FileTime = doc.FileTime, PagesChanged = true, Tab = doc.Tab,
+            FileTime = doc.FileTime, MayBreakSignature = doc.MayBreakSignature, PagesChanged = true, Tab = doc.Tab,
             PageIndex = picks[0], Zoom = _isFitted ? null : Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
         };
         edited.Tab.Tag = edited;

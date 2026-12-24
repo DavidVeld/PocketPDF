@@ -6,6 +6,16 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Fixed: replacing a page with a new revision keeps the bookmarks and links to it.
+- PurpleStreamPDF tells you when a file is digitally signed, and asks before saving over it, as a change makes the signature invalid.
+- Save as no longer writes over a file that is open in another tab.
+- Fixed: accepting a comparison keeps the layers your markups are on, shown or hidden as they were.
+- Fixed: a markup's last changed time is when it was changed, no longer when the file was last saved.
+- Your settings and tool palette are safe if the app or the PC stops while saving them.
+- Fixed: printing, PNG export and flattened export leave out the markups on layers that are off, as the screen does.
+- Fixed: a page placed on a sheet keeps its layers as they were in its own file, so layers that were off no longer show.
+- Fixed: when a drawing has two layers of the same name, the second gets a number in the Layers panel, such as “Walls (2)”, and markups stay on the one you put them on.
+- Apply redactions asks about bookmarks that share words with what's under a mask, and can give them plain titles.
 - Quick switches at the bottom right, next to the scale: grid and rulers, line weights, sharp close zoom, the CAD layer and dark mode, one click each. Filled is on. They are the same switches as in the View menu.
 - View ▸ Grid and rulers (or type GD): a grid over the sheet like graph paper, dark grey every 10 mm and light grey every 1 mm, with rulers in mm along the view. Drag out of a ruler for a guide line. Points snap to the grid and guides, which you can switch off next to Snap. Change the spacing, colours and border in View ▸ Grid settings. The grid is only on screen, never printed or saved.
 - Fixed: a drawing scale you change on a sheet that already had one is now saved. Before, the old scale came back when you opened the file again, so check the scale on sheets you corrected earlier.

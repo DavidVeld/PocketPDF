@@ -40,6 +40,26 @@ public static class OverlayExport
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// Puts the drawing's markups, scales and layers on its overlay. Each overlay page shows the sheet at its drawn size,
+    /// so a markup keeps its place on the sheet. Of the layers come those with markups on them and those the user added:
+    /// the drawing's own lines are part of the overlay's image.
+    /// </summary>
+    public static void CarryOver(LoadedPdf drawing, LoadedPdf overlay)
+    {
+        foreach (var (pageIndex, markups) in drawing.MarkupsByPage.Where(page => page.Key < overlay.Pages.Count))
+            foreach (var markup in markups)
+            {
+                var copy = markup.CopyMapped(point => overlay.Pages[pageIndex].ToPdf(drawing.Pages[pageIndex].ToView(point)), keepAuthor: true);
+                if (markup.StampedFingerprint == markup.Fingerprint()) copy.StampedFingerprint = copy.Fingerprint(); // only moved along: not a change
+                overlay.MarkupsByPage[pageIndex].Add(copy);
+            }
+        foreach (var (pageIndex, mmPerPoint) in drawing.MmPerPointByPage.Where(scale => scale.Key < overlay.Pages.Count))
+            overlay.MmPerPointByPage[pageIndex] = mmPerPoint;
+        var used = drawing.MarkupsByPage.Values.SelectMany(markups => markups).Select(PdfLayers.LayerOf).ToHashSet();
+        overlay.Layers.AddRange(drawing.Layers.Where(layer => layer.FileObject == null || used.Contains(layer.Name)).Select(layer => layer with { FileObject = null }));
+    }
+
     static void AddPage(PdfDocument document, OverlayPage overlay, string oldRevisionName, string newRevisionName)
     {
         var (overlayPng, pageWidth, pageHeight, pageNumber) = overlay;
