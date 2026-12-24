@@ -160,7 +160,7 @@ public static partial class VectorExtractor
 
     /// <summary>
     /// The page's characters in PDFium's reading order, with boxes in whole pixels of the page drawn at <paramref name="scale"/>.
-    /// Characters PDFium has no box for are left out.
+    /// Characters PDFium has no box for are left out, and so are those off the page's paper: they are in the file but don't show.
     /// </summary>
     internal static List<(char Char, int Left, int Top, int Right, int Bottom)> ReadCharacters(byte[] pdfBytes, int pageIndex, int scale) =>
         WithPage(pdfBytes, pageIndex, page =>
@@ -176,6 +176,7 @@ public static partial class VectorExtractor
                     if (!Native.FPDFText_GetCharBox(textPage, i, out double left, out double right, out double bottom, out double top)) continue;
                     Native.FPDF_PageToDevice(page, 0, 0, width, height, 0, left, top, out int x1, out int y1);
                     Native.FPDF_PageToDevice(page, 0, 0, width, height, 0, right, bottom, out int x2, out int y2);
+                    if (IsOffPage(new ViewRect(Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2)), width, height)) continue;
                     characters.Add(((char)Native.FPDFText_GetUnicode(textPage, i), x1, y1, x2, y2));
                 }
                 return characters;
@@ -185,6 +186,13 @@ public static partial class VectorExtractor
                 Native.FPDFText_ClosePage(textPage);
             }
         });
+
+    /// <summary>
+    /// True for a box wholly outside a page this size, as on a sheet whose paper was cut down (see <see cref="PageEditor.ChangePaper"/>).
+    /// PDFium's own spaces and line breaks have an empty box, and stay.
+    /// </summary>
+    static bool IsOffPage(ViewRect box, double width, double height) =>
+        (box.Width > 0 || box.Height > 0) && (box.Right <= 0 || box.Bottom <= 0 || box.Left >= width || box.Top >= height);
 
     static T WithPage<T>(byte[] pdfBytes, int pageIndex, Func<IntPtr, T> use) => WithDocument(pdfBytes, document =>
     {

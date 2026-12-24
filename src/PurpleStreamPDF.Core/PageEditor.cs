@@ -36,8 +36,8 @@ public static class PageOrder
 }
 
 /// <summary>
-/// Changes the pages of a PDF: keeps some in a new order, puts in a blank sheet or another PDF's pages, or swaps pages for
-/// another PDF's. The file is changed in place, so what
+/// Changes the pages of a PDF: keeps some in a new order, puts in a blank sheet or another PDF's pages, swaps pages for
+/// another PDF's, or puts them on other paper. The file is changed in place, so what
 /// belongs to the whole document (layers, forms, document properties) stays.
 /// </summary>
 public static class PageEditor
@@ -114,6 +114,54 @@ public static class PageEditor
         }
         layers.Finish(addedPages);
         return Save(document);
+    }
+
+    /// <summary>
+    /// The PDF with the pages in <paramref name="papers"/> put on other paper: a rectangle on the page as shown (view space),
+    /// which may be smaller than the page, bigger or beside it. Nothing on the page moves or changes size, so its markups, links
+    /// and scale stay right. What falls outside the paper no longer shows, but stays in the file: this is no redaction.
+    /// </summary>
+    public static byte[] ChangePaper(byte[] pdfBytes, IReadOnlyDictionary<int, ViewRect> papers)
+    {
+        using var document = Open(pdfBytes);
+        foreach (var (pageIndex, paper) in papers)
+        {
+            if (pageIndex < 0 || pageIndex >= document.PageCount) throw new ArgumentException("Each page must be in the document.", nameof(papers));
+            if (!BlankPdf.IsValidSide(paper.Width * DrawingScale.PaperMmPerPoint) || !BlankPdf.IsValidSide(paper.Height * DrawingScale.PaperMmPerPoint))
+                throw new ArgumentOutOfRangeException(nameof(papers), $"Each side must be from {PaperSize.MinSideMm} to {PaperSize.MaxSideMm} mm.");
+            var page = document.Pages[pageIndex];
+            if (page.Elements.GetReal("/UserUnit") is not (0 or 1))
+                throw new InvalidOperationException($"Page {pageIndex + 1} is drawn in units of its own, so its paper can't be measured in mm.");
+            var old = PageGeometry.FromPage(page);
+            var box = old.ToPdf(paper);
+            PdfRectangle Box() => new(new XPoint(box.Left, box.Bottom), new XPoint(box.Right, box.Top));
+            // Both boxes, so every program and printer takes it for a sheet this size. The crop box isn't just removed: one given
+            // to all pages at once would then come back.
+            page.Elements["/MediaBox"] = Box();
+            page.Elements["/CropBox"] = Box();
+            foreach (string key in new[] { "/BleedBox", "/TrimBox", "/ArtBox" }) page.Elements.Remove(key);
+            FitViewports(document, page, old, Box);
+        }
+        return Save(document);
+    }
+
+    /// <summary>A scale given to the whole old page goes with the whole new one; one given to a part of it (a detail) stays there.</summary>
+    static void FitViewports(PdfDocument document, PdfPage page, PageGeometry old, Func<PdfRectangle> box)
+    {
+        if (page.Elements.GetObject("/VP") is not PdfArray viewports) return;
+        var fitted = viewports.Elements.Select(item =>
+        {
+            if (((item as PdfReference)?.Value ?? item) is not PdfDictionary viewport) return item;
+            var area = viewport.Elements.GetRectangle("/BBox");
+            bool wholePage = Math.Abs(Math.Min(area.X1, area.X2) - old.Left) < 1 && Math.Abs(Math.Min(area.Y1, area.Y2) - old.Bottom) < 1
+                && Math.Abs(Math.Max(area.X1, area.X2) - old.Right) < 1 && Math.Abs(Math.Max(area.Y1, area.Y2) - old.Top) < 1;
+            if (!wholePage) return item;
+            var copy = new PdfDictionary(document); // pages may share the one in the file
+            foreach (var key in viewport.Elements.Keys) copy.Elements[key] = viewport.Elements[key];
+            copy.Elements["/BBox"] = box();
+            return copy;
+        }).ToArray();
+        page.Elements["/VP"] = new PdfArray(document, fitted);
     }
 
     /// <summary>Opens another PDF to take pages from. Refuses one that needs a password, or that its author protected against changes.</summary>

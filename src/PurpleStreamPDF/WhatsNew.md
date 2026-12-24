@@ -6,6 +6,8 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
+- Guide lines stay when you insert, delete or move pages.
 - Quick switches at the bottom right, next to the scale: grid and rulers, line weights, sharp close zoom, the CAD layer and dark mode, one click each. Filled is on. They are the same switches as in the View menu.
 - View ▸ Grid and rulers (or type GD): a grid over the sheet like graph paper, dark grey every 10 mm and light grey every 1 mm, with rulers in mm along the view. Drag out of a ruler for a guide line. Points snap to the grid and guides, which you can switch off next to Snap. Change the spacing, colours and border in View ▸ Grid settings. The grid is only on screen, never printed or saved.
 - Fixed: a drawing scale you change on a sheet that already had one is now saved. Before, the old scale came back when you opened the file again, so check the scale on sheets you corrected earlier.
