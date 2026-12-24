@@ -38,11 +38,12 @@ public static class OverlayCompare
     /// The overlay of a page of the two revisions, at this many pixels per point, without their markups, which would
     /// otherwise show up as changes. A page the old revision doesn't have counts as blank paper: all of it is new.
     /// </summary>
-    public static PageBitmap Render(PdfRenderer newPdf, PdfRenderer oldPdf, int pageIndex, double scale, PageAlignment alignment, bool showOld, bool showNew)
+    public static PageBitmap Render(PdfRenderer newPdf, PdfRenderer oldPdf, int pageIndex, double scale, PageAlignment alignment, bool showOld, bool showNew,
+        CancellationToken cancel = default)
     {
         PageBitmap Page(PdfRenderer pdf)
         {
-            var (pixels, width, height) = pdf.Render(pageIndex, scale, includeAnnotations: false);
+            var (pixels, width, height) = pdf.Render(pageIndex, scale, includeAnnotations: false, cancel: cancel);
             return new(pixels, width, height);
         }
         var newPage = Page(newPdf);

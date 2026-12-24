@@ -6,6 +6,10 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Faster on dense drawings: zooming to a new level drops the drawing still under way, and the part you are looking at turns sharp first.
+- Zoomed far in, the whole page is no longer drawn again at every step: only the part in view.
+- Fixed: the window could freeze for seconds while page thumbnails were waiting for a dense page to be drawn.
+- Snapping no longer lags on pages with thousands of CAD lines.
 - Fixed: after turning a page, selecting text works on the turned page, and guide lines turn with the drawing.
 - Fixed: the page thumbnails follow when you turn several pages quickly.
 - Fixed: comparing with an old revision that has fewer pages shows the extra pages as all new, not against the old file's last page.
