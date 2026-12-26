@@ -27,7 +27,7 @@ public static partial class VectorExtractor
     /// The page's line work, the centres of the circles in it (closed paths of curves only, round to within 2%), and the
     /// quarter points its circles and arcs pass through.
     /// </summary>
-    internal static (List<LineSegment> Segments, List<PdfPoint> CircleCenters, List<PdfPoint> Quadrants) Extract(byte[] pdfBytes, int pageIndex) => WithPage(pdfBytes, pageIndex, page =>
+    internal static (List<LineSegment> Segments, List<PdfPoint> CircleCenters, List<PdfPoint> Quadrants) Extract(byte[] pdfBytes, int pageIndex) => WithKeptPage(pdfBytes, pageIndex, page =>
     {
         var (segments, centers, quadrants) = (new List<LineSegment>(), new List<PdfPoint>(), new List<PdfPoint>());
         int count = Native.FPDFPage_CountObjects(page);
@@ -83,16 +83,12 @@ public static partial class VectorExtractor
     }
 
     /// <summary>
-    /// Renders a page like Docnet does, but with every line drawn one pixel wide ("line weights off"). Only PDFium's
-    /// in-memory copy of the page is changed. Annotations keep their own line widths.
+    /// Renders a page like Docnet does, or with hairlines with every line drawn one pixel wide ("line weights off"). Only
+    /// PDFium's in-memory copy of the page is changed for that. Annotations keep their own line widths.
     /// </summary>
-    internal static (byte[] BgraPixels, int Width, int Height) RenderHairlines(byte[] pdfBytes, int pageIndex, double scale, int flags, PixelArea? area = null) =>
-        WithPage(pdfBytes, pageIndex, page =>
-        {
-            // Width 0 is PDF's "thinnest line the device can draw": one pixel at any zoom.
-            EachObject(page, (pageObject, type) => { if (type == PathObject) Native.FPDFPageObj_SetStrokeWidth(pageObject, 0); });
-            return RenderPage(page, scale, flags, area);
-        });
+    internal static (byte[] BgraPixels, int Width, int Height) Render(byte[] pdfBytes, int pageIndex, double scale, int flags, bool hairlines = false,
+        PixelArea? area = null, CancellationToken cancel = default) =>
+        WithKeptPage(pdfBytes, pageIndex, page => RenderPage(page, scale, flags, area, cancel), hairlines);
 
     /// <summary>The page drawn as is, then again with all its text see-through, at one scale and without annotations.</summary>
     internal static (PageBitmap WithText, PageBitmap WithoutText) RenderWithAndWithoutText(byte[] pdfBytes, int pageIndex, double scale) =>
@@ -109,8 +105,11 @@ public static partial class VectorExtractor
             return (new PageBitmap(withText.BgraPixels, withText.Width, withText.Height), new PageBitmap(withoutText.BgraPixels, withoutText.Width, withoutText.Height));
         });
 
-    /// <summary>The page at <paramref name="scale"/>, or only <paramref name="area"/> of it (in pixels of the whole page at that scale).</summary>
-    static (byte[] BgraPixels, int Width, int Height) RenderPage(IntPtr page, double scale, int flags, PixelArea? area = null)
+    /// <summary>
+    /// The page at <paramref name="scale"/>, or only <paramref name="area"/> of it (in pixels of the whole page at that scale).
+    /// Drawn in steps, to stop once <paramref name="cancel"/> says so and to let quick calls in between.
+    /// </summary>
+    static (byte[] BgraPixels, int Width, int Height) RenderPage(IntPtr page, double scale, int flags, PixelArea? area = null, CancellationToken cancel = default)
     {
         int pageWidth = (int)(Native.FPDF_GetPageWidthF(page) * scale), pageHeight = (int)(Native.FPDF_GetPageHeightF(page) * scale);
         var (left, top, width, height) = area ?? new PixelArea(0, 0, pageWidth, pageHeight);
@@ -121,7 +120,23 @@ public static partial class VectorExtractor
             // An area is drawn over the page image, so it is opaque white like the sheet: see-through, the softer page would show round each line.
             Native.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, area == null ? 0u : 0xFFFFFFFFu);
             // The whole page, shifted so the area lands on the bitmap: PDFium draws only what falls inside it.
-            Native.FPDF_RenderPageBitmap(bitmap, page, -left, -top, pageWidth, pageHeight, 0, flags);
+            Native.NeedToPause needToPause = _ => cancel.IsCancellationRequested || PdfRenderer.IsQuickCallWaiting ? 1 : 0; // PDFium asks every 100 objects
+            var pause = new Native.Pause { Version = 1, NeedToPauseNow = Marshal.GetFunctionPointerForDelegate(needToPause) };
+            try
+            {
+                int status = Native.FPDF_RenderPageBitmap_Start(bitmap, page, -left, -top, pageWidth, pageHeight, 0, flags, ref pause);
+                while (status == Native.ToBeContinued)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    PdfRenderer.LetQuickCallsIn();
+                    status = Native.FPDF_RenderPage_Continue(page, ref pause);
+                }
+            }
+            finally
+            {
+                Native.FPDF_RenderPage_Close(page);
+                GC.KeepAlive(needToPause);
+            }
             var buffer = Native.FPDFBitmap_GetBuffer(bitmap);
             int stride = Native.FPDFBitmap_GetStride(bitmap);
             var pixels = new byte[width * height * 4];
@@ -153,17 +168,16 @@ public static partial class VectorExtractor
 
     /// <summary>Page size as displayed (rotated), in whole points.</summary>
     internal static (int Width, int Height) PageSize(byte[] pdfBytes, int pageIndex) =>
-        WithPage(pdfBytes, pageIndex, page => ((int)Native.FPDF_GetPageWidthF(page), (int)Native.FPDF_GetPageHeightF(page)));
-
-    internal static (byte[] BgraPixels, int Width, int Height) Render(byte[] pdfBytes, int pageIndex, double scale, int flags, PixelArea? area = null) =>
-        WithPage(pdfBytes, pageIndex, page => RenderPage(page, scale, flags, area));
+        WithDocument(pdfBytes, document => // without loading the page: a dense one takes a while
+            Native.FPDF_GetPageSizeByIndexF(document, pageIndex, out var size) ? ((int)size.Width, (int)size.Height)
+                : throw new InvalidDataException($"Page {pageIndex + 1} couldn't be read."));
 
     /// <summary>
     /// The page's characters in PDFium's reading order, with boxes in whole pixels of the page drawn at <paramref name="scale"/>.
     /// Characters PDFium has no box for are left out, and so are those off the page's paper: they are in the file but don't show.
     /// </summary>
     internal static List<(char Char, int Left, int Top, int Right, int Bottom)> ReadCharacters(byte[] pdfBytes, int pageIndex, int scale) =>
-        WithPage(pdfBytes, pageIndex, page =>
+        WithKeptPage(pdfBytes, pageIndex, page =>
         {
             int width = (int)(Native.FPDF_GetPageWidthF(page) * scale), height = (int)(Native.FPDF_GetPageHeightF(page) * scale);
             var characters = new List<(char, int, int, int, int)>();
@@ -227,6 +241,71 @@ public static partial class VectorExtractor
         finally
         {
             pinned.Free();
+        }
+    }
+
+    static readonly TimeSpan KeepPageFor = TimeSpan.FromSeconds(20);
+    static OpenPage? _keptPage; // guarded by the PDFium lock
+    static readonly Timer ClosePage = new(_ =>
+    {
+        // Not while PDFium is busy, or the timer's thread would wait with it: try again later.
+        if (!PdfRenderer.TryWithLock(() => { _keptPage?.Dispose(); _keptPage = null; })) ClosePage!.Change(KeepPageFor, Timeout.InfiniteTimeSpan);
+    });
+
+    /// <summary>
+    /// As <see cref="WithPage"/>, but the page stays open a while for the next call that asks for it: a dense sheet takes longer
+    /// to open than to draw a part of, and PDFium keeps a scan's picture unpacked. One page only, as it takes much memory.
+    /// <paramref name="use"/> must leave the page as it is.
+    /// </summary>
+    static T WithKeptPage<T>(byte[] pdfBytes, int pageIndex, Func<IntPtr, T> use, bool hairlines = false)
+    {
+        var open = _keptPage;
+        if (open != null && open.Bytes == pdfBytes && open.PageIndex == pageIndex && open.Hairlines == hairlines) _keptPage = null; // ours until done: drawing lets other calls in
+        else open = new OpenPage(pdfBytes, pageIndex, hairlines);
+        try
+        {
+            return use(open.Page);
+        }
+        finally
+        {
+            _keptPage?.Dispose();
+            _keptPage = open;
+            ClosePage.Change(KeepPageFor, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>A page open in PDFium, with its document and the bytes that is read from.</summary>
+    sealed class OpenPage : IDisposable
+    {
+        readonly GCHandle _pinned;
+        readonly IntPtr _document;
+
+        public byte[] Bytes { get; }
+        public int PageIndex { get; }
+        public bool Hairlines { get; }
+        public IntPtr Page { get; }
+
+        public OpenPage(byte[] pdfBytes, int pageIndex, bool hairlines)
+        {
+            (Bytes, PageIndex, Hairlines) = (pdfBytes, pageIndex, hairlines);
+            _pinned = GCHandle.Alloc(pdfBytes, GCHandleType.Pinned); // PDFium reads the bytes for as long as the document is open
+            _document = Native.FPDF_LoadMemDocument(_pinned.AddrOfPinnedObject(), pdfBytes.Length, null);
+            if (_document != IntPtr.Zero) Page = Native.FPDF_LoadPage(_document, pageIndex);
+            if (Page == IntPtr.Zero)
+            {
+                bool isDamaged = _document == IntPtr.Zero;
+                Dispose();
+                throw new InvalidDataException(isDamaged ? "This file isn't a valid PDF, or it is damaged." : $"Page {pageIndex + 1} couldn't be read.");
+            }
+            // Width 0 is PDF's "thinnest line the device can draw": one pixel at any zoom.
+            if (hairlines) EachObject(Page, (pageObject, type) => { if (type == PathObject) Native.FPDFPageObj_SetStrokeWidth(pageObject, 0); });
+        }
+
+        public void Dispose()
+        {
+            if (Page != IntPtr.Zero) Native.FPDF_ClosePage(Page);
+            if (_document != IntPtr.Zero) Native.FPDF_CloseDocument(_document);
+            _pinned.Free();
         }
     }
 
@@ -371,5 +450,15 @@ public static partial class VectorExtractor
         [DllImport(Pdfium)] public static extern int FPDFBitmap_GetStride(IntPtr bitmap);
         [DllImport(Pdfium)] public static extern void FPDFBitmap_Destroy(IntPtr bitmap);
         [DllImport(Pdfium)] public static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int left, int top, int width, int height, int rotate, int flags);
+        [DllImport(Pdfium)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDF_GetPageSizeByIndexF(IntPtr document, int pageIndex, out PageSizeF size);
+
+        // Drawing in steps: a step ends when PDFium asks NeedToPauseNow and gets a 1.
+        public const int ToBeContinued = 1;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int NeedToPause(IntPtr pause);
+        [StructLayout(LayoutKind.Sequential)] public struct Pause { public int Version; public IntPtr NeedToPauseNow; public IntPtr User; }
+        [StructLayout(LayoutKind.Sequential)] public struct PageSizeF { public float Width, Height; }
+        [DllImport(Pdfium)] public static extern int FPDF_RenderPageBitmap_Start(IntPtr bitmap, IntPtr page, int left, int top, int width, int height, int rotate, int flags, ref Pause pause);
+        [DllImport(Pdfium)] public static extern int FPDF_RenderPage_Continue(IntPtr page, ref Pause pause);
+        [DllImport(Pdfium)] public static extern void FPDF_RenderPage_Close(IntPtr page);
     }
 }

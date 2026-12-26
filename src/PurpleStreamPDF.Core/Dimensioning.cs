@@ -37,6 +37,35 @@ public static class Dimensioning
         return path is var (points, closed) ? CadGeometry.Segments(points, closed).Select(segment => (page.ToView(segment.A), page.ToView(segment.B))) : [];
     }
 
+    /// <summary>
+    /// The markups' snap points and edges within <paramref name="radius"/> of <paramref name="point"/>, to snap to there. Indexing
+    /// only those is quick enough for every mouse move, with nothing kept that a change to a markup could make wrong.
+    /// </summary>
+    public static SnapIndex SnapsNear(IReadOnlyCollection<Markup> markups, PageGeometry page, ViewPoint point, double radius)
+    {
+        bool IsNear(ViewPoint a, ViewPoint b) => // the box round the edge, first: most are far off
+            Math.Min(a.X, b.X) <= point.X + radius && Math.Max(a.X, b.X) >= point.X - radius && Math.Min(a.Y, b.Y) <= point.Y + radius && Math.Max(a.Y, b.Y) >= point.Y - radius
+            && CloudGeometry.Distance(CloudGeometry.NearestPointOnEdges([a, b], point).Point, point) <= radius;
+        var onPage = page.ToPdf(point);
+        bool MayBeNear(Markup markup) // a big CAD sheet is nearly all lines: told apart by their points alone
+        {
+            if (markup is not CadLineMarkup line) return true;
+            bool left = false, right = false, below = false, above = false;
+            foreach (var corner in line.Points)
+            {
+                left |= corner.X <= onPage.X + radius;
+                right |= corner.X >= onPage.X - radius;
+                below |= corner.Y <= onPage.Y + radius;
+                above |= corner.Y >= onPage.Y - radius;
+            }
+            return left && right && below && above;
+        }
+        var near = markups.Where(MayBeNear).ToList();
+        return new(near.SelectMany(markup => SnapSegments(markup, page)).Where(edge => IsNear(edge.A, edge.B)),
+            near.Select(markup => SnapCenter(markup, page)).OfType<ViewPoint>().Where(center => IsNear(center, center)),
+            near.SelectMany(markup => SnapQuadrants(markup, page)).Where(quadrant => IsNear(quadrant, quadrant)));
+    }
+
     /// <summary>A circle's (or a circular cloud's) quarter points, due left, right, above and below its centre, in view space; none for any other markup.</summary>
     public static IEnumerable<ViewPoint> SnapQuadrants(Markup markup, PageGeometry page) => markup switch
     {

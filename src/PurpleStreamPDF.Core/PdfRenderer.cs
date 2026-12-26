@@ -10,6 +10,7 @@ namespace PurpleStreamPDF.Core;
 public sealed class PdfRenderer
 {
     static readonly object PdfiumLock = new();
+    static int _quickWaiting;
 
     readonly byte[] _pdfBytes;
     readonly Dictionary<int, PageText> _textByPage = []; // guarded by PdfiumLock
@@ -20,18 +21,84 @@ public sealed class PdfRenderer
     public PdfRenderer(byte[] pdfBytes)
     {
         _pdfBytes = pdfBytes;
-        lock (PdfiumLock)
+        PageCount = Quick(() =>
         {
             _ = DocLib.Instance; // makes sure Docnet has started PDFium before calling it directly
-            PageCount = VectorExtractor.PageCount(pdfBytes);
+            return VectorExtractor.PageCount(pdfBytes);
+        });
+    }
+
+    /// <summary>
+    /// A renderer for <paramref name="pdfBytes"/>, the same pages with other annotations: the text and line work read so far
+    /// stay, as neither is read from annotations.
+    /// </summary>
+    public PdfRenderer WithAnnotationsOf(byte[] pdfBytes)
+    {
+        var renderer = new PdfRenderer(pdfBytes);
+        return Quick(() =>
+        {
+            foreach (var (pageIndex, text) in _textByPage) renderer._textByPage[pageIndex] = text;
+            foreach (var (pageIndex, lineWork) in _lineWorkByPage) renderer._lineWorkByPage[pageIndex] = lineWork;
+            return renderer;
+        });
+    }
+
+    /// <summary>For a call that takes no time and may come from the window's own thread: a page being drawn lets it go first (see <see cref="LetQuickCallsIn"/>).</summary>
+    static T Quick<T>(Func<T> call)
+    {
+        Interlocked.Increment(ref _quickWaiting);
+        bool isWaiting = true;
+        try
+        {
+            lock (PdfiumLock)
+            {
+                Interlocked.Decrement(ref _quickWaiting);
+                isWaiting = false;
+                return call();
+            }
+        }
+        finally
+        {
+            if (isWaiting) Interlocked.Decrement(ref _quickWaiting);
         }
     }
 
-    /// <summary>Page size as displayed, in whole points.</summary>
-    public (double Width, double Height) PageSize(int pageIndex)
+    internal static bool IsQuickCallWaiting => Volatile.Read(ref _quickWaiting) > 0;
+
+    /// <summary>
+    /// Called with the lock held once, halfway through drawing a page: hands the lock to the quick calls waiting for it, then takes
+    /// it back. PDFium allows other calls between the steps of a page drawn in steps, as long as they leave that page alone.
+    /// </summary>
+    internal static void LetQuickCallsIn()
     {
-        lock (PdfiumLock) return VectorExtractor.PageSize(_pdfBytes, pageIndex);
+        Monitor.Exit(PdfiumLock);
+        try
+        {
+            SpinWait.SpinUntil(() => !IsQuickCallWaiting);
+        }
+        finally
+        {
+            Monitor.Enter(PdfiumLock);
+        }
     }
+
+    /// <summary>Runs <paramref name="call"/> with the PDFium lock if it is free this moment; false if it isn't.</summary>
+    internal static bool TryWithLock(Action call)
+    {
+        if (!Monitor.TryEnter(PdfiumLock)) return false;
+        try
+        {
+            call();
+            return true;
+        }
+        finally
+        {
+            Monitor.Exit(PdfiumLock);
+        }
+    }
+
+    /// <summary>Page size as displayed, in whole points. Doesn't wait for a page being drawn.</summary>
+    public (double Width, double Height) PageSize(int pageIndex) => Quick(() => VectorExtractor.PageSize(_pdfBytes, pageIndex));
 
     /// <summary>The page's text with character boxes in view points. Read once per page; empty if the text is drawn as lines.</summary>
     public PageText GetText(int pageIndex)
@@ -90,13 +157,15 @@ public sealed class PdfRenderer
     /// With hairlines every line of the drawing is one pixel wide, whatever its line weight. With an area, only that part
     /// of the page is drawn, so a close zoom can be sharp without drawing the whole sheet that big.
     /// </summary>
-    public (byte[] BgraPixels, int Width, int Height) Render(int pageIndex, double scale, bool includeAnnotations = true, bool hairlines = false, PixelArea? area = null)
+    /// <param name="cancel">Stops halfway once the image is out of date, as a dense sheet takes seconds.</param>
+    /// <exception cref="OperationCanceledException">Stopped by <paramref name="cancel"/>.</exception>
+    public (byte[] BgraPixels, int Width, int Height) Render(int pageIndex, double scale, bool includeAnnotations = true, bool hairlines = false,
+        PixelArea? area = null, CancellationToken cancel = default)
     {
         lock (PdfiumLock)
         {
-            int flags = includeAnnotations ? (int)RenderFlags.RenderAnnotations : 0;
-            // shortcut: reopens the document for every render; keep it open if big files feel slow.
-            return hairlines ? VectorExtractor.RenderHairlines(_pdfBytes, pageIndex, scale, flags, area) : VectorExtractor.Render(_pdfBytes, pageIndex, scale, flags, area);
+            cancel.ThrowIfCancellationRequested(); // out of date before its turn came
+            return VectorExtractor.Render(_pdfBytes, pageIndex, scale, includeAnnotations ? (int)RenderFlags.RenderAnnotations : 0, hairlines, area, cancel);
         }
     }
 

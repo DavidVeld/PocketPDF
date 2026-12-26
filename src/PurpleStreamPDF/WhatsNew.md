@@ -8,6 +8,10 @@
 ## Next
 - Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
 - Guide lines stay when you insert, delete or move pages.
+- Faster on dense drawings: zooming to a new level drops the drawing still under way, and the part you are looking at turns sharp first.
+- Zoomed far in, the whole page is no longer drawn again at every step: only the part in view.
+- Fixed: the window could freeze for seconds while page thumbnails were waiting for a dense page to be drawn.
+- Snapping no longer lags on pages with thousands of CAD lines.
 - Fixed: after turning a page, selecting text works on the turned page, and guide lines turn with the drawing.
 - Fixed: the page thumbnails follow when you turn several pages quickly.
 - Fixed: comparing with an old revision that has fewer pages shows the extra pages as all new, not against the old file's last page.

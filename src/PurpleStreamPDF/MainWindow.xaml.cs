@@ -28,6 +28,13 @@ public partial class MainWindow : Window
     // Once scrolling or zooming stops, the part in view is drawn sharp (see RenderSharpPatch).
     readonly DispatcherTimer _sharpenTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _sharpVersion;
+    CancellationTokenSource _sharpCancel = new();
+    CancellationTokenSource _renderCancel = new(); // stops the page render under way once another is asked for
+    /// <summary>All a page image depends on: the same again needs no drawing.</summary>
+    sealed record PageView(PdfRenderer Pdf, int PageIndex, double Scale, bool Hairlines, PdfRenderer? ComparePdf, PageAlignment Alignment, bool ShowOld, bool ShowNew);
+    PageView? _shownView, _viewBeingDrawn; // what PageImage shows, and what is being drawn for it
+    (DocumentTab Doc, int PageIndex)? _slowPage; // the last page drawn, if that took long enough to notice
+    static readonly TimeSpan SlowRender = TimeSpan.FromMilliseconds(500);
     (PdfRenderer Pdf, int PageIndex, bool Hairlines)? _sharpPatchOf; // what the sharp patch shows
     readonly AppSettings _settings = AppSettings.Load();
     // One page render at a time, so zooming in steps doesn't queue full-page renders that are out of date before they start.
@@ -56,7 +63,7 @@ public partial class MainWindow : Window
         UpdateTitle(); // with the version
         UpdateAssistantConnection();
         _rerenderTimer.Tick += (_, _) => { _rerenderTimer.Stop(); RenderPage(); };
-        _sharpenTimer.Tick += (_, _) => { _sharpenTimer.Stop(); RenderSharpPatch(); };
+        _sharpenTimer.Tick += (_, _) => { _sharpenTimer.Stop(); _ = RenderSharpPatch(); };
         Scroller.ScrollChanged += (_, _) =>
         {
             _sharpenTimer.Stop();
@@ -293,7 +300,7 @@ public partial class MainWindow : Window
         _doc = doc;
         _documentSelected = false;
         PageList.ItemsSource = doc?.Thumbnails; // first: the current page index is this list's
-        PageImage.Source = null;
+        ClearPageImage();
         MeasureStatus.Text = NoticeStatus.Text = "";
         StartPanel.Visibility = doc == null ? Visibility.Visible : Visibility.Collapsed;
         StatusBar.Visibility = TabStrip.Visibility = doc == null ? Visibility.Collapsed : Visibility.Visible;
@@ -566,9 +573,11 @@ public partial class MainWindow : Window
         try
         {
             int pageIndex = thumbnail.Number - 1;
-            var (width, height) = pdf.PageSize(pageIndex);
-            double scale = 208 / Math.Max(width, height); // 2 pixels per unit of the 104-wide box: sharp on high-DPI screens
-            var (pixels, pixelWidth, pixelHeight) = await Task.Run(() => pdf.Render(pageIndex, scale));
+            var (pixels, pixelWidth, pixelHeight) = await Task.Run(() =>
+            {
+                var (width, height) = pdf.PageSize(pageIndex);
+                return pdf.Render(pageIndex, 208 / Math.Max(width, height)); // 2 pixels per unit of the 104-wide box: sharp on high-DPI screens
+            });
             var image = BitmapSource.Create(pixelWidth, pixelHeight, 96, 96, PixelFormats.Bgra32, null, pixels, pixelWidth * 4);
             image.Freeze();
             thumbnail.Image = image;
@@ -824,7 +833,7 @@ public partial class MainWindow : Window
         _documentSelected = false; // Ctrl+A twice was for the page left behind: Delete mustn't still empty the document
         ShowPageNumber();
         PageList.ScrollIntoView(PageList.SelectedItem);
-        PageImage.Source = null;
+        ClearPageImage();
         MarkupLayer.ShowPage(page, _doc.Loaded.MarkupsByPage[CurrentPageIndex]);
         RenderPage();
         ShowScale();
@@ -1796,9 +1805,15 @@ public partial class MainWindow : Window
         doc.HiddenAnnotations = annotationsToHide;
         try
         {
-            var renderBytes = await Task.Run(() => MarkupFile.RenderBytes(loaded, annotationsToHide));
+            var pdf = doc.Pdf;
+            bool isTurned = doc.TurnedPages.Count > 0; // the text and line work read so far lie the old way
+            var redrawn = await Task.Run(() =>
+            {
+                var renderBytes = MarkupFile.RenderBytes(loaded, annotationsToHide);
+                return isTurned ? new PdfRenderer(renderBytes) : pdf.WithAnnotationsOf(renderBytes);
+            });
             if (!ReferenceEquals(annotationsToHide, doc.HiddenAnnotations)) return; // another change came in meanwhile
-            doc.Pdf = new PdfRenderer(renderBytes); // the document's, even when another tab is in view by now
+            doc.Pdf = redrawn; // the document's, even when another tab is in view by now
             var turnedPages = doc.TurnedPages.ToList(); // also those of a turn this one overtook
             doc.TurnedPages.Clear();
             if (doc == _doc)
@@ -1824,7 +1839,7 @@ public partial class MainWindow : Window
         RenderPage();
     }
 
-    void OnSharpZoomToggled(object sender, RoutedEventArgs e) => RenderSharpPatch(); // draws the part in view, or takes it away
+    void OnSharpZoomToggled(object sender, RoutedEventArgs e) => _ = RenderSharpPatch(); // draws the part in view, or takes it away
 
     async void RenderPage()
     {
@@ -1833,25 +1848,47 @@ public partial class MainWindow : Window
         var comparePdf = _doc.ComparePdf;
         var alignment = _doc.Alignment;
         bool showOld = CompareView.SelectedIndex != 2, showNew = CompareView.SelectedIndex != 1;
-        int pageIndex = CurrentPageIndex, version = ++_renderVersion;
+        int pageIndex = CurrentPageIndex;
         bool hairlines = !LineWeightsMenuItem.IsChecked;
         var page = _doc.Loaded.Pages[pageIndex];
         double scale = DipPerPoint * Zoom.ScaleX * VisualTreeHelper.GetDpi(this).DpiScaleX;
-        scale = Math.Min(scale, Math.Sqrt(MaxPixels / (page.ViewWidth * page.ViewHeight)));
-        RenderSharpPatch(); // first: it is the part in view, and much smaller than the page
+        double sharpestScale = Math.Sqrt(MaxPixels / (page.ViewWidth * page.ViewHeight));
+        bool isWholePageSharp = scale <= sharpestScale;
+        scale = Math.Min(scale, sharpestScale);
+        var view = new PageView(pdf, pageIndex, scale, hairlines, comparePdf, comparePdf == null ? PageAlignment.None : alignment, comparePdf == null || showOld, comparePdf == null || showNew);
+        bool isUnderWay = view == _viewBeingDrawn;
+        if (!isUnderWay) StopPageRender();
+        if (isUnderWay || view == _shownView) // zoomed in past the sharpest page image, say: only the part in view changes
+        {
+            _ = RenderSharpPatch();
+            return;
+        }
+        _viewBeingDrawn = view;
+        int version = _renderVersion;
+        var cancel = _renderCancel.Token;
+        var doc = _doc;
+        await RenderSharpPatch(); // first: it is the part in view, and much smaller than the page
         await _renderGate.WaitAsync();
         try
         {
             if (version != _renderVersion) return; // a newer render was asked for while this one waited: skip it
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             var (pixels, width, height) = await Task.Run(() => comparePdf == null
-                ? pdf.Render(pageIndex, scale, hairlines: hairlines)
-                : RenderOverlay(pdf, comparePdf, pageIndex, scale, alignment, showOld, showNew));
+                ? pdf.Render(pageIndex, scale, hairlines: hairlines, cancel: cancel)
+                : RenderOverlay(pdf, comparePdf, pageIndex, scale, alignment, showOld, showNew, cancel));
             if (version != _renderVersion) return; // a newer render was requested meanwhile
+            _slowPage = watch.Elapsed > SlowRender ? (doc, pageIndex) : null;
             // scale is pixels per point, so 72 × scale is the bitmap's DPI: it then shows at exactly the page size,
             // and at the current zoom each bitmap pixel lands on one screen pixel.
             double bitmapDpi = 72 * scale;
             PageImage.Source = BitmapSource.Create(width, height, bitmapDpi, bitmapDpi, PixelFormats.Bgra32, null, pixels, width * 4);
+            _shownView = view;
+            if (isWholePageSharp) StopSharpPatch(); // it stood in for this
             if (comparePdf != null && pageIndex >= comparePdf.PageCount) NoticeStatus.Text = NotInOldRevision(pageIndex);
+        }
+        catch (OperationCanceledException)
+        {
+            // Another page, zoom or change is being drawn instead.
         }
         catch (Exception ex)
         {
@@ -1859,8 +1896,33 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if (version == _renderVersion) _viewBeingDrawn = null;
             _renderGate.Release();
         }
+    }
+
+    /// <summary>Drops the page render under way or waiting, if any.</summary>
+    void StopPageRender()
+    {
+        _renderVersion++;
+        _viewBeingDrawn = null;
+        _renderCancel.Cancel();
+        _renderCancel = new();
+    }
+
+    void ClearPageImage()
+    {
+        StopPageRender();
+        _shownView = null;
+        PageImage.Source = null;
+    }
+
+    /// <summary>Takes the sharp patch away and drops the one being drawn.</summary>
+    void StopSharpPatch()
+    {
+        _sharpVersion++;
+        _sharpCancel.Cancel();
+        ClearSharpPatch();
     }
 
     /// <summary>
@@ -1874,12 +1936,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Zoomed in past what the page image can hold (<see cref="MaxPixels"/>): draws the part of the page in view, and a
-    /// margin round it, at the full zoom over the page image. Otherwise, or for another page or file, the patch goes.
+    /// Zoomed in past what the page image can hold (<see cref="MaxPixels"/>), or while a page that takes long is being drawn:
+    /// draws the part of the page in view, and a margin round it, at the full zoom over the page image. Otherwise, or for
+    /// another page or file, the patch goes. Done once the patch is there or not needed any more.
     /// </summary>
-    async void RenderSharpPatch()
+    async Task RenderSharpPatch()
     {
         int version = ++_sharpVersion;
+        _sharpCancel.Cancel(); // the one under way is for a view already left
+        _sharpCancel = new();
+        var cancel = _sharpCancel.Token;
         if (!SharpZoomMenuItem.IsChecked || _doc is not { ComparePdf: null } doc || CurrentPageIndex < 0) // switched off; the compare overlay is drawn whole
         {
             ClearSharpPatch();
@@ -1891,7 +1957,8 @@ public partial class MainWindow : Window
         if (_sharpPatchOf != (pdf, pageIndex, hairlines)) ClearSharpPatch(); // it shows something else: never leave it over this page
         var page = doc.Loaded.Pages[pageIndex];
         double scale = DipPerPoint * Zoom.ScaleX * VisualTreeHelper.GetDpi(this).DpiScaleX;
-        if (scale <= Math.Sqrt(MaxPixels / (page.ViewWidth * page.ViewHeight)) || Scroller.ViewportWidth <= 0)
+        bool isWholePageSharp = scale <= Math.Sqrt(MaxPixels / (page.ViewWidth * page.ViewHeight));
+        if ((isWholePageSharp && (_viewBeingDrawn == null || _slowPage != (doc, pageIndex))) || Scroller.ViewportWidth <= 0)
         {
             ClearSharpPatch(); // the page image is sharp at this zoom
             return;
@@ -1905,10 +1972,12 @@ public partial class MainWindow : Window
         double pixelsPerUnit = scale / DipPerPoint;
         int left = (int)Math.Floor(inView.Left * pixelsPerUnit), top = (int)Math.Floor(inView.Top * pixelsPerUnit);
         var area = new PixelArea(left, top, (int)Math.Ceiling(inView.Right * pixelsPerUnit) - left, (int)Math.Ceiling(inView.Bottom * pixelsPerUnit) - top);
-        if (area.Width <= 0 || area.Height <= 0 || (double)area.Width * area.Height > MaxPixels) return;
+        double areaPixels = (double)area.Width * area.Height;
+        if (area.Width <= 0 || area.Height <= 0 || areaPixels > MaxPixels) return;
+        if (isWholePageSharp && areaPixels > page.ViewWidth * page.ViewHeight * scale * scale / 2) return; // most of the page is in view: drawing it is as quick
         try
         {
-            var (pixels, width, height) = await Task.Run(() => pdf.Render(pageIndex, scale, hairlines: hairlines, area: area));
+            var (pixels, width, height) = await Task.Run(() => pdf.Render(pageIndex, scale, hairlines: hairlines, area: area, cancel: cancel));
             if (version != _sharpVersion) return; // the view moved on meanwhile
             double bitmapDpi = 72 * scale; // as the page image: one bitmap pixel on one screen pixel
             SharpPatch.Source = BitmapSource.Create(width, height, bitmapDpi, bitmapDpi, PixelFormats.Bgra32, null, pixels, width * 4);
@@ -1925,9 +1994,9 @@ public partial class MainWindow : Window
 
     /// <summary>Renders the new and old revision of a page and mixes them. Safe to run off the UI thread.</summary>
     static (byte[] BgraPixels, int Width, int Height) RenderOverlay(PdfRenderer newPdf, PdfRenderer oldPdf, int pageIndex, double scale,
-        PageAlignment alignment, bool showOld, bool showNew)
+        PageAlignment alignment, bool showOld, bool showNew, CancellationToken cancel = default)
     {
-        var (pixels, width, height) = OverlayCompare.Render(newPdf, oldPdf, pageIndex, scale, alignment, showOld, showNew);
+        var (pixels, width, height) = OverlayCompare.Render(newPdf, oldPdf, pageIndex, scale, alignment, showOld, showNew, cancel);
         return (pixels, width, height);
     }
 
