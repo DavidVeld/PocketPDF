@@ -50,17 +50,32 @@ public sealed class DocumentTab(LoadedPdf loaded, PdfRenderer pdf, string filePa
     /// <summary>The guide lines dragged out of the rulers, the same on every page. Only a view: never saved.</summary>
     public List<Guide> Guides { get; } = [];
 
-    /// <summary>The guides of pages turned since they were dragged out: turned with the drawing, and that page's own from then on.</summary>
-    readonly Dictionary<int, List<Guide>> _turnedGuides = [];
+    /// <summary>The guides of pages turned or put on other paper since they were dragged out: moved with the drawing, and that page's own from then on.</summary>
+    readonly Dictionary<int, List<Guide>> _ownGuides = [];
 
-    public List<Guide> GuidesOn(int pageIndex) => _turnedGuides.GetValueOrDefault(pageIndex) ?? Guides;
+    public List<Guide> GuidesOn(int pageIndex) => _ownGuides.GetValueOrDefault(pageIndex) ?? Guides;
+
+    /// <summary>Keeps the guides on the drawing of a page whose paper now starts at <paramref name="corner"/> of the old one, in view points.</summary>
+    public void MoveGuides(int pageIndex, ViewPoint corner)
+    {
+        if (GuidesOn(pageIndex) is { Count: > 0 } guides)
+            _ownGuides[pageIndex] = guides.Select(guide => guide with { At = guide.At - (guide.Axis == GuideAxis.Vertical ? corner.X : corner.Y) }).ToList();
+    }
+
+    /// <summary>Takes over the guides of this document from before its pages changed. <paramref name="pageAfter"/> gives where a page went; negative if it is gone.</summary>
+    public void TakeGuides(DocumentTab before, Func<int, int> pageAfter)
+    {
+        Guides.AddRange(before.Guides);
+        foreach (var (pageIndex, guides) in before._ownGuides)
+            if (pageAfter(pageIndex) is >= 0 and var after) _ownGuides[after] = [.. guides];
+    }
 
     /// <summary>Turns a page with its markups and guides. <see cref="Pdf"/> has it as it was until it is drawn anew (see <see cref="TurnedPages"/>).</summary>
     public void TurnPage(int pageIndex, int degrees)
     {
         var page = Loaded.Pages[pageIndex];
         if (GuidesOn(pageIndex) is { Count: > 0 } guides)
-            _turnedGuides[pageIndex] = guides.Select(guide => guide.Turned(degrees, page.ViewWidth, page.ViewHeight)).ToList();
+            _ownGuides[pageIndex] = guides.Select(guide => guide.Turned(degrees, page.ViewWidth, page.ViewHeight)).ToList();
         Loaded.RotatePage(pageIndex, degrees);
         PageTurned = true;
         TurnedPages.Add(pageIndex);

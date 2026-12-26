@@ -42,7 +42,9 @@ public static partial class VectorExtractor
                 Native.FPDF_PageToDevice(page, 0, 0, pixelWidth, pixelHeight, 0, x, y, out int deviceX, out int deviceY);
                 return new ViewPoint(deviceX / (double)Scale, deviceY / (double)Scale);
             }
-            return new ReportPage(width, height, ReadStyledCharacters(page, ToView), ReadPictures(document, page, ToView), ReadPaths(page, ToViewPoint));
+            bool Shows(ViewRect box) => !IsOffPage(box, width, height); // what was cut off the paper stays out of the export too
+            return new ReportPage(width, height, [.. ReadStyledCharacters(page, ToView).Where(character => Shows(character.Box))],
+                [.. ReadPictures(document, page, ToView).Where(picture => Shows(picture.Box))], [.. ReadPaths(page, ToViewPoint).Where(path => Shows(path.Box))]);
         }
         finally
         {
