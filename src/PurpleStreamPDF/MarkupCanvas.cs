@@ -1547,10 +1547,7 @@ public sealed partial class MarkupCanvas : Canvas
     ViewPoint DragBasePoint(ViewPoint position)
     {
         if (_page == null || _selection.Count == 0) return position;
-        var own = new SnapIndex(_selection.SelectMany(markup => Dimensioning.SnapSegments(markup, _page)),
-            _selection.Select(markup => Dimensioning.SnapCenter(markup, _page)).OfType<ViewPoint>(),
-            _selection.SelectMany(markup => Dimensioning.SnapQuadrants(markup, _page)));
-        return own.Snap(position, SnapRadius, kinds: DragBaseKinds)?.Point ?? position;
+        return Dimensioning.SnapsNear(_selection, _page, position, SnapRadius).Snap(position, SnapRadius, kinds: DragBaseKinds)?.Point ?? position;
     }
 
     static readonly HashSet<SnapKind> DragBaseKinds = [SnapKind.Endpoint, SnapKind.Intersection, SnapKind.Center, SnapKind.Quadrant, SnapKind.Midpoint];
@@ -2258,11 +2255,8 @@ public sealed partial class MarkupCanvas : Canvas
     {
         _snapMarker = null;
         var onDrawing = (_pickSnaps ?? _snaps)?.Snap(point, SnapRadius, from, SnapKinds);
-        // shortcut: the markups' snap index is rebuilt on every move; cache it if pages with thousands of markups lag.
         var onMarkups = _page != null && _pickSnaps == null
-            ? new SnapIndex((markups ?? VisibleMarkups).SelectMany(markup => Dimensioning.SnapSegments(markup, _page)),
-                (markups ?? VisibleMarkups).Select(markup => Dimensioning.SnapCenter(markup, _page)).OfType<ViewPoint>(),
-                (markups ?? VisibleMarkups).SelectMany(markup => Dimensioning.SnapQuadrants(markup, _page))).Snap(point, SnapRadius, from, SnapKinds)
+            ? Dimensioning.SnapsNear(markups ?? [.. VisibleMarkups], _page, point, SnapRadius).Snap(point, SnapRadius, from, SnapKinds)
             : null;
         _snapMarker = onMarkups is { } m && (onDrawing is not { } d || SnapIndex.Beats(m, d, point)) ? onMarkups : onDrawing;
         // The grid and guides last: the drawing's and markups' own points are what the user is after when they are in reach.
