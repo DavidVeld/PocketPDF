@@ -87,6 +87,60 @@ public class DxfTests
         Assert.Empty(drawing.Skipped);
     }
 
+    /// <summary>A drawing of one INSERT of a block with a line from 1,0 to 2,0, its base point at 1,0.</summary>
+    static DxfDrawing ReadInsert(params object[] insert) => Read(
+        [0, "SECTION", 2, "BLOCKS", 0, "BLOCK", 2, "B", 10, 1, 20, 0, .. Line(1, 0, 2, 0), 0, "ENDBLK", 0, "ENDSEC",
+        0, "SECTION", 2, "ENTITIES", 0, "INSERT", 2, "B", 10, 100, 20, 200, .. insert, 0, "ENDSEC", 0, "EOF"]);
+
+    [Fact]
+    public void Reads_every_copy_of_a_block_in_rows_and_columns()
+    {
+        var lines = ReadInsert(70, 3, 71, 2, 44, 10, 45, 20).Polylines;
+        Assert.Equal(6, lines.Count);
+        for (int i = 0; i < 6; i++)
+        {
+            Near(lines[i].Points[0], 100 + i % 3 * 10, 200 + i / 3 * 20);
+            Near(lines[i].Points[1], 101 + i % 3 * 10, 200 + i / 3 * 20);
+        }
+    }
+
+    [Fact]
+    public void Turns_the_rows_and_columns_with_the_block_but_does_not_scale_their_spacing()
+    {
+        var lines = ReadInsert(41, 2, 42, 2, 50, 90, 70, 2, 71, 2, 44, 10, 45, 20).Polylines;
+        Assert.Equal(4, lines.Count);
+        Near(lines[1].Points[0], 100, 210); // the next column: up
+        Near(lines[1].Points[1], 100, 212); // the line itself twice as long
+        Near(lines[2].Points[0], 80, 200); // the next row: to the left
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1, 0)] // some programs write no rows and columns as 0
+    [InlineData(30000, 30000, 1, 1)]
+    public void An_odd_number_of_copies_gives_one(int columns, int rows, int expectedLines, int expectedSkipped)
+    {
+        var drawing = ReadInsert(70, columns, 71, rows, 44, 10, 45, 20);
+        Assert.Equal(expectedLines, drawing.Polylines.Count);
+        Assert.Equal(expectedSkipped, drawing.Skipped.Count);
+    }
+
+    [Fact]
+    public void Leaves_out_the_control_points_of_a_smoothed_polyline()
+    {
+        static object[] Vertex(double x, double y, int flags) => [0, "VERTEX", 10, x, 20, y, 70, flags];
+        var drawing = Read(
+            [0, "SECTION", 2, "ENTITIES",
+            0, "POLYLINE", 66, 1, 70, 4, .. Vertex(0, 0, 16), .. Vertex(5, 10, 16), .. Vertex(10, 0, 16),
+            .. Vertex(0, 0, 8), .. Vertex(5, 5, 8), .. Vertex(10, 0, 8), 0, "SEQEND",
+            0, "POLYLINE", 66, 1, 70, 0, .. Vertex(0, 0, 16), .. Vertex(5, 10, 16), 0, "SEQEND", // nothing but control points: better than nothing
+            0, "ENDSEC", 0, "EOF"]);
+
+        Assert.Equal(2, drawing.Polylines.Count);
+        Assert.Equal(3, drawing.Polylines[0].Points.Count);
+        Near(drawing.Polylines[0].Points[1], 5, 5);
+        Assert.Equal(2, drawing.Polylines[1].Points.Count);
+    }
+
     [Fact]
     public void Gives_a_clear_error_for_binary_or_broken_files()
     {

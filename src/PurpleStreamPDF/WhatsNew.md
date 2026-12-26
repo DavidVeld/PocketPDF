@@ -6,8 +6,8 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
-- Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
-- Guide lines stay when you insert, delete or move pages.
+- Fixed: importing a DXF brings in every copy of a block repeated in rows and columns, not just the first.
+- Fixed: importing a DXF no longer draws the control points of a smoothed polyline as part of the line.
 - Faster on dense drawings: zooming to a new level drops the drawing still under way, and the part you are looking at turns sharp first.
 - Zoomed far in, the whole page is no longer drawn again at every step: only the part in view.
 - Fixed: the window could freeze for seconds while page thumbnails were waiting for a dense page to be drawn.
@@ -49,6 +49,8 @@
 - Export to Word keeps the pages of the PDF: each page starts a new page in Word, with the same line spacing and margins, so the page count matches.
 - Export to Word keeps more of a styled document: shaded tables and headings, highlights, letter spacing, open line spacing, a logo in the header and roman page numbers on the front pages. Letters made on a Mac no longer come out one line per paragraph.
 - The page thumbnail marks the part of the page in view: drag the box to move around the page.
+- Change paper size: puts a page on other paper with the drawing at the size it is, such as an A1 drawing printed on an A0 sheet. It finds the drawing and takes the borders off; drag the paper to place it yourself. Markups, scale and links stay right. In the page list's right-click menu (pick several pages to do them together) and in Tools. What is cut off is hidden, not deleted.
+- Guide lines stay when you insert, delete or move pages.
 - Deleted sheets are gone from the file once it's saved, with their bookmarks and links.
 - Markups and their grips are easier to pick: a click a few pixels off still gets them.
 - Callouts brought in from other files keep their leader when edited.
