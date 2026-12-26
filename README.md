@@ -171,6 +171,11 @@ settings, zoom and the drawing scale (green once set) are in the status bar.*
   and the header and footer with live page numbers. Markups are not included, and a PDF bigger than A3 is checked with
   you first, as it is probably a drawing. *Replace with PDF…* swaps the picked pages for the first
   pages of another PDF, such as a new revision of the sheet: the markups and the scale stay on the new page. Ctrl- or Shift-click picks several pages; their markups go with them.
+- **Change paper size** (right-click the page list, or Tools): puts the picked pages on other paper, A4 to A0 or a custom size, with the
+  drawing at the size it is. It takes the borders off an A1 drawing that was printed on an A0 sheet: the paper goes round the
+  drawing on each page, and can be dragged or typed to another place in the preview. Markups, links and the scale stay
+  right. A warning shows when something falls outside the new paper. That is hidden, not deleted: a bigger paper brings it back, and
+  only *Apply redactions* takes things out of the file.
 - **New sheet**: a blank page in A4 to A0 or a custom size, portrait or landscape.
 - **Combine PDFs**: select PDFs in Explorer, right-click, *Combine PDFs* (add it to the Explorer menu from the
   Help menu).

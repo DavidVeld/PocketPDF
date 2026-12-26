@@ -8,7 +8,7 @@ using PurpleStreamPDF.Core;
 namespace PurpleStreamPDF;
 
 /// <summary>
-/// Editing the pages from the page list's right-click menu: insert a blank sheet or another PDF's pages, replace pages with another PDF's, delete, export, move. Each saves the
+/// Editing the pages from the page list's right-click menu: insert a blank sheet or another PDF's pages, replace pages with another PDF's, change their paper size, delete, export, move. Each saves the
 /// markups into a copy of the file, changes its pages and shows that copy in the tab; Save writes it over the file.
 /// </summary>
 public partial class MainWindow
@@ -30,7 +30,7 @@ public partial class MainWindow
         int count = _doc.Thumbnails.Count;
         bool canEdit = CanEditMarkups; // not while comparing, nor for a file that can only be viewed
         bool Moves(int[] order) => canEdit && !order.SequenceEqual(Enumerable.Range(0, count));
-        InsertPageItem.IsEnabled = InsertFromPdfItem.IsEnabled = ReplacePagesItem.IsEnabled = ExportPagesItem.IsEnabled = canEdit;
+        InsertPageItem.IsEnabled = InsertFromPdfItem.IsEnabled = ReplacePagesItem.IsEnabled = PaperSizeItem.IsEnabled = ExportPagesItem.IsEnabled = canEdit;
         ReplacePagesItem.Header = picked.Count == 1 ? "_Replace with PDF…" : $"_Replace {picked.Count} Pages with PDF…";
         DeletePagesItem.IsEnabled = canEdit && picked.Count < count; // a PDF needs a page
         DeletePagesItem.Header = picked.Count == 1 ? "_Delete" : $"_Delete {picked.Count} Pages";
@@ -44,7 +44,7 @@ public partial class MainWindow
     {
         int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
         if (AskForSheetSize("Insert sheet", $"A blank sheet, put in after page {at}:") is not { } size) return;
-        EditPages(bytes => PageEditor.InsertBlank(bytes, at, size.WidthMm, size.HeightMm), [at]);
+        EditPages(bytes => PageEditor.InsertBlank(bytes, at, size.WidthMm, size.HeightMm), [at], page => page < at ? page : page + 1);
     }
 
     void OnInsertFromPdf(object sender, RoutedEventArgs e)
@@ -53,7 +53,7 @@ public partial class MainWindow
         int at = PickedPages().DefaultIfEmpty(CurrentPageIndex).Max() + 1;
         if (AskForPdf($"Insert pages after page {at}", doc) is not { } path) return;
         int count = PdfPageCount(path);
-        EditPages(bytes => PageEditor.InsertFrom(bytes, at, path), Enumerable.Range(at, Math.Max(count, 1)));
+        EditPages(bytes => PageEditor.InsertFrom(bytes, at, path), Enumerable.Range(at, Math.Max(count, 1)), page => page < at ? page : page + count);
     }
 
     void OnReplacePages(object sender, RoutedEventArgs e)
@@ -63,6 +63,38 @@ public partial class MainWindow
         string pages = picked.Count == 1 ? $"page {picked.Single() + 1}" : $"pages {CompactList(picked.Order().ToList())}";
         if (AskForPdf($"Replace {pages} with", doc) is not { } path) return;
         EditPages(bytes => PageEditor.Replace(bytes, picked, path), picked);
+    }
+
+    /// <summary>Puts the picked pages on other paper, the drawing staying the size it is: takes the borders off an A1 printed on an A0 sheet.</summary>
+    void OnChangePaperSize(object sender, RoutedEventArgs e)
+    {
+        if (!CanEditMarkups || _doc is not { } doc) return;
+        MarkupLayer.FinishTextEditing();
+        int shownPage = CurrentPageIndex;
+        var picked = PickedPages().Append(shownPage).Distinct().OrderBy(page => page != shownPage).ThenBy(page => page).ToList(); // the page in view first: the preview
+        PaperSizeWindow dialog;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            // With the markups as they are now: one outside the new paper is cut off too.
+            var loaded = MarkupFile.Load(MarkupFile.SaveToBytes(doc.Loaded));
+            dialog = new PaperSizeWindow(new PdfRenderer(MarkupFile.RenderBytes(loaded, new HashSet<string>())), loaded.Pages, picked) { Owner = this };
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Mouse.OverrideCursor = null;
+            MessageBox.Show(this, $"Could not read the page.\n\n{ex.Message}", "PurpleStreamPDF", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+        if (dialog.ShowDialog() != true || !EditPages(bytes => PageEditor.ChangePaper(bytes, dialog.Papers), picked)) return;
+        foreach (var (page, paper) in dialog.Papers) _doc.MoveGuides(page, paper.TopLeft); // they are measured from the sheet's corner
+        UpdateGrid();
+        FitPage(); // the old zoom and place were for the old sheet
+        NoticeStatus.Text = $"Changed the paper of {(picked.Count == 1 ? $"page {shownPage + 1}" : $"{picked.Count} pages")}: save to write it to the file";
     }
 
     string? AskForPdf(string title, DocumentTab doc)
@@ -147,7 +179,7 @@ public partial class MainWindow
         if (MessageBox.Show(this, $"Delete {pages}, with the markups on them?\n\nThis can't be undone, but the file only changes when you save it.",
                 "Delete pages", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var order = PageOrder.Without(doc.Thumbnails.Count, picked);
-        EditPages(bytes => PageEditor.Rearrange(bytes, order), [Math.Min(picked.Min(), order.Length - 1)]); // the page that took the first one's place
+        EditPages(bytes => PageEditor.Rearrange(bytes, order), [Math.Min(picked.Min(), order.Length - 1)], page => Array.IndexOf(order, page)); // the page that took the first one's place
     }
 
     void OnMovePagesUp(object sender, RoutedEventArgs e) => MovePages(PageOrder.Up);
@@ -164,7 +196,7 @@ public partial class MainWindow
         if (_doc is not { } doc) return;
         var picked = PickedPages();
         var order = move(doc.Thumbnails.Count, picked);
-        EditPages(bytes => PageEditor.Rearrange(bytes, order), picked.Select(page => Array.IndexOf(order, page)));
+        EditPages(bytes => PageEditor.Rearrange(bytes, order), picked.Select(page => Array.IndexOf(order, page)), page => Array.IndexOf(order, page));
     }
 
     /// <summary>Export As picked "markups flattened" last time, so it is offered first again (until the app closes).</summary>
@@ -212,7 +244,7 @@ public partial class MainWindow
     }
 
     /// <summary>"1-3, 5" for pages 0, 1, 2 and 4.</summary>
-    static string CompactList(IReadOnlyList<int> sortedPages)
+    internal static string CompactList(IReadOnlyList<int> sortedPages)
     {
         var runs = new List<string>();
         for (int i = 0; i < sortedPages.Count;)
@@ -228,9 +260,10 @@ public partial class MainWindow
     /// <summary>
     /// Changes the pages of the document in view: <paramref name="change"/> gets the file with the markups saved into it.
     /// The result takes the document's place in its tab, as unsaved work, with <paramref name="pagesToPick"/> picked.
+    /// <paramref name="pageAfter"/> gives where a page went (negative: deleted), if the change moves pages.
     /// False if the change failed (the user has been told why).
     /// </summary>
-    bool EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick)
+    bool EditPages(Func<byte[], byte[]> change, IEnumerable<int> pagesToPick, Func<int, int>? pageAfter = null)
     {
         if (!CanEditMarkups || _doc is not { } doc) return false;
         MarkupLayer.FinishTextEditing();
@@ -260,6 +293,7 @@ public partial class MainWindow
             FileTime = doc.FileTime, MayBreakSignature = doc.MayBreakSignature, PagesChanged = true, Tab = doc.Tab,
             PageIndex = picks[0], Zoom = _isFitted ? null : Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
         };
+        edited.TakeGuides(doc, pageAfter ?? (page => page));
         edited.Tab.Tag = edited;
         ShowDocument(edited);
         foreach (int page in picks.Skip(1)) PageList.SelectedItems.Add(edited.Thumbnails[page]);

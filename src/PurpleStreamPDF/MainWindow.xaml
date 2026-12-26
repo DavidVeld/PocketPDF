@@ -377,6 +377,10 @@
                     <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE72E;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
+                <MenuItem Header="Change paper si_ze…" Click="OnChangePaperSize" IsEnabled="{Binding IsEnabled, ElementName=PlaceSheetButton}"
+                          ToolTip="Puts the page on other paper, such as an A1 drawing that was printed on an A0 sheet. The drawing keeps its size and scale. Pick several pages in the page list to change them together.">
+                    <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7A8;" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="Rotate page cl_ockwise" Click="OnRotateClockwise" IsEnabled="{Binding IsEnabled, ElementName=RotateClockwiseButton}">
                     <MenuItem.Icon><Viewbox Width="16" Height="16"><Grid Style="{StaticResource DrawnIcon}"><Path Style="{StaticResource IconLine}" Data="{StaticResource IconRotate}" StrokeThickness="1.4" /><Path Style="{StaticResource IconFill}" Data="{StaticResource IconRotateHead}" /></Grid></Viewbox></MenuItem.Icon>
                 </MenuItem>
@@ -1355,6 +1359,9 @@
                         </MenuItem>
                         <MenuItem x:Name="ReplacePagesItem" Header="_Replace with PDF…" Click="OnReplacePages" ToolTip="Swaps the picked pages for the first pages of another PDF, such as a new revision. The markups and scale stay.">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE8AB;" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="PaperSizeItem" Header="Change Paper Si_ze…" Click="OnChangePaperSize" ToolTip="Puts the picked pages on other paper, such as an A1 drawing that was printed on an A0 sheet. The drawing keeps its size and scale.">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE7A8;" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem x:Name="DeletePagesItem" Header="_Delete" Click="OnDeletePages">
                             <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE74D;" /></MenuItem.Icon>
