@@ -258,7 +258,7 @@ public partial class MainWindow
         var edited = new DocumentTab(loaded, renderer, doc.FilePath, doc.IsOnlyInMemory)
         {
             FileTime = doc.FileTime, MayBreakSignature = doc.MayBreakSignature, PagesChanged = true, Tab = doc.Tab,
-            PageIndex = picks[0], Zoom = Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
+            PageIndex = picks[0], Zoom = _isFitted ? null : Zoom.ScaleX, ScrollX = Scroller.HorizontalOffset, ScrollY = Scroller.VerticalOffset,
         };
         edited.Tab.Tag = edited;
         ShowDocument(edited);
