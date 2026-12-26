@@ -61,7 +61,7 @@ kind (`Steel\UB 305x165x40.dxf`). The subfolder name is the section name in the 
 | LINE, LWPOLYLINE, POLYLINE/VERTEX, CIRCLE | Map onto the existing `CadLineMarkup` (polyline, `Closed`) and `CadCircleMarkup` |
 | ARC, polyline bulges | There is no arc markup: arcs become short polylines, a segment every ~5° (enough for root radii) |
 | Units | `$INSUNITS` from the HEADER, converted to mm (inches, cm, m); missing means mm |
-| BLOCK / INSERT | Exploded on import: insert point, x/y scale, rotation, nested blocks |
+| BLOCK / INSERT | Exploded on import: insert point, x/y scale, rotation, rows and columns, nested blocks |
 | Anything else | Skipped and counted, so the import can say "3 hatches skipped". Text, hatches, layers and colours come later |
 
 Export writes an **R12 ASCII DXF** (no handles or object tables): lines, polylines and circles of the current page's
