@@ -50,13 +50,15 @@ public sealed class DxfDrawing
 
 /// <summary>
 /// Reads the line work of an ASCII DXF, the basic reduced set only: LINE, LWPOLYLINE, POLYLINE/VERTEX, CIRCLE, ARC
-/// (and polyline bulges, as short segments) and INSERTs of blocks, exploded. Everything else is skipped and counted.
+/// (and polyline bulges, as short segments) and INSERTs of blocks, exploded, rows and columns of them too. Everything else is skipped and counted.
 /// </summary>
 public static class DxfReader
 {
     /// <summary>Degrees per straight segment when an arc becomes a polyline.</summary>
     const double DegreesPerSegment = 5;
     const int MaxBlockDepth = 16; // a block inserting itself would otherwise never end
+    const int MaxCopies = 10_000; // rows times columns of one INSERT: a damaged count would otherwise fill the memory
+    const int SplineFrame = 16; // a VERTEX's flag: a control point of the smoothed line, not on it
 
     public static DxfDrawing Read(string path)
     {
@@ -207,7 +209,10 @@ public static class DxfReader
                 {
                     int flags = (int)entity.Number(70);
                     if ((flags & (16 | 64)) != 0) { Skip(drawing, "POLYLINE mesh"); break; } // 3D meshes and polyface meshes
-                    var vertices = entity.Vertices.Select(vertex => (new DxfPoint(vertex.Number(10), vertex.Number(20)), vertex.Number(42))).ToList();
+                    // A smoothed polyline has the points of its curve and, with them, the control points it was smoothed from.
+                    var onLine = entity.Vertices.Where(vertex => ((int)vertex.Number(70) & SplineFrame) == 0).ToList();
+                    if (onLine.Count == 0) onLine = entity.Vertices; // the control points are all the file has
+                    var vertices = onLine.Select(vertex => (new DxfPoint(vertex.Number(10), vertex.Number(20)), vertex.Number(42))).ToList();
                     bool closed = (flags & 1) != 0;
                     AddPolyline(drawing, own, WithArcs(vertices, closed), closed);
                     break;
@@ -227,13 +232,24 @@ public static class DxfReader
                     string name = entity.Text(2) ?? "";
                     if (depth >= MaxBlockDepth || !blocks.TryGetValue(name, out var block)) { Skip(drawing, "INSERT of a missing block"); break; }
                     var basePoint = new DxfPoint(block[0].Number(10), block[0].Number(20));
-                    // The block's own points: moved off its base point, scaled, turned, then moved to the insert point.
-                    var placed = own
-                        .Of(Transform.Move(entity.Number(10), entity.Number(20)))
-                        .Of(Transform.Rotate(entity.Number(50)))
-                        .Of(Transform.Scale(entity.Number(41, 1), entity.Number(42, 1)))
-                        .Of(Transform.Move(-basePoint.X, -basePoint.Y));
-                    foreach (var child in block.Skip(1)) Add(drawing, child, placed, blocks, depth + 1);
+                    int columns = Math.Max(1, (int)entity.Number(70, 1)), rows = Math.Max(1, (int)entity.Number(71, 1));
+                    if ((long)columns * rows > MaxCopies)
+                    {
+                        Skip(drawing, $"INSERT of over {MaxCopies} copies (only the first is in)");
+                        columns = rows = 1;
+                    }
+                    var inserted = own.Of(Transform.Move(entity.Number(10), entity.Number(20))).Of(Transform.Rotate(entity.Number(50)));
+                    for (int row = 0; row < rows; row++)
+                        for (int column = 0; column < columns; column++)
+                        {
+                            // The block's own points: moved off its base point, scaled, moved to the copy's row and column (their
+                            // spacing isn't scaled), turned, then moved to the insert point.
+                            var placed = inserted
+                                .Of(Transform.Move(column * entity.Number(44), row * entity.Number(45)))
+                                .Of(Transform.Scale(entity.Number(41, 1), entity.Number(42, 1)))
+                                .Of(Transform.Move(-basePoint.X, -basePoint.Y));
+                            foreach (var child in block.Skip(1)) Add(drawing, child, placed, blocks, depth + 1);
+                        }
                     break;
                 }
             default:

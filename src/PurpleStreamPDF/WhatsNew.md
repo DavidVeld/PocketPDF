@@ -6,6 +6,8 @@
      older version don't see it again. Write for the people using the app, a line or two each. -->
 
 ## Next
+- Fixed: importing a DXF brings in every copy of a block repeated in rows and columns, not just the first.
+- Fixed: importing a DXF no longer draws the control points of a smoothed polyline as part of the line.
 - Faster on dense drawings: zooming to a new level drops the drawing still under way, and the part you are looking at turns sharp first.
 - Zoomed far in, the whole page is no longer drawn again at every step: only the part in view.
 - Fixed: the window could freeze for seconds while page thumbnails were waiting for a dense page to be drawn.
